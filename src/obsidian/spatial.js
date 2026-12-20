@@ -93,13 +93,13 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false){
  for(let j=0;j<58;j++)k.box('#928573',0,.059,(j/58-.5)*q.d*.69,q.w*.76,.003,.008)
  for(let j=0;j<Math.floor(q.d/.116);j++)k.box(j%2?'#97643d':'#623a24',W-.155,1.64,j*.116-D+.06,.07,3.22,.094)
  }
- items.forEach(o=>object(k,o))
+ items?.forEach(o=>object(k,o))
  if(walk)k.box('#e2d9bf',0,3.3,0,q.w,.11,q.d)
  if(!q.open&&q.type!=='garage'&&q.type!=='bike'){
  k.box('#6a533d',W-.19,3.065,0,.125,.23,q.d)
  k.box('!#ffdfaa',W-.201,2.95,0,.13,.025,q.d)
  }
- k.finish();texture(r);contact(r,q,items)
+ k.finish();texture(r);if(items)contact(r,q,items)
  return r
 }
 export function viewWindow(r,q,night=false){

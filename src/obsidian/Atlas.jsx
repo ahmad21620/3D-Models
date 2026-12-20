@@ -14,8 +14,8 @@ export function point(cam,x,y,z){
  const p=new V(x,y,z).project(cam)
  return [50*(1+p.x),50*(1-p.y)]
 }
-export function ray(e,cam){
- const box=e.currentTarget.getBoundingClientRect(),r=new T.Raycaster()
+export function ray(e,cam,box=e.currentTarget.getBoundingClientRect()){
+ const r=new T.Raycaster()
  r.setFromCamera({x:(e.clientX-box.left)*2/box.width-1,y:1-(e.clientY-box.top)*2/box.height},cam)
  return r
 }

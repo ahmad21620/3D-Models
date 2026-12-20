@@ -8,9 +8,12 @@
 .officeTop button:enabled:hover,.catalog button:hover,.switchShelf button:hover,.decor select:hover{background:#fff9}
 .workModel{position:relative;flex:1;min-height:0;min-width:0;height:100%}
 .workModel .viewport{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
-.workPin{position:absolute;translate:-50% -50%;width:23px;height:23px;background:#28272299;color:white;border:2px solid white;box-shadow:0 2px 6px #0005;border-radius:100%;cursor:move;touch-action:none}
+.workPin{position:absolute;user-select:none;translate:-50% -50%;width:23px;height:23px;background:#28272299;color:white;border:2px solid white;box-shadow:0 2px 6px #0005;border-radius:100%;cursor:move;touch-action:none}
+.workPin.chosen{z-index:1}
+.workPin.landing{z-index:2}
 .workPin:after{content:'';position:absolute;inset:-8px}.workPin.chosen,.landing{background:var(--accent);width:29px;height:29px;font-size:19px}
 .officeHint{font-size:var(--s);color:#4d4843;text-align:center;padding:6px}
+.officeNotice{position:absolute}
 .officeNotice:not(:empty),.fallbackNote{position:absolute;bottom:40px;left:50%;translate:-50% 0;padding:10px 15px;border-radius:6px;text-align:center;background:#23211f;color:white;font-size:var(--s);width:max-content;max-width:95%;pointer-events:none}
 .lower{display:flex;align-items:stretch;gap:12px;border-top:1px solid #908b86;min-width:0;min-height:0}
 .lower footer{flex:1;min-width:0;border:0}.lower .shelfTitle{display:none}

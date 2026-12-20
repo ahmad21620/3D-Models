@@ -1,42 +1,102 @@
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import * as T from 'three'
-import {setup,V,PI} from './model'
-import {sample,lightsArt,viewWindow,spots} from './spatial'
-import {dispose,point,ground,ray} from './Atlas'
+import {setup,V,PI,kit} from './model'
+import {sample,viewWindow,spots} from './spatial'
+import {texture,contact} from './finish'
+import {dispose,point,ray} from './Atlas'
+import {object,fixture,inventory} from './objects'
 import {clamp,unit,products} from '../model'
-import {inventory} from './objects'
+// Build each part in object space once. Always apply the absolute pose to its
+// original matrix so long drags and undo cannot accumulate rounding errors.
+function editable(scene,build){
+ let group,previous=[],parts
+ const pose=new T.Matrix4(),matrix=new T.Matrix4()
+ return rows=>{
+ const rebuild=!group||previous.length!==rows.length||rows.some((o,i)=>{
+ const p=previous[i]
+ return p.id!==o.id||p.t!==o.t||p.color!==o.color||p.p!==o.p||p.y!==o.y||
+ p.on!==o.on||p.k!==o.k||!!p.b!==!!o.b
+ })
+ if(rebuild){
+ if(group){scene.remove(group);dispose(group)}
+ group=new T.Group()
+ const k=kit(group)
+ parts=new Map()
+ for(const o of rows){
+ parts.set(o.id,[])
+ build(k,{...o,x:0,z:0,a:0})
+ }
+ k.finish()
+ if(build===object)texture(group)
+ for(const mesh of group.children)mesh.userData.ids.forEach((id,i)=>{
+ const base=new T.Matrix4()
+ mesh.getMatrixAt(i,base)
+ parts.get(id).push({mesh,i,base})
+ })
+ scene.add(group)
+ }
+ rows.forEach((o,j)=>{
+ if(!rebuild&&o===previous[j])return
+ pose.makeRotationY(o.t?o.a*PI/180:0).setPosition(o.x,0,o.z)
+ for(const {mesh,i,base} of parts.get(o.id)){
+ mesh.setMatrixAt(i,matrix.multiplyMatrices(pose,base))
+ mesh.instanceMatrix.needsUpdate=true
+ mesh.boundingSphere=null
+ }
+ })
+ previous=rows
+ return group
+ }
+}
+
+function target(l,q){
+ const h=unit(l),wall=l.p===4
+ const x=wall?l.x:l.x+h*Math.tan(l.a*PI/180)
+ const z=l.z+h*Math.tan((wall?-l.a:l.pitch||0)*PI/180)
+ return new V(clamp(x,-q.w/2,q.w/2),.1,clamp(z,-q.d/2,q.d/2))
+}
+
 export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,resetRef}){
  const ref=useRef(),box=useRef(),api=useRef(),now=useRef()
  const [failed,fail]=useState(false)
  const {room:q,items,lights,time,selected}=data
  const selectedLamp=lights.find(l=>l.id===selected)
  const lampAim=!furniture&&mode===2&&selectedLamp
- now.current={data,studio,furniture,item,choose,mode,camera,lampAim}
+ now.current={data,studio,furniture,choose,camera,lampAim}
  useLayoutEffect(()=>{
  const el=ref.current
  if(canvasRef)canvasRef.current=null
  let env
  try{env=setup(el)}catch{fail(true);return}
  if(canvasRef)canvasRef.current=env.renderer.domElement
- const {renderer,scene,cam,frame,sun,sky,light}=env
+ const {scene,cam,frame,sun,sky,light}=env
  light(Math.max(q.w,7))
- let current,fixture,room,illumination,drag,raf,a=-.61,tilt=.54
- function draw(){
- const {data,camera,furniture,item,lampAim}=now.current
- if(!el.clientWidth||!el.clientHeight)return
- if(current?.items!==data.items||current?.time!==data.time){
- if(room){scene.remove(room);dispose(room)}
- room=sample(q,data.items)
- if(!['gallery','foyer','forum','garage'].includes(q.type))viewWindow(room,q,data.time===3)
+ const arrange=editable(scene,object),hang=editable(scene,fixture)
+ const room=sample(q,null)
  scene.add(room)
+ const shade=contact(room,q,[])
+ let current,contents,fixtures,view,illumination,drag,raf,a=-.61,tilt=.54
+ function draw(){
+ raf=null
+ const {data,camera}=now.current
+ if(!el.clientWidth||!el.clientHeight)return
+ if(current?.items!==data.items){
+ contents=arrange(data.items)
+ shade(data.items)
+ }
+ if(current?.time!==data.time){
+ if(view){scene.remove(view);dispose(view)}
+ view=new T.Group()
+ if(!['gallery','foyer','forum','garage'].includes(q.type))viewWindow(view,q,data.time===3)
+ scene.add(view)
  sky.intensity=[1.09,1.96,1.13,.37][data.time];sun.intensity=[1.18,2.1,.78,.08][data.time]
  sky.color.set(['#ffc69b','#fff7eb','#ffd6b8','#8194ce'][data.time])
  }
  if(current?.lights!==data.lights){
- if(fixture){scene.remove(fixture,illumination);dispose(fixture);dispose(illumination)}
- fixture=lightsArt(data.lights)
+ if(illumination){scene.remove(illumination);dispose(illumination)}
+ fixtures=hang(data.lights)
  illumination=new T.Group();spots(illumination,data.lights)
- scene.add(fixture,illumination)
+ scene.add(illumination)
  }
  current=data
  if(camera!==undefined)a=-camera*PI/180
@@ -49,72 +109,104 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  const o=[...data.lights,...data.items].find(o=>o.id===dot.dataset.object)
  if(!o)continue
  let x=o.x,z=o.z,y=o.t?.68:unit(o)
- if(dot.dataset.aim){
- x+=y*Math.tan(o.a*PI/180);z+=y*Math.tan((o.pitch||0)*PI/180)
- x=clamp(x,-q.w/2,q.w/2);z=clamp(z,-q.d/2,q.d/2);y=.1
- }
+ if(dot.dataset.aim)({x,y,z}=target(o,q))
  const [X,Y]=point(cam,x,y,z)
  dot.style.left=X+'%';dot.style.top=Y+'%'
  }
  }
- function update(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
- const start=(e,id,aim=false)=>{
- const {data,furniture,studio,choose,lampAim}=now.current
- if(!studio||e.button!==0)return
- let object
- if(!id&&furniture){const m=ray(e,cam).intersectObject(room).find(h=>h.object.userData.ids?.[h.instanceId])
- id=m?.object.userData.ids[m.instanceId]}
- if(id){
- object=(furniture?data.items:data.lights).find(o=>o.id===id)
- if(!object)return
- if(!aim){if(furniture)choose(id);else studio.select(id)}
+ function update(){raf??=requestAnimationFrame(draw)}
+ function start(e,id,aim=false){
+ const {data,furniture,studio,choose}=now.current
+ if(!studio||drag||e.button!==0||!e.isPrimary)return
+ // Freeze the projection for this grab. The pin moves and can even resize
+ // when selected. Only the viewport defines screen-to-world coordinates.
+ const bounds=el.getBoundingClientRect(),camera=cam.clone()
+ const r=ray(e,camera,bounds)
+ if(!id){
+ const mesh=furniture?contents:fixtures
+ const hit=mesh&&r.intersectObject(mesh)[0]
+ id=hit?.object.userData.ids?.[hit.instanceId]
  }
- const y=aim?0:object&&!furniture?unit(object):0
- const start=ground(e,cam,y)
- drag={x:e.clientX,y:e.clientY,a,tilt,object,start,height:y,aim}
- if(object)studio.start()
+ const o=(furniture?data.items:data.lights).find(o=>o.id===id)
+ if(id&&!o)return
+ if(o&&!aim){
+ if(furniture)choose(id)
+ else studio.select(id)
+ }
+ e.preventDefault()
+ if(id&&e.currentTarget!==el)e.currentTarget.focus({preventScroll:true})
+ const wall=o?.p===4&&!aim
+ const plane=wall?new T.Plane(new V(1,0,0),-o.x):new T.Plane(new V(0,1,0),0)
+ const project=e=>ray(e,camera,bounds).ray.intersectPlane(plane,new V())
+ drag={pointer:e.pointerId,owner:e.currentTarget,x:e.clientX,y:e.clientY,a,tilt,o,project,origin:project(e),aim,wall}
+ if(o)studio.start()
  e.currentTarget.setPointerCapture(e.pointerId)
  }
- const move=e=>{
- if(!drag)return
- const {studio}=now.current,{x,y,a:initial,object:o,start,height,aim}=drag
- if(Math.hypot(e.clientX-x,e.clientY-y)<3&&!drag.moved)return
- drag.moved=true
- if(!o){a=clamp(initial+(e.clientX-x)*.005,-1.47,-.03);tilt=clamp(drag.tilt+(e.clientY-y)*.005,.22,1.4);update();return}
- const p=ground(e,cam,height)
- if(!p||!start)return
- const pos={...o,x:+(o.x+p.x-start.x).toFixed(2),z:+(o.z+p.z-start.z).toFixed(2)}
- if(aim)aimAt(p,o)
- else if(o.t)studio.furnish(pos)
+ function move(e){
+ if(!drag||drag.pointer!==e.pointerId)return
+ const {studio}=now.current,{x,y,a:initial,o,origin,aim,wall}=drag
+ const dx=e.clientX-x,dy=e.clientY-y
+ if(Math.hypot(dx,dy)<3&&!drag.moved)return
+ if(dx===drag.dx&&dy===drag.dy)return
+ drag.dx=dx;drag.dy=dy;drag.moved=true
+ if(!o){a=clamp(initial+dx*.005,-1.47,-.03);tilt=clamp(drag.tilt+dy*.005,.22,1.4);update();return}
+ const p=drag.project(e)
+ if(!p||!origin)return
+ const delta=p.sub(origin)
+ if(aim){aimAt(target(o,q).add(delta),o);return}
+ const pos={...o}
+ for(const axis of wall?['y','z']:['x','z'])pos[axis]=+(o[axis]+Math.round(delta[axis]*100)/100).toFixed(6)
+ if(o.t)studio.furnish(pos)
  else studio.change(pos)
  }
  function aimAt(p,l){
  if(!p)return
  const angle=x=>clamp(Math.round(Math.atan(x/unit(l))*180/PI),-65,65)
- now.current.studio.change({...l,a:angle(p.x-l.x),pitch:l.p===4?0:angle(p.z-l.z)})
+ now.current.studio.change({...l,a:angle(l.p===4?l.z-p.z:p.x-l.x),pitch:l.p===4?0:angle(p.z-l.z)})
  }
  function finish(e){
- if(!drag)return
- const {studio,lampAim}=now.current
- if(e.type==='pointercancel')studio.cancel()
- else if(drag.object)studio.end()
- else if(!drag.moved&&lampAim)aimAt(ground(e,cam),lampAim)
+ if(!drag||drag.pointer!==e.pointerId)return
+ if(e.type!=='pointerup'){abort();return}
+ move(e)
+ const {studio,lampAim}=now.current,d=drag
  drag=null
+ if(d.o)studio.end()
+ else if(!d.moved&&lampAim)aimAt(d.project(e),lampAim)
  }
+ function abort(){
+ if(!drag)return
+ const d=drag
+ drag=null
+ if(d.owner.hasPointerCapture(d.pointer))d.owner.releasePointerCapture(d.pointer)
+ if(d.o)now.current.studio.cancel()
+ else{a=d.a;tilt=d.tilt;update()}
+ }
+ function key(e){
+ if(!drag)return
+ if(e.key==='Escape'){e.preventDefault();abort()}
+ else if(e.ctrlKey||e.metaKey)abort()
+ else if(e.key.startsWith('Arrow'))e.preventDefault()
+ }
+ window.addEventListener('keydown',key,true)
+ window.addEventListener('blur',abort)
  api.current={update,start,move,finish}
  if(resetRef)resetRef.current=()=>{a=-.61;tilt=.54;update()}
  const ro=new ResizeObserver(update);ro.observe(el);draw()
- return ()=>{ro.disconnect();cancelAnimationFrame(raf);dispose(scene);env.release()}
+ return ()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);dispose(scene);env.release()}
  },[q.key])
  useLayoutEffect(()=>api.current?.update(),[items,lights,furniture,item,mode,camera,time,selected])
- const bind=(id,aim)=>({onPointerDown:e=>api.current?.start(e,id,aim),onPointerMove:e=>api.current?.move(e),onPointerUp:e=>api.current?.finish(e),onPointerCancel:e=>api.current?.finish(e)})
+ const bind=(id,aim)=>({onPointerDown:e=>api.current?.start(e,id,aim),onPointerMove:e=>api.current?.move(e),onPointerUp:e=>api.current?.finish(e),onLostPointerCapture:e=>api.current?.finish(e),onPointerCancel:e=>api.current?.finish(e)})
  return <div className="workModel" ref={box}>
  <div className="viewport" role="img" ref={ref} {...bind()} aria-label={q.name+' cutaway'}/>
  {failed?<p className="fallbackNote">WebGL unavailable. Edit with the inspector or enable 3D and reload.</p>:studio&&<>
  {(furniture?items.filter(o=>o.id===item):lights).map(o=><button key={o.id} data-object={o.id} className={'workPin '+(o.t||o.id===selected?'chosen':'')} aria-label={o.t?'Move '+inventory[o.t][0]:'Select '+products[o.p].name} {...bind(o.id)}
  onClick={e=>{if(e.detail===0&&!o.t)studio.select(o.id)}}
- onKeyDown={e=>{if(!e.key.startsWith('Arrow'))return;e.preventDefault();const p={...o,x:o.x+(e.key==='ArrowRight'?.1:e.key==='ArrowLeft'?-.1:0),z:o.z+(e.key==='ArrowDown'?.1:e.key==='ArrowUp'?-.1:0)};if(o.t)studio.furnish(p);else studio.change(p)}}>{o.t||o.id===selected?'✥':''}</button>)}
- {lampAim&&<button className="workPin landing" data-aim="1" data-object={selected} aria-label="Beam target" {...bind(selected,true)} onKeyDown={e=>{if(e.key.startsWith('Arrow')){e.preventDefault();studio.change({...lampAim,a:clamp(lampAim.a+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0),-65,65),pitch:clamp((lampAim.pitch||0)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),-65,65)})}}}>◎</button>}
+ onKeyDown={e=>{if(e.defaultPrevented||!e.key.startsWith('Arrow'))return
+ e.preventDefault()
+ const dx=e.key==='ArrowRight'?.1:e.key==='ArrowLeft'?-.1:0,dz=e.key==='ArrowDown'?.1:e.key==='ArrowUp'?-.1:0
+ const p=o.p===4?{...o,y:o.y-dz,z:o.z+dx}:{...o,x:o.x+dx,z:o.z+dz}
+ if(o.t)studio.furnish(p);else studio.change(p)}}>{o.t||o.id===selected?'✥':''}</button>)}
+ {lampAim&&<button className="workPin landing" data-aim="1" data-object={selected} aria-label="Beam target" {...bind(selected,true)} onKeyDown={e=>{if(!e.defaultPrevented&&e.key.startsWith('Arrow')){e.preventDefault();studio.change({...lampAim,a:clamp(lampAim.a+(e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0),-65,65),pitch:lampAim.p===4?0:clamp((lampAim.pitch||0)+(e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0),-65,65)})}}}>◎</button>}
  </>}
  </div>
 }

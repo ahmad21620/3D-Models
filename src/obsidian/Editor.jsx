@@ -20,7 +20,7 @@ function Furnish({studio,item,choose}){
  <div className="row"><button className="outline" onClick={()=>furnish({...o,a:(o.a+270)%360})}>↶ Rotate left</button><button className="outline" onClick={()=>furnish({...o,a:(o.a+90)%360})}>Rotate right ↷</button></div>
  {['x','z'].map((f,i)=>{
  const half=(i?q.d:q.w)/2
- return <label className="rail" key={f}>{i?'Depth':'Across'}<output>{o[f].toFixed(2)} m</output><input type="range" aria-label={i?'Depth':'Across'} min={-half} max={half} step=".05" value={o[f]} onPointerDown={studio.start} onPointerUp={studio.end} onLostPointerCapture={studio.end} onPointerCancel={studio.cancel} onChange={e=>furnish({...o,[f]:+e.target.value})} style={{'--progress':(o[f]+half)*50/half+'%'}}/></label>
+ return <label className="rail" key={f}>{i?'Depth':'Across'}<output>{o[f].toFixed(2)} m</output><input type="range" aria-label={i?'Depth':'Across'} min={-half} max={half} step=".05" value={o[f]} onPointerDown={studio.start} onPointerUp={studio.end} onLostPointerCapture={studio.end} onPointerCancel={studio.cancel} onBlur={studio.end} onChange={e=>furnish({...o,[f]:+e.target.value})} style={{'--progress':(o[f]+half)*50/half+'%'}}/></label>
  })}
  {['sofa','chair','arm','bench','car','art','pod','bike'].includes(o.t)&&<div className="row">{tones.map((c,i)=><button className="tone" key={i} style={{background:c}} aria-label={['Forest','Clay','Sand','Graphite','Olive','Slate'][i]} aria-pressed={(o.color||0)===i} onClick={()=>furnish({...o,color:i})}/>)}</div>}
  </>}
@@ -69,7 +69,23 @@ export function Editor({path,go,studio}){
  window.addEventListener('keydown',key);return ()=>removeEventListener('keydown',key)
  })
  const api={...studio,limits,whole,comparison:r=><Compare studio={studio} r={r}/>}
- function add(t){const id=studio.addObject(t);if(id){choose(id);if(window.innerWidth<=900)window.scrollTo(0,60)}}
+ const tray=useRef(),anchor=useRef(),workspace=useRef()
+ // Keep the tapped tile under the finger when material controls appear or
+ // disappear above the mobile catalog. The room itself stays sticky.
+ useLayoutEffect(()=>{
+ if(anchor.current!=null&&tray.current){
+ window.scrollBy(0,tray.current.getBoundingClientRect().top-anchor.current)
+ anchor.current=null
+ }
+ },[current?.id])
+ function add(t){
+ const id=studio.addObject(t)
+ if(!id)return
+ if(getComputedStyle(workspace.current).position==='sticky'){
+ anchor.current=tray.current.getBoundingClientRect().top
+ }
+ choose(id)
+ }
  return <div className={'app office'+(big?' big':'')}>
  <header>
  <Icon title="Menu" className="mobileOnly icon" onClick={()=>open('menu')}><Menu/></Icon>
@@ -78,7 +94,7 @@ export function Editor({path,go,studio}){
  <div className="spend"><Link to="bag" open={open} aria-label={'Building fixtures, '+money(total)} className="bag"><ShoppingBag size={18}/>{money(total)}{total>studio.budget&&<strong aria-label="Over budget">!</strong>}<span>{total>studio.budget?money(total-studio.budget)+' over':'of '+money(studio.budget)}</span></Link></div>
  </header>
  <main>
- <section className="workspace">
+ <section ref={workspace} className="workspace">
  <div className="officeTop">
  <button className="backArea" onClick={up}>← {levels[q.i]}</button>
  <b title={q.name}>{q.name}</b>
@@ -93,7 +109,7 @@ export function Editor({path,go,studio}){
  {!big&&(furniture?<Furnish studio={studio} item={current?.id} choose={choose}/>:<Inspector studio={api} position={mode} setPosition={modeTo}/>)}
  </main>
  {!big&&<div className="lower"><div className="switchShelf"><button aria-pressed={!furniture} onClick={()=>furnishing(false)}>Lighting</button><button aria-pressed={furniture} onClick={()=>furnishing(true)}>Furniture</button></div>
- {furniture?<footer className="catalog"><div className="tray">{Object.entries(inventory).map(([id,[label]])=><button key={id} onClick={()=>add(id)} aria-label={'Add '+label}>{label}<Plus size={17}/></button>)}</div></footer>:<Shelf studio={api} open={open}/>}</div>}
+ {furniture?<footer ref={tray} className="catalog"><div className="tray">{Object.entries(inventory).map(([id,[label]])=><button key={id} onClick={()=>add(id)} aria-label={'Add '+label}>{label}<Plus size={17}/></button>)}</div></footer>:<Shelf studio={api} open={open}/>}</div>}
  <Overlay route={route} studio={api} photo={photo}/>
  </div>
 }

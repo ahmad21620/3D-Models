@@ -6,8 +6,13 @@ import {inventory} from './objects'
 export function contact(root,q,items){
  const c=document.createElement('canvas'),s=Math.min(118,1536/q.w)
  c.width=Math.floor(q.w*s);c.height=Math.floor(q.d*s)
+ const map=new T.CanvasTexture(c)
+ const shade=new T.Mesh(new T.PlaneGeometry(q.w,q.d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
+ shade.rotation.x=-Math.PI/2;shade.position.y=.065;root.add(shade)
  const ctx=c.getContext('2d')
  ctx.translate(c.width/2,c.height/2);ctx.scale(s,s)
+ function paint(items){
+ ctx.clearRect(-q.w/2,-q.d/2,q.w,q.d)
  for(const o of items){
  const [,w,d]=inventory[o.t]
  ctx.save();ctx.translate(o.x,o.z);ctx.rotate(-o.a*Math.PI/180)
@@ -21,8 +26,10 @@ export function contact(root,q,items){
  ctx.fillRect(q.w/2-.06*j,-q.d/2,.06*j,q.d)
  ctx.fillRect(-q.w/2,-q.d/2,q.w,j*.046)
  }
- const shade=new T.Mesh(new T.PlaneGeometry(q.w,q.d),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}))
- shade.rotation.x=-Math.PI/2;shade.position.y=.065;root.add(shade)
+ map.needsUpdate=true
+ }
+ paint(items)
+ return paint
 }
 export function texture(root){
  root.traverse(o=>{
