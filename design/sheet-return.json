@@ -1,0 +1,70 @@
+{
+  "title": "Bag and shared sheets / return",
+  "trigger": "Escape or close from the settled position.",
+  "frames": [
+    {
+      "file": "bag.png",
+      "caption": "0 ms · bag"
+    },
+    {
+      "file": "enter.png",
+      "caption": "90 ms · enter"
+    },
+    {
+      "file": "selected.png",
+      "caption": "180 ms · selected"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Surface reveal",
+      "change": "Right edge to full width reversed",
+      "ms": 180,
+      "samples": [
+        1,
+        0.9973,
+        0.9917,
+        0.9841,
+        0.9749,
+        0.9641,
+        0.9519,
+        0.9385,
+        0.9239,
+        0.9081,
+        0.8912,
+        0.8733,
+        0.8543,
+        0.8344,
+        0.8136,
+        0.7918,
+        0.7692,
+        0.7457,
+        0.7213,
+        0.6961,
+        0.6701,
+        0.6433,
+        0.6158,
+        0.5875,
+        0.5584,
+        0.5286,
+        0.498,
+        0.4668,
+        0.4349,
+        0.4022,
+        0.3689,
+        0.3349,
+        0.3002,
+        0.2649,
+        0.229,
+        0.1924,
+        0.1551,
+        0.1173,
+        0.0788,
+        0.0397,
+        0
+      ]
+    }
+  ],
+  "interrupt": "Retarget from the current position. Cancel restores the starting value. Focus returns to the opener on dismissal.",
+  "reduced": "Direct input is unchanged. Show the final state without automatic travel."
+}

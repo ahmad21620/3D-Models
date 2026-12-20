@@ -1,0 +1,5 @@
+*
+!caddy
+!site/
+!site/**
+!Caddyfile

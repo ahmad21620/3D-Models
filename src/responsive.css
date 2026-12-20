@@ -1,0 +1,59 @@
+@container layout (width <= max(900px,56.25rem)){
+.app{padding:0 16px;min-height:100dvh;height:auto;display:block;overflow:clip}
+header{height:60px;gap:12px}
+nav,.hint,.technical,.roomLabel small,.budget{display:none}
+.mobileOnly{display:inline-flex;margin-left:-9px}
+.logo{font-size:1.75rem}
+.bag{min-height:40px;padding:8px 14px}
+.spend{gap:10px}
+main{display:block}
+.workspace{height:min(75vw + 106px,65svh);min-height:325px;z-index:3}
+.workspace .stage{inset:40px 6% 76px}
+.roomLabel{top:0;max-width:45%;height:44px;justify-content:center}
+.roomLabel h1{white-space:normal;text-transform:none;font-size:1.16rem;line-height:1.05;letter-spacing:-.04em;padding:0}
+.roomLabel h1:after{content:'⌄';position:static;font-weight:600;background:none;width:auto;margin-left:6px;vertical-align:3px}
+.tools{right:0;top:0;gap:4px}.tools .icon{border:none}
+.time{display:flex;top:auto;bottom:8px;left:0;right:0;justify-content:center;gap:2px}
+.time button{width:24%;min-height:44px;gap:3px;padding:4px 6px;font-size:var(--xs)}
+.time button svg{height:21px;width:21px}
+.inspector{margin:0;border-left:none;padding:0;overflow:visible}
+.productName{display:flex;gap:10px;align-items:center}
+.productName small{margin:0}
+.productHeader{padding:10px 0;gap:15px}.productHeader strong{padding-left:12px}
+.productHeader h2{font-size:1.7rem}
+.mobileSpecs{display:block;border-block:1px solid var(--line);margin:0 0 15px}
+summary{display:flex;align-items:center;justify-content:space-between;font-size:var(--s);min-height:46px;font-weight:650}
+details[open] summary svg{rotate:180deg}
+.rails{padding:6px 0 0;grid-template-columns:repeat(3,1fr);gap:20px}
+.rail{font-size:var(--s);grid-template-columns:26px auto 1fr}.rail svg{width:18px}
+.panelActions{flex-direction:row;border-top:none;gap:10px;padding:8px 0 12px}
+.panelActions .outline,.panelActions .primary{flex:1;padding:8px;min-height:44px;justify-content:center}
+footer{display:block;border:none;padding:0 0 15px}
+.shelfTitle{width:100%;display:flex;justify-content:space-between;margin-bottom:10px}.shelfTitle small{margin-top:0}.shelfTitle br{display:none}
+.tray{height:125px}.slot{min-width:132px;padding:0 6px}
+.slot .icon{right:8px}
+.tether{display:none}
+}
+@media(max-width:700px){
+:root{--m:.9375rem;--s:.875rem;--xs:.6875rem}
+.app{padding:0 12px}header{height:54px}.logo{font-size:1.5rem}
+.workspace{height:clamp(310px,calc(70vw + 110px),54svh);min-height:0;position:sticky;top:0;background:#e4e2e0;box-shadow:-14px 0 0 #e4e2e0,14px 0 0 #e4e2e0}
+#root{background:#e4e2e0}
+.workspace .stage{inset:40px 4.5% 72px}
+.productName small{display:none}.productHeader{gap:9px;padding:8px 0}.productName label{gap:4px}
+.rails{grid-template-columns:1fr;gap:0;padding-top:10px}
+.rail{grid-template-columns:27px auto 1fr;min-height:54px}
+.rail input{height:34px}
+.mobileSpecs .drawing{height:135px}
+.shelfTitle small{display:none}
+.panelActions{padding-top:2px}.panelActions svg{width:20px}
+.productHeader h2{font-size:1.54rem}
+.productHeader strong{font-size:var(--s);padding-left:8px}
+.slot{min-width:128px}
+.pin.active span{width:23px;height:23px}
+}
+@media(max-width:375px){.app{padding-inline:9px}.roomLabel h1{font-size:var(--m)}.tools{gap:0}.tools .icon{width:39px}.productHeader{gap:6px}.bag{padding:8px 10px}.productHeader h2{font-size:1.4rem}.panelActions button{font-size:var(--s);gap:5px}.specs{font-size:.75rem}.specs small{letter-spacing:.08em}}
+@media(max-height:575px){.workspace{position:relative}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:no-preference){button.primary,button.outline{transition:background .16s,scale .1s ease-out}}
+@media(prefers-reduced-motion:reduce){button:active,a:active,.pin:hover span,.rotator:hover span{scale:1!important}button:active,a:active{box-shadow:inset 0 0 0 2px currentColor!important}.time button[aria-pressed=true] svg{transform:none}}

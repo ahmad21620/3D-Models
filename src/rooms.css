@@ -1,0 +1,65 @@
+/* Room and fixture selectors use the same field edges and keyboard boundary. */
+.roomControl{display:contents}
+@media(min-width:901px){
+ .workspace .live:not(:empty){position:absolute;top:auto;bottom:2%;left:0;translate:none;max-width:32%}
+}
+.roomLabel{
+ border:1px solid #918c86;background:#ffffff30;border-radius:6px;
+ transition:background .16s,box-shadow .16s,border-color .16s,scale .14s;
+}
+.roomLabel h1:after{display:none}
+.roomAction{display:flex;align-items:center;justify-content:space-between;font-size:var(--s);font-weight:720}
+.roomAction svg{transition:transform .18s cubic-bezier(.2,0,.2,1)}
+.roomLabel:hover,.roomLabel[aria-expanded=true]{background:#ffffff73;box-shadow:0 3px 8px #2c231210;border-color:var(--ink)}
+.roomLabel:active{background:#ffe5cf}
+.roomLabel[aria-expanded=true] svg{transform:rotate(180deg)}
+@container layout (width > max(900px,56.25rem)){
+ .roomControl{display:flex;flex-direction:column;align-items:flex-start;gap:clamp(14px,2.4vh,24px);top:2%;right:auto;bottom:auto;width:clamp(124px,12.9vw,224px);z-index:2}
+ .roomControl .roomLabel,.roomControl .time,.roomControl .hint{position:static;margin:0}
+ .roomControl .roomLabel{width:100%;max-width:none;align-items:stretch;border-top:3px solid var(--accent);padding:clamp(10px,1vw,18px) clamp(9px,1vw,18px) 0}
+ .roomLabel small{letter-spacing:.14em;margin:0}
+ .roomLabel h1{font-size:clamp(1.7rem,3.05vw,3.4rem);line-height:.93;margin:12px 0 15px;padding:0}
+ .roomAction{border-top:1px solid var(--line);min-height:43px;gap:3px}
+ .roomControl .time{order:1;gap:4px;grid-template-columns:repeat(2,minmax(48px,1fr))}
+ .time button{padding-inline:3px}
+ .roomControl .hint{order:2;max-width:100%;color:#524f4a;pointer-events:none}
+}
+@container layout (width > max(900px,56.25rem)) and (width < 1250px){
+ .app:not(.big) .workspace .stage{left:calc(13vw + 4% + 13px);right:4%}
+ .roomControl .hint{line-height:1.45}
+}
+@container layout (width <= max(900px,56.25rem)){
+ .roomControl .roomLabel{width:min(9.875rem,100% - 180px);max-width:46%;flex-direction:row;align-items:center;justify-content:space-between;padding:0 9px;min-height:40px;height:40px;top:2px;gap:4px}
+ .roomControl .roomLabel h1{font-size:min(1.1rem,4.6vw);white-space:normal;line-height:1.04}
+ .roomAction span{display:none}
+ .big .roomControl .roomLabel{top:8px}
+ .roomControl .time{top:auto}
+}
+@container layout (width < 24rem){
+ .roomControl .roomLabel{width:calc(100% - 166px);padding-inline:6px}
+ .roomAction svg{width:16px}
+}
+@media(max-height:540px) and (min-width:560px){
+ .big .roomControl{display:contents}
+ .big .roomControl .time{position:absolute;top:50%;left:0;right:auto;bottom:auto;display:grid;grid-template-columns:repeat(2,max(46px,3rem))}
+ .big .roomControl .roomLabel{position:absolute;width:9.25rem;max-width:35%;padding:0 8px;height:40px;top:6px;flex-direction:row;align-items:center;justify-content:space-between;background:#e6e3e1}
+ .big .roomControl .roomLabel h1{font-size:1.05rem;white-space:normal;margin:0}
+ .big .roomAction{border:0}.big .roomAction span{display:none}
+}
+.sheet .roomOption{grid-template-columns:44% minmax(0,1fr) 24px;flex:none;border:1px solid #aaa49d;font-size:1.15rem;gap:clamp(10px,1.35vw,19px);padding-right:14px;transition:background .18s,border-color .18s,scale .14s}
+.sheet .roomOption img{aspect-ratio:1.45;border-radius:0}
+.sheet .roomOption small{letter-spacing:.15em;margin-bottom:7px}
+.roomOption svg{transition:transform .18s}
+.sheet .roomOption:hover{border-color:var(--ink);box-shadow:none;background:#fff9}
+.roomOption[aria-pressed=false]:hover svg{transform:translateX(3px)}
+.sheet .roomOption[aria-pressed=true]{border-color:#cf5600;box-shadow:inset 0 0 0 1px #cf5600;background:#ffe5cf}
+.sheet .roomOption:active{background:#ffd3ac}
+.roomOption:focus-visible{outline-offset:3px}
+@media(max-width:450px){
+ .sheet .roomOption{font-size:var(--m);grid-template-columns:38% minmax(0,1fr) 20px;gap:9px;padding-right:9px}
+ .sheet .roomOption img{height:100%;min-height:92px;aspect-ratio:1.25}
+ .sheet .roomOption small{letter-spacing:.08em}
+}
+@container layout (width <= max(900px,56.25rem)){
+ .workspace .live:not(:empty){position:absolute;bottom:auto;top:50px;left:50%;max-width:96%;width:max-content;padding:6px 12px;text-align:center}
+}

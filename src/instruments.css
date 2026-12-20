@@ -1,0 +1,95 @@
+/* The native picker owns the entire illustrated field, including the chevron. */
+.inspector{overflow-x:hidden;scrollbar-gutter:stable;scrollbar-width:thin;padding-block:4px;margin-right:-10px;padding-right:4px}
+.inspector>*{flex:none}
+.inspector .productHeader{display:block;border:0;padding:0}
+.fixturePicker,.fixtureMeta,.disclose,.modeSwitch{display:flex;align-items:center}
+.fixturePicker{position:relative;cursor:pointer;border:1px solid #938e89;background:#ffffff30;border-radius:6px;gap:10px;padding:0 12px 0 7px;min-height:clamp(86px,12.75vh,134px);transition:background .16s,border-color .16s,box-shadow .16s}
+.fixturePicker>.product{width:30%;height:clamp(78px,11.8vh,125px);align-self:flex-start;object-fit:contain}
+.fixturePicker span{margin-right:auto}
+.fixturePicker small{letter-spacing:.13em}
+.fixturePicker b{display:block;font-size:clamp(1.65rem,2.5vw,2.65rem);line-height:1.04;font-weight:900;letter-spacing:-.055em;margin-top:4px}
+.fixturePicker select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.fixturePicker:focus-within{outline:3px solid #185a8f;outline-offset:-3px}
+.fixturePicker:hover,.fixturePicker:focus-within{background:#ffffff73;border-color:var(--ink)}
+.fixturePicker:active,.fixturePicker:has(select:open){background:#ffe5cf;border-color:#bb4b00}
+.fixturePicker>svg:last-of-type{transition:transform .17s}
+.fixturePicker:hover>svg:last-of-type{transform:translateY(2px)}
+.fixturePicker:has(select:open)>svg:last-of-type{transform:rotate(180deg)}
+.fixtureMeta{min-height:clamp(54px,8vh,78px);gap:10px}
+.fixtureMeta strong{margin-right:auto;font-size:var(--m)}
+.fixtureMeta .icon{width:40px}
+.modeSwitch{position:relative;isolation:isolate;border-radius:6px;box-shadow:inset 0 0 0 1px #938f8a;margin:0}
+.modeSwitch:before{content:'';position:absolute;z-index:-1;inset:0 auto 0 0;width:calc(100% / 3);border-radius:6px;background:var(--accent);transform:translateX(calc(var(--mode)*100%));transition:transform 180ms cubic-bezier(.2,0,.2,1)}
+.modeSwitch button{flex:1;min-height:clamp(44px,5vh,52px);border-radius:6px;font-weight:700}
+.modeSwitch button[aria-pressed=true]{font-weight:900}
+.modeSwitch button[aria-pressed=false]:hover,.disclose:hover{background:#ffffff60}
+.inspector button:focus-visible{outline-offset:-3px}
+.inspector .disclose{padding-inline:7px}
+.shortAxis{display:none}
+/* All modes contribute their intrinsic size to a single grid cell. Only opacity
+   changes during a swap, so no frame can translate beyond the scrollport. */
+.instruments{display:grid;padding:clamp(8px,2vh,20px) 2px;min-height:clamp(204px,32vh,300px)}
+.inspector .rails{grid-area:1/1;display:grid;grid-template-columns:1fr;align-content:center;gap:clamp(6px,1.3vh,16px);min-width:0;transition:opacity 140ms ease-out,visibility 0s}
+.rails[aria-hidden=true]{visibility:hidden;opacity:0;pointer-events:none;transition:opacity 90ms ease-in,visibility 0s 90ms}
+.inspector .rail{display:grid;grid-template-columns:1fr auto;align-content:center;gap:6px;min-height:clamp(68px,11vh,98px);font-size:var(--m);font-weight:710;cursor:pointer}
+.inspector .rails:has(.rail:nth-child(3)) .rail{min-height:clamp(56px,8.5vh,83px)}
+.inspector .rail input{grid-column:1/-1;height:36px;margin:0;background-position:left 0 top 4px}
+.rail output{font-weight:750}
+.aimHint{font-size:var(--s);color:var(--muted);line-height:1.5}
+.technical{display:block}
+@media(min-height:621px) and (max-width:700px){
+ .workspace{--roomHeight:clamp(332px,calc(70vw + 131px),54svh);height:var(--roomHeight)}
+ .inspector .productHeader{position:sticky;top:clamp(332px,calc(70vw + 131px),54svh);z-index:2;background:#e4e2e0;box-shadow:0 6px 0 #e4e2e0,0 -6px 0 #e4e2e0}
+ .inspector :is(input,button,select){scroll-margin-top:calc(54svh + 85px)}
+}
+.disclose{border-block:1px solid var(--line);width:100%;justify-content:space-between;font-size:var(--m);font-weight:720;min-height:clamp(48px,7.5vh,62px)}
+.disclose svg path{transform-origin:center;transition:transform 260ms cubic-bezier(.2,0,.2,1)}
+.disclose[aria-expanded=true] svg path:last-child{transform:rotate(90deg)}
+.fold{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .26s ease-in-out,opacity .26s ease-in-out}
+.fold[aria-hidden=false]{grid-template-rows:1fr;opacity:1;transition-timing-function:cubic-bezier(.2,0,.2,1)}
+.fold>div{min-height:0;overflow:hidden}
+.sheetDrawing{display:grid;grid-template-columns:44% 1fr;align-items:center;min-height:144px;padding-block:12px;gap:3px 7px}
+.inspector .drawing{height:clamp(96px,14vh,165px);padding:0;justify-content:center}
+.inspector .drawing svg{width:100%}
+.inspector .specs{grid-row:span 2;display:grid;grid-template-columns:1.15fr 1fr;gap:10px 6px;border:0;padding:0;font-size:var(--s);overflow-wrap:anywhere}
+.inspector .specs small{letter-spacing:.08em;margin-bottom:3px}
+.inspector .specs div+div{padding:0;border:0}
+.measure{text-align:center;font-size:var(--xs);font-weight:700}
+@container layout (width <= max(900px,56.25rem)){
+ .sheetDrawing{min-height:140px;padding-block:10px}
+ .inspector{padding:8px 0 0;margin-right:0;overflow:visible;scrollbar-gutter:auto}
+ .inspector .productHeader{display:flex;gap:10px;margin-bottom:12px}
+ .fixturePicker{min-height:60px;flex:1;gap:6px;padding:0 9px}
+ .fixturePicker>.product{height:57px;width:28%}
+ .fixturePicker b{font-size:1.45rem}
+ .fixtureMeta{gap:6px}
+ .inspector .instruments{min-height:100px;padding:12px 2px}
+ .inspector .rails{grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:18px}
+ .inspector .rail,.inspector .rails:has(.rail:nth-child(3)) .rail{min-height:60px;font-size:var(--s)}
+ .disclose{font-size:var(--s);min-height:46px}
+ .fixturePicker,.disclose,.inspector input{scroll-margin-top:56svh}
+ .sheetDrawing{max-width:510px;margin:auto}
+}
+@container layout (width < 38rem){
+ .fixtureMeta strong span{display:none}
+ .fixtureMeta strong{font-size:var(--s)}
+ .fixtureMeta .icon{width:34px}
+ .fixturePicker small{letter-spacing:.07em}
+ .inspector .rails{grid-template-columns:1fr;gap:6px}
+ .inspector .rails:has(.rail:nth-child(3)){grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px}
+ .rails .rail-y{grid-column:1/-1}
+ .rail-x .longAxis{display:none}
+ .rail-x .shortAxis{display:inline}
+ .inspector .rail{column-gap:1px}
+ .inspector .rail-x,.inspector .rail-z{overflow-wrap:anywhere}
+ .inspector .rail{gap:3px}
+ .inspector .instruments{padding:9px 2px}
+}
+@container layout (width < 23rem){
+ .fixturePicker>.product{width:24%;height:50px}
+ .fixturePicker b{font-size:min(1.25rem,6.1vw)}
+ .fixturePicker{gap:2px;padding:0 6px}
+ .fixturePicker small{font-size:min(.65rem,3vw);letter-spacing:.015em}
+ .fixtureMeta{gap:4px}
+}
+@media(prefers-reduced-motion:reduce){.fold,.disclose svg path,.inspector .rails,.modeSwitch:before{transition:none}}

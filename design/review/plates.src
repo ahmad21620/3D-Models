@@ -1,0 +1,31 @@
+const scene=(aim,t,scale,tx,ty,compact=false)=>{
+ const base=source('review/center'), end=source('review/target')
+ const clip='<defs><clipPath id="cut"><path d="M111 294L144 282V234L422 140V116L722 18L887 97L913 89L1385 286V816L689 1063L111 802Z"/></clipPath></defs>'
+ const ring='<ellipse cx="728" cy="790" rx="717" ry="346" fill="none" stroke="#382f24" stroke-width="1.5"/>'+Array.from({length:72},(_,i)=>{let a=i*Math.PI/36,d=i%6?7:16;return path('M'+(728+710*Math.cos(a))+' '+(790+340*Math.sin(a))+'l'+d*Math.cos(a)+' '+d*Math.sin(a),ink,2)}).join('')
+ return '<g transform="translate('+tx+' '+ty+') scale('+scale+')">'+clip+ring+'<g clip-path="url(#cut)">'+photo(base,0,0,1448,1086)+(t?'<g opacity="'+t+'">'+photo(end,0,0,1448,1086)+'</g>':'')+'</g>'+
+ (compact?'':path('M110 819v20m0 -10l570 257v-20M703 1074v19m0-10l679-240v-19')+'<g transform="translate(385 974) rotate(24)">'+type(0,0,'4.36 m',19,700)+'</g><g transform="translate(1012 994) rotate(-19)">'+type(0,0,'5.08 m',19,700)+'</g>'+path('M730 453L1110 200H1458',orange,3))+
+ circle(731,453,compact?36:20,orange,'white',2)+type(731,462,'✥',25,700,'middle','white')+
+ (aim?target(731,453,731+326*t,754-25*t)+circle(731+326*t,754-25*t,compact?37:22,'none','white',2):circle(335,536,compact?19:13,'#3113','white',3)+circle(1257,430,compact?19:13,'#3113','white',3))+
+ rect(684,1112,89,44,orange,22,'white')+type(728,1142,'↻ 40°',21,700,'middle')+'</g>'
+}
+const tabs=(v,y,w,x)=>rect(x,y,w,45,'none',5,'#898683')+rect(x+w/3*v,y,w/3,45,orange,5)+['Light','Position','Aim'].map((l,i)=>type(x+w/3*(i+.5),y+28,l,w>350?17:14,700,'middle')).join('')
+const part=(id,x,y,w,h,dx,dy)=>'<clipPath id="'+id+'">'+rect(x,y,w,h)+'</clipPath><g clip-path="url(#'+id+')">'+photo(orig,dx,dy)+'</g>'
+const desk=(aim=0,t=0)=>rect(0,0,1586,992)+part('head',0,0,1040,54,0,0)+budget+scene(aim===2,t,.63,237,76)+part('top',933,74,210,47,0,0)+
+ part('side',0,75,220,200,0,0)+type(20,304,aim===2?'Tap a surface or':'Drag a light to move it.',16)+type(20,326,aim===2?'drag the target.':'Drag the room to orbit.',16)+part('time',0,341,216,72,0,0)+
+ path('M1156 74V834M1176 74H1563',hair)+part('data',1177,78,398,350,0,0)+type(1364,122,'⌄',23)+
+ tabs(aim,450,368,1192)+(aim===0?rail(549,'Brightness','75%',.75)+rail(650,'Temperature','2700 K',700/4500,1)+rail(750,'Direction','0°',.5):
+ aim===1?rail(531,'Left – right','+0.00 m',.5)+rail(608,'Depth','0.18 m',.54)+rail(685,'Height','1.98 m',.57)+rail(762,'Direction','0°',.5):
+ rail(552,'Direction','+'+Math.round(39*t)+'°',.5+.3*t)+rail(646,'Depth angle','+'+Math.round(30*t)+'°',.5+.23*t)+type(1194,732,'Select Light to finish aiming.',17)+type(1194,759,'Undo restores your last angle.',17))+
+ path('M22 852H1563',hair)+type(24,910,'FIXTURES',35,900)+type(24,947,'Inspect or use + to add',16)+part('rail',269,856,1309,135,0,0)+rect(968,955,70,37)+type(975,975,'$980',16)
+const mobile=(w,aim)=>{
+ const wide=w>500,h=wide?960:812,z=wide?.435:.215,y=wide?607:360
+ return type(12,31,'☰   VESPER',20,900)+rect(w-166,7,156,38,orange,5)+type(w-88,31,'$2,480 of $3,000',14,700,'middle')+type(13,79,'Lake House  ⌄',16,800)+type(w-16,79,'↶     ↷     ⤢     ⊙',18,600,'end')+scene(aim,aim?1:0,z,w/2-z*728,94,true)+['Sunrise','Day','Sunset','Night'].map((s,i)=>rect(10+(w-20)/4*i,y,(w-20)/4-2,41,i===2?'#ffdab8':'none',6,i===2?orange:'none')+type(10+(w-20)/4*(i+.5),y+25,s,13,600,'middle')).join('')+
+ path('M12 '+(y+52)+'h'+(w-24),hair)+type(12,y+91,'Sola 60 ⌄',24,900)+type(w-149,y+89,'$980',16,700)+rect(w-91,y+73,42,21,orange,12)+circle(w-60,y+83,8,'white')+type(w-23,y+90,'×',24,600,'middle')+tabs(aim?2:0,y+109,w-24,12)+
+ (aim?['Direction','Depth angle']:['Brightness','Temperature','Direction']).map((l,i)=>{const a=wide?12+i*(w-24)/3:12,b=wide?(w-64)/3:w-24,d=y+184+(wide?0:i*54),fill=(aim?[.8,.73]:[.75,.16,.5])[i];return type(a,d,l,14,700)+type(a+b,d,(aim?['+39°','+30°']:['75%','2700 K','0°'])[i],14,700,'end')+rect(a,d+16,b,6,hair,3)+rect(a,d+16,b*fill,6,orange,3)+circle(a+b*fill,d+19,9,'white',hair)}).join('')+
+ (aim?type(12,y+(wide?240:299),'Tap a surface or drag the target.',14):'')+
+ type(12,h-89,'Technical details   ⌄',14,600)+path('M12 '+(h-66)+'h'+(w-24),hair)+type(12,h-27,'Fixtures',22,900)+type(w-12,h-27,'All fixtures  →',14,600,'end')
+}
+render('studio',desk())
+render('position',desk(1))
+for(const [i,t] of [0,.5,1].entries())render('aim'+i,desk(2,t))
+for(let w of [320,864])for(let a of [0,1])render('mobile'+w+'-'+a,mobile(w,a),w,w===320?812:960)

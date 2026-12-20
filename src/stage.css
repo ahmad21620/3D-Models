@@ -1,0 +1,16 @@
+.stage{position:absolute;inset:0;isolation:isolate;touch-action:none;user-select:none;container-type:inline-size}
+.stage canvas,.dimensions,.stage .fallback{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage canvas{cursor:grab;filter:drop-shadow(0 10px 8px #2b1d1525)}
+.stage canvas:active{cursor:grabbing}
+.stage:before{content:'';position:absolute;inset:37% -9% -8%;background:radial-gradient(ellipse at 50% 50%,#28170e99,transparent 68%);transform:rotate(3deg);pointer-events:none}
+.stage .fallback{background-size:cover;color:white;text-shadow:0 1px 3px #000;background-color:#333;padding:30px}
+.dimensions{pointer-events:none;overflow:visible;font:600 12px 'DM Sans Variable',sans-serif}
+.orbit{position:absolute;bottom:-4.3%;width:108%;left:-4%;height:52%;pointer-events:none;color:#37332f}
+.orbit svg{width:100%;height:100%}.deg{position:absolute;top:58%;left:-1%;font:600 12px 'DM Sans Variable',sans-serif}
+.pin,.rotator{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;display:grid;place-items:center;cursor:grab;background:transparent;border:none;touch-action:none;color:white;padding:0}
+.pin{cursor:move}.pin span,.rotator span{display:grid;place-items:center;width:15px;height:15px;box-sizing:border-box;border-radius:50%;border:2px solid white;box-shadow:0 1px 5px #1a080687;background:#30130052;transition:scale .16s,background .16s}
+.pin.active{z-index:1}.pin.active span,.rotator span{width:clamp(21px,3cqw,30px);height:clamp(21px,3cqw,30px);border:1.5px solid white;background:#ff6800}
+.pin:hover span,.rotator:hover span{scale:1.14}.pin:active span,.rotator:active span{scale:.93}
+.rotator span{width:38px;height:31px;border-radius:18px}
+.rotator b{position:absolute;top:95%;letter-spacing:.18em;font:800 10px 'DM Sans Variable',sans-serif;color:#13100e;letter-spacing:.19em}
+@container(max-width:550px){.dimensions>g:not(.beam),.tether,.deg{display:none}.pin.active span{width:22px;height:22px}.rotator span{width:32px;height:26px}.rotator b{display:none}}@media(min-width:901px){.dimensions .tether{display:block}} @media(max-width:500px){.stage .pin.active span{width:17px;height:17px;border-width:1px;translate:0 16px}.pin.active span:before{content:"";position:absolute;height:8px;top:-8px;width:1px;background:white;box-shadow:0 0 2px #333}.pin.active svg{width:12px;height:12px}.stage .pin span{width:11px;height:11px}}

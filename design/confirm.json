@@ -1,0 +1,29 @@
+{
+  "title": "Complete purchase",
+  "trigger": "Form checks in place. After local confirmation replace the editable form with the receipt.",
+  "frames": [
+    {
+      "file": "checkout.png",
+      "caption": "0 ms · checkout"
+    },
+    {
+      "file": "receipt.png",
+      "caption": "160 ms · receipt"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Surface reveal",
+      "change": "Confirmed content opacity 0 to 1",
+      "ms": 160,
+      "ease": [
+        0.2,
+        0,
+        0.2,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Retarget from the current position. Cancel restores the starting value. Focus returns to the opener on dismissal.",
+  "reduced": "Direct input is unchanged. Show the final state without automatic travel."
+}

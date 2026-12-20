@@ -1,0 +1,33 @@
+{
+  "title": "Bag and shared sheets",
+  "trigger": "Open the bag, design library, rooms, form or comparison from its trigger.",
+  "frames": [
+    {
+      "file": "selected.png",
+      "caption": "0 ms · selected"
+    },
+    {
+      "file": "enter.png",
+      "caption": "120 ms · enter"
+    },
+    {
+      "file": "bag.png",
+      "caption": "240 ms · bag"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Surface reveal",
+      "change": "Right edge to full width",
+      "ms": 240,
+      "ease": [
+        0.2,
+        0,
+        0.2,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Retarget from the current position. Cancel restores the starting value. Focus returns to the opener on dismissal.",
+  "reduced": "Direct input is unchanged. Show the final state without automatic travel."
+}

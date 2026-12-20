@@ -1,0 +1,17 @@
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		protocols h1
+	}
+}
+
+:8080 {
+	bind unix//run/vesper/http.sock|0660
+	root * /site
+	@unsupported not method GET HEAD
+	respond @unsupported 405
+	header Cache-Control "no-cache"
+	file_server
+}

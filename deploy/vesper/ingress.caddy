@@ -1,0 +1,27 @@
+# BEGIN VESPER Lighting Studio
+http://vesper.constructions.autos {
+	redir https://vesper.constructions.autos{uri} 308
+}
+
+https://vesper.constructions.autos {
+	@wrongSNI expression `{http.request.tls.server_name} != "vesper.constructions.autos"`
+	respond @wrongSNI 421
+	header {
+		-Server
+		-Set-Cookie
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Cross-Origin-Resource-Policy same-origin
+		Cross-Origin-Opener-Policy same-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'"
+	}
+	encode zstd gzip
+	reverse_proxy unix//config/vesper/http.sock {
+		header_up -Cookie
+		header_up -Authorization
+	}
+}
+# END VESPER Lighting Studio
