@@ -1,0 +1,33 @@
+{
+  "title": "Pull a floor",
+  "trigger": "Pull a floor",
+  "frames": [
+    {
+      "file": "v2closed.png",
+      "caption": "0 ms / closed"
+    },
+    {
+      "file": "v2middle.png",
+      "caption": "240 ms / middle"
+    },
+    {
+      "file": "v2tower.png",
+      "caption": "480 ms / tower"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Separation",
+      "change": "Stack opens from 3.71 to 9 units between levels. Selected plan slides forward 15 units.",
+      "ms": 480,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

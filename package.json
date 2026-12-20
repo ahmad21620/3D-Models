@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
-    "start": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
+    "build": "vite build --outDir dist-obsidian",
+    "start": "vite preview --outDir dist-obsidian --host 127.0.0.1 --port 4174 --strictPort",
     "test": "node tests/suite.mjs"
   },
   "dependencies": {

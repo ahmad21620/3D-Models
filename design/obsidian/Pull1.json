@@ -1,0 +1,33 @@
+{
+  "title": "Return / Pull a floor",
+  "trigger": "Back or Escape",
+  "frames": [
+    {
+      "file": "v2tower.png",
+      "caption": "0 ms / tower"
+    },
+    {
+      "file": "v2middle.png",
+      "caption": "192 ms / middle"
+    },
+    {
+      "file": "v2closed.png",
+      "caption": "384 ms / closed"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Separation",
+      "change": "Reverse. Stack opens from 3.71 to 9 units between levels. Selected plan slides forward 15 units.",
+      "ms": 384,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

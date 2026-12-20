@@ -1,0 +1,29 @@
+{
+  "title": "Enter studio",
+  "trigger": "Enter studio",
+  "frames": [
+    {
+      "file": "v2plan.png",
+      "caption": "0 ms / plan"
+    },
+    {
+      "file": "v2studio.png",
+      "caption": "240 ms / studio"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Destination opacity",
+      "change": "Fade to the detailed furnished cutaway. Leave the parent visible in the breadcrumb.",
+      "ms": 240,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

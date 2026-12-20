@@ -1,0 +1,63 @@
+.office .workspace{display:flex;flex-direction:column;position:relative;min-height:0;gap:8px;isolation:isolate;padding:7px 10px 4px 0}
+.officeTop,.actions,.switchShelf,.decor .row{display:flex;align-items:center;gap:7px}
+.officeTop{flex-wrap:wrap}
+.officeTop b{margin:0 auto 0 5px}
+.officeTop button,.officeTop select,.catalog button,.decor select,.switchShelf button{font:inherit;font-weight:700;font-size:var(--s);border-radius:5px;border:1px solid #96908a;background:#ffffff4a;min-height:42px;padding:5px 12px;cursor:pointer}
+.officeTop .icon{width:39px;padding:0}
+.officeTop svg{width:19px}
+.officeTop button:enabled:hover,.catalog button:hover,.switchShelf button:hover,.decor select:hover{background:#fff9}
+.workModel{position:relative;flex:1;min-height:0;min-width:0;height:100%}
+.workModel .viewport{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.workPin{position:absolute;translate:-50% -50%;width:23px;height:23px;background:#28272299;color:white;border:2px solid white;box-shadow:0 2px 6px #0005;border-radius:100%;cursor:move;touch-action:none}
+.workPin:after{content:'';position:absolute;inset:-8px}.workPin.chosen,.landing{background:var(--accent);width:29px;height:29px;font-size:19px}
+.officeHint{font-size:var(--s);color:#4d4843;text-align:center;padding:6px}
+.officeNotice:not(:empty),.fallbackNote{position:absolute;bottom:40px;left:50%;translate:-50% 0;padding:10px 15px;border-radius:6px;text-align:center;background:#23211f;color:white;font-size:var(--s);width:max-content;max-width:95%;pointer-events:none}
+.lower{display:flex;align-items:stretch;gap:12px;border-top:1px solid #908b86;min-width:0;min-height:0}
+.lower footer{flex:1;min-width:0;border:0}.lower .shelfTitle{display:none}
+.switchShelf{flex-direction:column;justify-content:center;min-width:10vw}
+.switchShelf button{width:100%}.switchShelf [aria-pressed=true]{background:var(--accent);border-color:var(--accent)}
+.catalog .tray{display:grid;grid-auto-columns:max-content;overflow-y:hidden;grid-template-rows:1fr 1fr;grid-auto-flow:column;gap:7px;padding:3px;scrollbar-width:thin}
+.catalog button{justify-content:space-between;white-space:nowrap;width:auto;min-width:158px;min-height:38px;gap:10px;padding-block:4px}
+.office .decor{display:flex;flex-direction:column;gap:18px;padding-block:12px}
+.decor label:not(.rail){display:flex;flex-direction:column;gap:6px;font-weight:700;flex:1;font-size:var(--s)}
+.office .decor>label:not(.rail){flex:none}.decor select{width:100%}.decor .rail{min-height:58px}.decor .outline{flex:1;padding:8px;font-size:var(--s)}
+.decor .tone{width:36px;height:36px;border-radius:50%}.tone[aria-pressed=true]{outline:2px solid black;outline-offset:3px}
+.office.big .workspace{height:100%;padding:12px 0}
+.office.big main{display:block}
+.office .compareScene{position:relative}
+@container layout (width <= max(900px,56.25rem)){
+ .office:not(.big) main{display:contents}
+ .office:not(.big) .workspace{height:clamp(290px,49dvh,520px);padding-right:0;position:sticky;top:-95px;z-index:3;box-shadow:0 6px 0 #e4e2e0;background:#e4e2e0}
+ .office:not(.big) .workspace .workModel{min-height:130px}
+ .office:not(.big) :is(.inspector,.lower) :is(button,input,select){scroll-margin-top:clamp(214px,calc(49dvh - 75px),460px)}
+ .office .officeHint{padding:1px}
+ .office .officeTop b{display:block;position:static;width:auto;max-height:none;white-space:normal;overflow:visible;margin:0;text-align:center}
+ .office .officeTop{grid-template-columns:auto 1fr auto}
+ .office .officeTop .actions{grid-column:3;grid-row:1/3;display:grid;grid-template-columns:1fr 1fr}
+ .office .officeTop .actions:after{display:none}
+ .office .officeTop .backArea{width:auto}
+ .office .officeTop select{min-width:0;width:100%}
+ .office .officeTop button{white-space:nowrap}
+ .office:not(.big) .workspace:has(.officeTop b){top:-96px}
+ .office .inspector .productHeader{position:static;background:none;box-shadow:none}
+ .office .inspector :is(input,button,select){scroll-margin-top:12px}
+ .office .lower{display:block;padding:12px 0;margin-top:12px}
+ .office .switchShelf{flex-direction:row}
+ .office .catalog .tray{height:126px}
+ .office .tray{overflow-x:auto}
+ .officeTop b{order:-1;width:100%;font-size:1.04rem;position:absolute;top:17px;left:96px;width:calc(100% - 234px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .officeTop .backArea{order:-1;width:94px}
+ .officeTop .actions{order:-1;margin-left:auto}
+ .officeTop .actions:after{content:''}
+ .officeTop{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ .officeTop button,.officeTop select{min-height:40px;padding:4px 7px}
+ .officeTop .actions{gap:4px}
+ .office .officeHint{font-size:.76rem}
+ .office.big .officeTop{position:relative}
+}
+@media(max-width:440px){
+ .office header{gap:7px}.office .bag{font-size:12px;padding:5px 7px;gap:5px}
+ .office .bag span{display:none}.office .logo{font-size:1.55rem}
+ .officeTop b{font-size:.83rem;white-space:normal;line-height:1.1;top:12px;max-height:34px}
+}
+@media(max-height:500px){.office.big .officeHint{display:none}.office.big .workspace{min-height:0}}

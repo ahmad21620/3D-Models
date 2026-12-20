@@ -9,7 +9,7 @@ export function Icon({title,children,...rest}){
 export function Rail({l,studio,field,title,range,format}){
  const labelId=useId()
  const value=l[field]??0,[min,max,step=.01]=range
- const update=e=>studio.change(place(l,studio.scene.room,{[field]:+e.target.value}))
+ const update=e=>studio.change(studio.q?{...l,[field]:+e.target.value}:place(l,studio.scene.room,{[field]:+e.target.value}))
  return <label className={'rail rail-'+field}><span id={labelId}>{field==='x'?<><span className="longAxis">{title}</span><span className="shortAxis">Across</span></>:title}</span><output>{format(value)}</output>
  <input aria-labelledby={labelId} type="range" min={min} max={max} step={step} value={value} aria-valuetext={format(value)} onPointerDown={studio.start} onLostPointerCapture={studio.end} onPointerUp={studio.end} onPointerCancel={studio.cancel} onBlur={studio.end} onChange={update} style={{'--progress':100*(value-min)/(max-min)+'%'}}/></label>
 }
@@ -63,7 +63,7 @@ export function Inspector({studio,position,setPosition}){
  const {scene}=studio
  const index=scene.lights.findIndex(q=>q.id===scene.selected),l=scene.lights[index]
  if(!l)return <aside className="inspector empty"><h2>Add a light</h2><p>Choose a fixture to see how it illuminates this room.</p></aside>
- const p=products[l.p], limits=bounds(l,scene.room)
+ const p=products[l.p], limits=studio.limits?.(studio.q,l)??bounds(l,scene.room)
  const mode=(i,body)=><div className="rails" aria-hidden={position!==i} inert={position!==i}>{body}</div>
  return <aside className="inspector" aria-label="Fixture controls">
  <div className="productHeader">

@@ -5,7 +5,7 @@ import sharp from 'sharp'
 const b=await chromium.launch({channel:'msedge',timeout:300000})
 const p=await b.newPage({viewport:{width:1660,height:1140}})
 const dir='evidence/'+process.argv[2]
-for(const f of fs.readdirSync(dir).filter(n=>n.endsWith('.html'))){
+for(const f of fs.readdirSync(dir).filter(n=>n.endsWith('.html')&&n!=='motion.html')){
  await p.goto(pathToFileURL(dir+'/'+f).href)
  await p.locator('label[for=size]').click()
  for(let id of ['a','b']){await p.locator('label[for='+id+']').click()

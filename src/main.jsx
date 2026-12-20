@@ -15,6 +15,7 @@ import './polish.css'
 import './instruments.css'
 import './rooms.css'
 
+import {District} from './obsidian/District'
 function App(){
  const studio=useStudio(),route=useRoute(),{scene,budget}=studio,{open}=route
  const [cam,move]=useState([40,20]),[big,expand]=useState(false),[position,mode]=useState(0),snap=useRef(),[photo,capture]=useState('')
@@ -68,11 +69,12 @@ function App(){
  }
  window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
  })
+ useEffect(()=>{history.replaceState(history.state,'','?home='+scene.room+location.hash)},[scene.room])
  useEffect(()=>{mode(0)},[scene.room,!!scene.selected])
  return <div className={'app'+(big?' big':'')}>
  <header>
  <Icon title="Menu" className="mobileOnly icon" onClick={()=>open('menu')}><Menu/></Icon>
- <div className="logo">VESPER</div>
+ <a href="/" title="Return to village" className="logo">VESPER</a>
  <nav><span aria-current="page">Studio</span>
  <Link to="designs" open={open}>My designs</Link><Link to="compare" open={open}>Compare</Link><Link to="save" open={open}>Save design</Link></nav>
  <div className="spend">
@@ -104,4 +106,4 @@ function App(){
  <Overlay route={route} studio={studio} photo={photo}/>
  </div>
 }
-createRoot(document.getElementById('root')).render(<App/>)
+createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('home')?<App/>:<District/>)

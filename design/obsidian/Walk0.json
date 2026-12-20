@@ -1,0 +1,29 @@
+{
+  "title": "Walk inside",
+  "trigger": "Walk inside",
+  "frames": [
+    {
+      "file": "v2studio.png",
+      "caption": "0 ms / studio"
+    },
+    {
+      "file": "v2walk.png",
+      "caption": "230 ms / walk"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Destination opacity",
+      "change": "Switch to first person at the doorway. Replace the inspector with movement controls.",
+      "ms": 230,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

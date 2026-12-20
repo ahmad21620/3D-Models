@@ -1,0 +1,29 @@
+{
+  "title": "Return / Choose area",
+  "trigger": "Back or Escape",
+  "frames": [
+    {
+      "file": "v2plan.png",
+      "caption": "0 ms / plan"
+    },
+    {
+      "file": "v2tower.png",
+      "caption": "232 ms / tower"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Destination opacity",
+      "change": "Reverse. Fade the stack to the true plan projection, keep level name at left.",
+      "ms": 232,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

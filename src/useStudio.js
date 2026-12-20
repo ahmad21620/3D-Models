@@ -1,13 +1,15 @@
 import {useEffect,useRef,useState} from 'react'
 import {initial,add,canPlace,remove,maxLights,uid,sum,money,products} from './model'
+const home=Math.max(0,Math.min(2,Number(new URLSearchParams(location.search).get('home'))||0))
 const key='vesper.local.1'
 function restore(){
  try{const data=JSON.parse(localStorage.getItem(key));if(data?.scene?.lights){
+ if(data.scene.room!==home){data.homes={...data.homes,[data.scene.room]:data.scene};data.scene=data.homes[home]||initial(home)}
  const s=data.scene
  if(!s.lights.some(l=>l.id===s.selected))s.selected=s.lights[0]?.id??null
  return data
  }}catch{}
- return {scene:initial(),saved:[],orders:[],budget:3000}
+ return {scene:initial(home),saved:[],orders:[],budget:3000}
 }
 export function useStudio(){
  const [store,setStore]=useState(restore),{scene}=store
@@ -16,6 +18,7 @@ export function useStudio(){
  const notify=msg=>{clearTimeout(timer.current);say(msg);timer.current=setTimeout(()=>say(''),2100)}
  function write(change,persist=true){
  const next={...source.current,...change}
+ if(change.scene&&change.scene.room!==source.current.scene.room)next.homes={...source.current.homes,[source.current.scene.room]:source.current.scene}
  if(persist){
  try{localStorage.setItem(key,JSON.stringify(next));warn('')}
  catch{

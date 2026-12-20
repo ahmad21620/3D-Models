@@ -32,7 +32,7 @@ export function useRoute(){
  refs.current[depth]={el,index:[...document.querySelectorAll('dialog .content :is(a,button,input,select)')].indexOf(el),top:document.querySelector('dialog .sheet')?.scrollTop||0}
  if(!current)root.current=document.activeElement
  }
- history[replace?'replaceState':'pushState']({parent:replace?history.state?.parent:current,level:depth+(replace?0:1)},'',dest?'#'+dest:location.pathname)
+ history[replace?'replaceState':'pushState']({parent:replace?history.state?.parent:current,level:depth+(replace?0:1)},'',dest?'#'+dest:location.pathname+location.search)
  set(dest)
  }
  const close=()=>{if(history.state?.level)history.back();else open('',true)}
@@ -105,7 +105,7 @@ export function Overlay({route:r,studio,photo}){
  {page==='receipt'&&<Receipt {...args}/>}
  {page==='save'&&<SaveForm {...args} photo={photo} value={naming} set={name}/>}
  {page==='designs'&&<Designs {...args}/>}
- {page==='compare'&&<Compare {...args} pair={pair} choose={choose}/>}
+ {page==='compare'&&(studio.comparison?studio.comparison(r):<Compare {...args} pair={pair} choose={choose}/>)}
  </div>}
  </div></dialog>
 }
@@ -121,11 +121,12 @@ function Items({scene,studio}){
  })}</div>
 }
 function Bag({studio,r}){
- const {scene,budget}=studio,total=sum(scene),diff=budget-total
+ const {budget}=studio,scene=studio.bill||studio.scene,total=sum(scene),diff=budget-total
  const [value,set]=useState(String(budget))
  const valid=/^\d{1,8}$/.test(value)
  return <>
- {scene.lights.length?<Items scene={scene} studio={studio}/>:<p>Your bag is empty. Add a fixture to the room to include it here.</p>}
+ {studio.bill&&<p>Obsidian · All seven floors. Adjust quantities in each area. Furniture is excluded.</p>}
+ {scene.lights.length?<Items scene={scene} studio={studio.bill?null:studio}/>:<p>Your bag is empty. Add a fixture to the room to include it here.</p>}
  {studio.canUndo&&<button className="textBtn" onClick={studio.undo}>Undo last change</button>}
  <label className="field">Fixture budget ($)<input aria-label="Fixture budget ($)" aria-describedby={valid?undefined:'budgetError'} inputMode="numeric" aria-invalid={!valid} value={value} onChange={e=>{let s=e.target.value;set(s);if(/^\d{1,8}$/.test(s))studio.write({budget:+s})}}/>{!valid&&<span id="budgetError" className="over" role="alert">Enter a whole amount up to $99,999,999.</span>}</label>
  <div hidden={!valid} className="meter"><div style={{width:Math.min(100,total/(budget||1)*100)+'%',background:diff<0?'#ab360d':''}}/></div>
@@ -139,7 +140,7 @@ function Bag({studio,r}){
 const inputs=[['name','Full name','name'],['email','Email','email'],['street','Street address','street-address'],['city','City','address-level2'],['zip','Postal code','postal-code']]
 function Checkout({studio,r,fields,edit,reset}){
  const [errors,set]=useState({}),[busy,lock]=useState(false)
- const total=sum(studio.scene)
+ const total=sum(studio.bill||studio.scene)
  function submit(e){
  e.preventDefault()
  if(busy||!total)return
@@ -174,7 +175,7 @@ function SaveForm({studio,r,photo,value,set}){
  return <form onSubmit={e=>{e.preventDefault();save(false)}}>
  {photo&&<img className="capture" src={photo} alt="Current lighting"/>}
  <label className="field">Design name<input aria-label="Design name" ref={field} data-first value={value} maxLength="48" aria-invalid={!!error} onChange={e=>{set(e.target.value);warn('')}} placeholder="Evening in Como"/>{error&&<span role="alert" className="over">{error}</span>}</label>
- <p>{rooms[studio.scene.room][0]} / {times[studio.scene.time]} / {money(sum(studio.scene))}</p><div className="push"/><button className="primary">Save as new <ArrowRight/></button>
+ <p>{studio.q?'Obsidian · All floors':rooms[studio.scene.room][0]} / {times[studio.scene.time]} / {money(sum(studio.bill||studio.scene))}</p><div className="push"/><button className="primary">Save as new <ArrowRight/></button>
  {matching&&<button type="button" className="outline" onClick={()=>save(true)}>Update saved design</button>}</form>
 }
 function Designs({studio,r}){
@@ -184,8 +185,8 @@ function Designs({studio,r}){
  return <>
  {!saved.length&&<><p>Save a lighting arrangement to revisit it or compare it with another.</p><button className="primary" onClick={()=>r.open('save')}>Save design <Plus/></button></>}
  {saved.map(d=><div key={d.id} className="designItem">
- <img src={d.photo||'/'+rooms[d.scene.room][2]+'.webp'} alt=""/>
- <div><h3>{d.name}</h3><p>{rooms[d.scene.room][0]} · {money(sum(d.scene))}</p>
+ <img src={d.photo||(studio.q?'/mark.svg':'/'+rooms[d.scene.room][2]+'.webp')} alt=""/>
+ <div><h3>{d.name}</h3><p>{studio.q?'Obsidian':rooms[d.scene.room][0]} · {money(sum(studio.whole?.(d.scene)||d.scene))}</p>
  {editing===d.id?<form onSubmit={e=>{e.preventDefault();if(!invalid&&studio.rename(d.id,value.trim()))edit('')}}>
  <input aria-label="New design name" aria-invalid={invalid} autoFocus maxLength="48" value={value} onChange={e=>set(e.target.value)}/>{invalid&&<p role="alert" className="over">Enter a unique name.</p>}<div className="row"><button disabled={invalid}>Save</button><button type="button" onClick={()=>edit('')}>Cancel</button></div></form>:
  remove===d.id?<div className="row"><button className="over" onClick={()=>{if(studio.write({saved:saved.filter(q=>q.id!==d.id)}))ask('')}}>Delete design</button><button onClick={()=>ask('')}>Cancel</button></div>:

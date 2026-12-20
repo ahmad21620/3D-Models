@@ -5,7 +5,7 @@ import {add,initial,remove,sum} from '../src/model.js'
 const browser=await chromium.launch({channel:'msedge',timeout:300000})
 const dir='evidence/'+(process.argv[2]||'tested')
 fs.mkdirSync(dir,{recursive:true})
-const origin='http://127.0.0.1:4173/'
+const origin=(process.env.VESPER_URL||'http://127.0.0.1:4174/')+'?home=0'
 const page=await browser.newPage({viewport:{width:1586,height:992}})
 page.setDefaultTimeout(25000)
 const errors=[],checks=[]

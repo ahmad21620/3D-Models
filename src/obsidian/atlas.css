@@ -1,0 +1,53 @@
+.viewport canvas{display:block;width:100%;height:100%;pointer-events:none}.atlas{position:relative;min-height:540px;height:100dvh;overflow:hidden;background:radial-gradient(ellipse at 42% 42%,#f4f0e9,#dedbd6);color:#181715;font-weight:600}
+.atlas .viewport,.atlas .villages,.atlas .markers{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.atlas .viewport:focus-visible{outline:3px solid #185a8f;outline-offset:-4px}
+.atlas .villages,.atlas .markers,.atlas .lead,.atlas header{pointer-events:none}
+.atlas header{position:absolute;top:24px;left:3%;gap:28px;height:48px}
+.atlas header span{padding-left:24px;border-left:1px solid #89857f}
+.atlas .lead{position:absolute;top:16%;left:3%;z-index:2}
+.atlas h1{font-size:clamp(2.375rem,4.2vw,4.5rem);line-height:.96;letter-spacing:-.07em;width:5.2em;margin:12px 0;font-weight:900}
+.atlas button,.atlas select{pointer-events:auto;background:#faf7f0;border:1px solid #87847d;border-radius:5px;padding:12px 17px;font-weight:650;min-height:44px;cursor:pointer}
+.atlas .lead button{background:transparent;border-color:currentColor}
+.villages .location{position:absolute;transform:translate(-50%,-100%);display:flex;align-items:center;flex-direction:column}
+.villages .location:after{content:'';height:29px;width:2px;background:#1f201f}
+.villages button,.markers button{box-shadow:0 6px 15px #27120725;white-space:nowrap}
+.villages button span{margin-left:8px}
+.atlas .lit,.atlas button:hover,.atlas .hovered,.atlas button:focus-visible{color:#12110f;background:#ff7218;border-color:#ee6812}
+.atlas .levelList{position:absolute;right:3%;top:19%;display:flex;flex-direction:column;gap:5px;width:min(17vw,224px)}
+.atlas .levelList button{justify-content:start}
+.atlas .bottom{position:absolute;bottom:5%;left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;align-items:center;gap:15px}
+.atlas .bottom span{font-size:.875rem}
+.tower .bottom select{display:none}
+.areaKey{display:none}.atlas .markers button{position:absolute;transform:translate(-50%,-50%);padding:0 6px;min-width:32px;min-height:32px;border-radius:20px;font-size:.875rem}
+.markers span{display:none}
+.markers :is(.lit,:hover,:focus-visible){z-index:1}
+.markers :is(.lit,:hover,:focus-visible) span{display:inline}
+.keyed.village .villages,.plain.village .villages{display:flex;align-items:center;justify-content:center;gap:10px;inset:auto 0 10%;height:auto}
+.keyed .villages .location,.plain .villages .location{position:static;transform:none}
+.keyed .location:after,.plain .location:after{display:none}
+.plain .markers,.plain .viewport{display:none}
+.atlas button:focus-visible,.atlas select:focus-visible{outline:3px solid #185a8f}
+@media(max-width:1050px){.atlas.plan .lead{top:12%;display:flex;align-items:center;gap:15px}.atlas.plan h1{font-size:1.5rem;width:auto}.plan .lead p{display:none}.atlas.plan .viewport,.atlas .markers{top:10%;height:87%}}
+@media(max-width:849px),(max-height:569px){
+ .atlas header{left:5%;top:10px;gap:14px}.atlas .logo{font-size:1.8rem}.atlas header span{font-size:.875rem;padding-left:14px}
+ .atlas .lead{top:12%;left:5%}.atlas h1{width:auto;font-size:2rem}
+ .atlas .levelList,.atlas .markers{display:none}.atlas.tower .bottom{width:min(96%,410px);justify-content:center}.tower .bottom select{display:block;flex:0 0 46%;width:46%;padding-inline:4px}
+ .atlas.village .villages,.atlas.keyed.village .villages{display:grid;grid-template-columns:1fr 1fr;gap:8px;top:auto;width:90%;left:5%;bottom:13%;height:auto;max-width:530px;right:auto}
+ .atlas .villages .location{position:static;transform:none}
+ .atlas .villages button{width:100%;padding-inline:6px;gap:1px}
+ .atlas .location:after{display:none}
+ .atlas .bottom{gap:7px;max-width:95%}.atlas .bottom>*{padding-inline:8px;min-width:0}.atlas .bottom select{max-width:47%}
+ .atlas .bottom button{white-space:normal}
+ .atlas.plan .bottom{width:96%;justify-content:center}
+ .atlas.plan .viewport{top:21%;height:42%}
+ .atlas.plan .areaKey{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:absolute;top:64%;bottom:14%;left:4%;width:92%;gap:5px;overflow-y:auto;align-content:start}
+ .areaKey button{justify-content:flex-start;gap:7px;text-align:left;padding:5px 8px;font-size:.84rem}
+ .areaKey small{font-size:.77rem;letter-spacing:0;color:#754325}
+ .atlas.plan .bottom select{display:none}
+ .atlas.plan .bottom button{width:93%}
+}
+@media(max-height:700px){.atlas .lead{top:11%}.atlas .lead h1{font-size:1.75rem}.atlas header{top:5px}.atlas .bottom{bottom:2%}.atlas.village .villages{bottom:8%}.atlas.tower .lead p{display:none}}
+@media(max-width:380px){.atlas header span{padding-left:10px}.atlas .lead h1{font-size:1.65rem}.atlas button,.atlas select{font-size:.875rem}.atlas .lead button{padding:9px 10px}}.districtPending{position:fixed;inset:auto 50% 12%;translate:50% 0;width:max-content;max-width:90%;z-index:15;border-left:4px solid #ff7218;padding:14px 22px;background:#232220;color:white;box-shadow:0 6px 20px #0002;pointer-events:none}
+@media(min-width:1051px){.plan .lead h1{font-size:min(3.55vw,3.8rem)}}
+@media(max-height:570px){.atlas.plan .viewport{top:22%;height:39%}.atlas.plan .areaKey{top:62%;bottom:13%}}
+@media(max-height:480px){.office:not(.big) .workspace{position:relative;top:0!important}}

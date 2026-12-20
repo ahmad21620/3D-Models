@@ -1,0 +1,29 @@
+{
+  "title": "Return / Walk inside",
+  "trigger": "Back or Escape",
+  "frames": [
+    {
+      "file": "v2walk.png",
+      "caption": "0 ms / walk"
+    },
+    {
+      "file": "v2studio.png",
+      "caption": "184 ms / studio"
+    }
+  ],
+  "tracks": [
+    {
+      "name": "Destination opacity",
+      "change": "Reverse. Switch to first person at the doorway. Replace the inspector with movement controls.",
+      "ms": 184,
+      "ease": [
+        0.42,
+        0,
+        0.58,
+        1
+      ]
+    }
+  ],
+  "interrupt": "Continue from the interpolated pose. Ignore obsolete targets.",
+  "reduced": "Switch instantly, retaining the current selection."
+}

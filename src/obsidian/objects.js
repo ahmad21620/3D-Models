@@ -1,0 +1,120 @@
+import {PI,kit,V} from './model'
+import * as T from 'three'
+export const inventory={
+ desk:['Workstation',1.64,.8,.76],chair:['Task chair',.59,.61],table:['Meeting table',2.8,1.15,.76],round:['Bistro table',1,1,.75],arm:['Lounge chair',.88,.85],sofa:['Sofa',2.15,.88],coffee:['Low table',1.1,.62,.4],palm:['Kentia palm',.62,.62],tree:['Olive tree',.7,.7],shelf:['Bookcase',1.48,.37],display:['Conference screen',1.54,.56],vase:['Sculpture',.44,.44],printer:['Printer station',.7,.68],bar:['Counter',2.2,.72,1.05],bike:['Bicycle',1.7,.56],car:['Electric car',2,4.2],bench:['Bench',1.65,.56],cabinet:['Credenza',1.7,.48,.8],art:['Gallery panel',1.6,.35],coffeeBar:['Espresso bar',1.8,.72],pod:['Phone booth',1.18,1.15]}
+export const tones=['#395751','#ae5a39','#bca789','#393639','#7b8862','#6c8191']
+export const oak='#ae7346',gold='#bb8956',ink='#292a2a',black='#14181a',white='#e1ddce'
+export function object(k,o,lod=0){
+ const {t,x,z,a=0,id}=o,A=a*PI/180,c=Math.cos(A),s=Math.sin(A),fabric=tones[o.color??0],wood=o.color===3?'#5c3b28':oak
+ const [name,w,d,h]=inventory[t]
+ function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),cone=make('p')
+ const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
+ const monitor=(X=0,Y=.76,Z=-.2,S=1)=>{
+ b(ink,X,Y+.015,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z,.054,.32*S,.038)
+ b(black,X,Y+.34*S,Z,.68*S,.405*S,.034)
+ b('!#5d8195',X,Y+.34*S,Z+.02,.65*S,.37*S,.008)
+ if(lod)return
+ b('!#233241',X-.132*S,Y+.34*S,Z+.026,.375*S,.35*S,.006)
+ for(let i=0;i<8;i++)b(i%3?'!#88b7b2':'!#ebad73',X-.18*S,Y+(.46-i*.033)*S,Z+.03,(.12+.043*(i%4))*S,.009*S,.006)
+ b('!#e1d3b9',X+.186*S,Y+.34*S,Z+.03,.224*S,.235*S,.008)
+ }
+ if(t==='desk'||t==='table'||t==='bar'||t==='coffee'){
+ round(wood,0,h-.042,0,w,.08,d);b(ink,0,h-.103,0,w-.12,.048,d-.16)
+ if(t==='table'||t==='coffee'){for(let i of [-1,1])cy(ink,i*w*.31,h/2-.05,0,d*.46,h-.1,d*.46)}
+ else foot(h-.09,.06)
+ if(t==='desk'){
+ monitor()
+ b(ink,0,.78,.166,.45,.024,.149)
+ if(!lod){
+ for(let j=0;j<5;j++)for(let i=0;i<15;i++)b('#625f59',(i-7)*.028,.795,.12+j*.026,.024,.009,.021)
+ bl(ink,.35,.777,.16,.075,.04,.12)
+ b('#8c5141',-.53,.78,.12,.246,.024,.32,.12)
+ cy(white,.54,.825,-.15,.105,.13,.105);cy('#39281f',.54,.892,-.15,.087,.005,.087)
+ }
+ }else if(t==='table'&&!lod){
+ for(const i of [-1,1])for(const j of [-1,0,1]){
+ b(ink,j*.87,.773,i*.344,.25,.018,.3)
+ b(white,j*.87,.786,i*.344,.225,.011,.27)
+ b(ink,j*.87+.089,.797,i*.344,.009,.008,.148)
+ b(gold,j*.87+.089,.797,i*.344+.047,.011,.01,.025)
+ cy('#859b99',j*.87+.25,.83,i*.33,.064,.14,.064)
+ }
+ b(black,0,.768,0,.68,.02,.09)
+ }
+ }else if(t==='chair'){
+ cy(ink,0,.25,0,.068,.39,.068)
+ round(fabric,0,.472,0,.49,.108,.48)
+ b(ink,0,.43,-.02,.43,.045,.422)
+ round(ink,0,.756,-.235,.47,.51,.061,0,-.12)
+ round(fabric,0,.77,-.204,.435,.461,.062,0,-.12)
+ if(lod)return
+ for(let i=-1;i<=1;i+=2){b(ink,.262*i,.552,-.05,.029,.27,.04);round(ink,.262*i,.676,0,.062,.032,.277)}
+ for(let i=0;i<5;i++){
+ const R=2*PI*i/5
+ b(ink,.125*Math.sin(R),.104,.125*Math.cos(R),.046,.043,.26,R)
+ cy(black,.235*Math.sin(R),.056,.235*Math.cos(R),.075,.095,.075)
+ }
+ for(let i=-4;i<=4;i++)b('#364944',.04*i,.784,-.268,.012,.4,.015,0,-.12)
+ }else if(t==='arm'||t==='sofa'||t==='bench'){
+ foot(.24);round(fabric,0,.3,0,w,.26,d)
+ if(t!=='bench'){
+ round(fabric,0,.584,-.345,w,.545,.19,0,-.085)
+ for(let i of [-1,1]){round(fabric,i*(w/2-.071),.49,0,.142,.32,.82);round(fabric,i*(w-.31)/4,.45,.05,(w-.325)/2,.118,.625)}
+ if(!lod)bl(tones[((o.color||0)+2)%6],w*.26,.66,-.114,.397,.38,.185,.12,-.3,-.25)
+ }
+ }else if(t==='round'){
+ cy(ink,0,.034,0,.5,.068,.5);cy(gold,0,.38,0,.1,.76,.1);cy(wood,0,.73,0,1,.06,1)
+ }else if(t==='tree'||t==='palm'){
+ cy('#b59171',0,.22,0,.407,.44,.407);cy('#403429',0,.446,0,.385,.012,.385)
+ const H=t==='tree'?1.86:1.04
+ cy('#594a33',0,H*.5,0,.052,H,.052)
+ for(let i=0;i<(lod?6:34);i++){
+ const r=i*2.39,y=H*(.74+.54*(i%11)/11),q=.1+.29*(i%5)/5
+ bl(['#456238','#71843c','#364e35','#6a8056'][i%4],Math.sin(r)*q,y,Math.cos(r)*q,lod?.4:.145,t==='tree'?.41:.66,lod?.4:.239,r,.8)
+ }
+ }else if(t==='display'){
+ for(let i of [-1,1]){b(ink,i*.46,.68,0,.05,1.3,.05);b(ink,i*.46,.055,0,.074,.11,.5)}
+ monitor(0,.71,0,2.18)
+ }else if(t==='vase'){
+ cy('#ccc4af',0,.467,0,.345,.934,.345)
+ for(let i=0;i<18;i++)bl(gold,Math.cos(i*.35)*.163,1.19+Math.sin(i*.35)*.25,Math.sin(i*.7)*.06,.106,.157,.099)
+ }else if(t==='bike'){
+ for(let X of [-.54,.54]){cy(ink,X,.34,0,.66,.065,.66,0,PI/2);cy('#aaa79b',X,.34,0,.56,.07,.56,0,PI/2)}
+ b(fabric,0,.56,0,1,.1,.08);b(ink,.5,.71,0,.08,.72,.07);b(ink,.5,1.03,0,.06,.06,.55);b(ink,-.24,.68,0,.08,.56,.07);b(ink,-.24,.95,0,.28,.08,.15)
+ }else if(t==='car'){
+ b(fabric,0,.54,0,1.93,.62,4.12);b('#313d42',0,1.02,-.16,1.72,.59,2.37)
+ b(fabric,0,1.35,-.21,1.72,.096,2.2)
+ for(let i of [-1,1]){b('!#ffe8b5',i*.66,.74,2.06,.46,.126,.03);for(let j of [-1,1])cy(black,i*.89,.33,j*1.35,.648,.22,.648,0,0,PI/2)}
+ }else if(t==='art'){
+ b(ink,0,1.12,0,w,2.24,.1);b(white,0,1.25,.06,w-.14,1.8,.035)
+ cy(fabric,0,1.48,.09,1,.04,1,0,PI/2);b('#c88244',.2,.77,.1,.74,.77,.06)
+ }else if(t==='pod'){
+ b(fabric,0,1.11,-.52,w,2.22,.1);for(let i of [-1,1])b(oak,i*.53,1.11,0,.1,2.22,d)
+ b(oak,0,2.22,0,w,.12,d);b(white,0,1.04,-.3,1,.05,.35)
+ }else{
+ const H=t==='shelf'?2:t==='printer'?1.08:t==='coffeeBar'?.95:.8
+ b(t==='printer'?white:wood,0,H*.5,0,w,H,d)
+ if(t==='shelf'){
+ b('#48372a',0,1,.182,1.38,1.92,.025)
+ for(let j=0;j<5;j++){
+ b(wood,0,j*.384+.067,.11,w,.05,.34)
+ for(let i=0;i<(lod?3:12);i++)b(tones[(j+i)%6],-.6+i*(lod?.28:.067),j*.384+.21,.21,lod?.253:.06,.18+(i%4)*.03,.185)
+ }
+ }else if(t==='printer'){b(black,0,.86,0,.72,.144,.69);b(ink,0,1.1,0,.47,.09,.43)}
+ else if(t==='coffeeBar'){b(ink,0,H+.21,0,.8,.42,.55);for(let i=0;i<5;i++)cy(white,-.69,H+.059,i*.12-.26,.105,.118,.105)}
+ else for(let j=-5;j<=5;j++)b('#814f33',j*.148,.4,.25,.015,.71,.023)
+ }
+}
+export function fixture(k,l){
+ const {x,z,y,p}=l,Y=p===5?y+.23:y,C=l.on&&l.b?(l.k<3200?'!#ffdfaa':l.k>5000?'!#cee6ff':'!#fff6df'):'#878581'
+ const b=(...args)=>k.put('b',...args,0,0,0,l.id)
+ const c=(X,H,Z,d,h,color)=>k.put('c',color,X,H,Z,d,h,d,0,0,0,l.id)
+ const lens=(d,h)=>k.put('s',C,x,Y,z,d,h,d,0,0,0,l.id)
+ if(p<3){c(x,(3.25+Y)/2,z,.018,3.25-Y,ink);c(x,Y+.115,z,.091,.206,gold)
+ if(p===2){k.put('p',ink,x,Y+.066,z,.44,.408,.44,0,0,0,l.id);c(x,Y-.132,z,.39,.03,C)}
+ else lens(p?.8:.6,p?.285:.24)
+ }else if(p===3){c(x-.27,.033,z,.36,.065,ink);c(x-.27,Y/2,z,.03,Y,ink);b(gold,x-.135,Y,z,.28,.034,.033);c(x,Y,z,.373,.21,ink);c(x,Y-.105,z,.356,.025,C)}
+ else if(p===4){c(x,Y,z,.16,.43,gold);for(let i of [-1,1])c(x,Y+i*.22,z,.147,.05,C)}
+ else {c(x,y+.11,z,.091,.22,gold);lens(.35,.176)}
+}
