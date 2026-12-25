@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 20.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 21.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -154,7 +154,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 20–22 · Water and atmosphere
 
-- [ ] **20 · Align the lake and pool.** Use a mirror per visible elevation. Reflect the camera about that surface, clip geometry on the wrong side and verify the included buildings, trunks, foliage and pier. Skip invisible passes. Start with flat water and test both perspective and overhead cameras.
+- [x] **20 · Align the lake and pool.** Use a mirror per visible elevation. Reflect the camera about that surface, clip geometry on the wrong side and verify the included buildings, trunks, foliage and pier. Skip invisible passes. Start with flat water and test both perspective and overhead cameras.
+
+  **Verified** · `7a04d21` · `evidence/realism/20/` · 160 offset, rolled and overhead projection checks, with maximum error below 0.000001 pixel. Reviewed flat lake, dock, tower, trees and villa reflections on HD 630. All 31 comparisons to forced mirrors matched exactly. Outdoor travel passed.
 
   **Pass** when a vertical pole and its image meet at the waterline in each view with no sliding as the camera moves. Compare the projected endpoints with a reference mirrored model. [Three.js planar reflector](https://threejs.org/docs/pages/Reflector.html)
 
