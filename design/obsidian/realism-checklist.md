@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 10.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 11.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -88,7 +88,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when north, west and diagonal rooms receive sunlight consistent with their orientation. Compare noon, sunset and night in the browser and the offline render. Move a chair and switch a pendant off. No old shadow or light pool may remain. Test all six fixture types, aiming, dimming and color temperature. Preserve the budget. [Cycles baking](https://docs.blender.org/manual/en/latest/render/cycles/baking.html) · [Light probes for movable objects](https://docs.unity.com/en-us/engine/6000.6/manual/lighting-overview/direct-and-indirect-lighting/light-probes/light-probes) · [Three.js diffuse probes](https://threejs.org/docs/pages/LightProbe.html) · [Reflection filtering](https://threejs.org/docs/pages/PMREMGenerator.html)
 
-- [ ] **10 · Grow a complete verge.** Lay down a continuous grass and soil base with worn paths, tree shade and planting borders. Add irregular patches of different grasses, bent blades, low cover, dead thatch and leaf litter. Match the color at the roots to the underlying surface. Use actual blade geometry where the silhouette matters and trimmed clumps elsewhere. Keep a continuous ground layer to the horizon.
+- [x] **10 · Grow a complete verge.** Lay down a continuous grass and soil base with worn paths, tree shade and planting borders. Add irregular patches of different grasses, bent blades, low cover, dead thatch and leaf litter. Match the color at the roots to the underlying surface. Use actual blade geometry where the silhouette matters and trimmed clumps elsewhere. Keep a continuous ground layer to the horizon.
+
+  **Verified** · `228b6c4` · `evidence/realism/10/` · `optimized/` covers 14 views at two sun angles, including curb height and the fifth floor. Disabling patch culling gave identical frames. The 30,596 placements use 162 buffers. `verge.json` checks 762,953 vertices with wind and four walks. Both 97-frame passes, 129 obstacles, mobile layouts, pause, import, editing and floor reuse passed. See `verified.json` and `optimized-walk/walk.webm`. Short HD 630 replays at fixed 4x MSAA recorded 18.15 / 20.97 FPS at 1366x768 and 9.42 / 11.49 at 1920x1080. The first 1366 stair visit stalled for 1.52 s. The performance target remains open.
 
   **Pass** when the verge reads as planted from standing height, low beside the curb and through a high window. No rectangular strips, bare rings around trunks, blades growing through paving or moving roots. Walk between trees with the same clearances. [Grass clumps and wind](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass)
 
@@ -171,7 +173,7 @@ Run the affected views after each item. Repeat the full protocol at 02, 14 and 2
 
 ## Starter assets for the trials
 
-These are candidates for evaluation and optimization. They have not been imported or benchmarked. Derive browser versions at the size the camera can resolve. Keep a record of source and license for each adopted asset. The reference photographs and manufacturer examples above are visual studies only.
+See the [asset guide](assets/README.md) for the sources in use and their preparation. The remaining candidates still need evaluation. Derive browser versions at the size the camera can resolve. Keep a record of source and license for each adopted asset. The reference photographs and manufacturer examples above are visual studies only.
 
 - **Trees and grass** — [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Tree Bark 03](https://polyhaven.com/a/tree_bark_03), [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) and [Leafy Grass](https://polyhaven.com/a/leafy_grass).
 - **Ground and interiors** — [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Rough Concrete](https://polyhaven.com/a/rough_concrete), [Asphalt 02](https://polyhaven.com/a/asphalt_02) and [Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01).
