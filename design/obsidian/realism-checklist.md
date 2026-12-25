@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 16.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 17.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -128,7 +128,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when each space is identifiable without its label and has clear entry, work and circulation areas. Check sightlines from the lobby and sitting height. Use the communal spaces in the [built project](https://bncb.ru/realized-projects/business-center-obsidian) for inspiration within our floor plan.
 
-- [ ] **16 · Rebuild the winter garden as a planting design.** Use the actual light available in `2-10`. Group plants in layers with different leaf size, growth habit and maturity. Show soil, inner pots, planter rims and drainage. Arrange an asymmetric reading corner, a conversation group and a clear passage. Give sofas seat compression, seams and fitted cushions. Retain the editable furniture controls.
+- [x] **16 · Rebuild the winter garden as a planting design.** Use the actual light available in `2-10`. Group plants in layers with different leaf size, growth habit and maturity. Show soil, inner pots, planter rims and drainage. Arrange an asymmetric reading corner, a conversation group and a clear passage. Give sofas seat compression, seams and fitted cushions. Retain the editable furniture controls.
+
+  **Verified** · `c92aed5` · `evidence/realism/16/` · Seven viewpoints from both approaches, two seats and the central path. Measured item bounds peak at 2.44 m under the 2.55 m frame. Tested keyboard moves, undo and redo for all three plant forms and the sofa at 1366, 390 and 320 px. Geometry passed for 1453 items and both stair cores.
 
   **Pass** when it feels like an indoor garden from both stair approaches and from a seat. No mirrored halves, identical pots in a row, ceiling collisions or outdoor gusts indoors.
 
