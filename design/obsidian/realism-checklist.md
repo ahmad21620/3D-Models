@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 01.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 02.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -32,7 +32,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 01–04 · Set up a fair comparison
 
-- [ ] **01 · Establish a visual target and a repeatable route.** Save exact poses, field of view, time, seed and viewport for the street tree, planter, entrance, lift hall `1-13`, Conference 1 `3-1`, North studio `3-0`, winter garden `2-10`, top diagonal, pier and pool. Capture a slow sidestep, a turn, a doorway crossing and a fast return. Include neutral daylight and grazing sunlight. Take stills during motion too.
+- [x] **01 · Establish a visual target and a repeatable route.** Save exact poses, field of view, time, seed and viewport for the street tree, planter, entrance, lift hall `1-13`, Conference 1 `3-1`, North studio `3-0`, winter garden `2-10`, top diagonal, pier and pool. Capture a slow sidestep, a turn, a doorway crossing and a fast return. Include neutral daylight and grazing sunlight. Take stills during motion too.
+
+  **Verified** · `f806527` · `evidence/realism/01/` · 11 fixed views, two dry presets and two diagnostic sun angles. All 56 repeated PNG pairs matched byte for byte on the HD 630. See `baseline/pairs/README.md` for photographic studies, `baseline/approach.webm` for the time-stepped route and `verified.json` for scope. Camera heights in the photographs are approximate. Input checks passed at 1366, 1280, 390 and 320 px.
 
   **Pass** when the current build can reproduce the same views twice. Pair each priority shot with a real photograph at similar height and lens. For Obsidian, start with the operator's project gallery and panorama links. Separate built photographs from marketing renders. Keep the existing seven-level interpretation. [Business Club's Obsidian project](https://bncb.ru/realized-projects/business-center-obsidian)
 
