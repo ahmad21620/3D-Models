@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 06.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 07.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -64,7 +64,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the untextured tree still has a believable silhouette from four sides, the trunk is convincing from one metre, and looking up reveals connected branches and sky. A street honey-locust and a waterside river birch are candidate studies. [Morton Arboretum street tree](https://mortonarb.org/plant-and-protect/trees-and-plants/honey-locust/) · [River birch](https://mortonarb.org/plant-and-protect/trees-and-plants/river-birch/) · [SpeedTree cluster construction](https://docs.unity.com/en-us/speedtree-modeler/10/clusters)
 
-- [ ] **06 · Furnish Conference 1 as a real 4 × 6 m room.** Start with a dimensioned plan and two elevations. Resolve chair pullback, view of the display, glare, door access, table power and cable paths. Compare the current six seats with a smaller alternative inside the same room. Model seat cushions under tension, arm junctions, adjustment controls, caster forks, tabletop edge banding, recessed power and the screen's mount. Give glassware a rim and base. Vary use of the table and leave working space clear.
+- [x] **06 · Furnish Conference 1 as a real 4 × 6 m room.** Start with a dimensioned plan and two elevations. Resolve chair pullback, view of the display, glare, door access, table power and cable paths. Compare the current six seats with a smaller alternative inside the same room. Model seat cushions under tension, arm junctions, adjustment controls, caster forks, tabletop edge banding, recessed power and the screen's mount. Give glassware a rim and base. Vary use of the table and leave working space clear.
+
+  **Verified** · `03957e5` · `evidence/realism/06/` · Compared three layouts and retained six seats. `verified.json` records 350 mm pullback, both routes from the door, 184 supported parts, all 18 seat edits, lamp persistence, legacy saves and Cycles comparisons. Reviewed 16 repeatable views in each light and `final/orbit.webm`. At 320 px a handle partially covers the selected seat. Quick HD 630 replay at 1366 x 768, 4x MSAA reached 21.38 / 16.84 FPS. The stair transition still stalled for 1.78 s. Performance is below the milestone target.
 
   **Pass** when the room works from the door, a seated eye, the window and beneath the table. Reject buried casters, unsupported hardware, identical place settings and unreachable seats. Preserve existing saved layouts. Use product specifications for proportion. [Chair dimensions](https://www.hermanmiller.com/en_us/products/seating/office-chairs/aeron-chair/specs/) · [Office settings in use](https://www.hermanmiller.com/en_us/research/categories/case-studies/mass-design-group/)
 
