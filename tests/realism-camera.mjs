@@ -77,29 +77,31 @@ const hook=`
       samples:gl.getParameter(gl.SAMPLES),gpu:ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}
   }`
 
-export async function installCamera(page){
+export async function installCamera(page,instrument=''){
   await page.route(/\/src\/obsidian\/Walk\.jsx(?:\?.*)?$/,async route=>{
     const response=await route.fetch()
-    const code=await response.text()
+    const raw=await response.text()
+    const code=instrument?.transform?instrument.transform(raw):raw
     const mark='const ro = new ResizeObserver(resize);'
     assert.ok(code.includes(mark),'Walk camera anchor changed. Check Vite dev mode.')
-    await route.fulfill({response,body:'import {outdoorWalkable,walkable} from "/src/obsidian/travel.js";\n'+code.replace(mark,hook+'\n'+mark)})
+    await route.fulfill({response,body:'import {outdoorWalkable,walkable} from "/src/obsidian/travel.js";\n'+code.replace(mark,hook+'\n'+(instrument?.script||'')+'\n'+mark)})
   })
 }
 
-export async function loadWalk(browser,time,viewport=settings.viewport,configure){
+export async function loadWalk(browser,time,viewport=settings.viewport,configure,instrument){
   const page=await browser.newPage({viewport,deviceScaleFactor:settings.deviceScaleFactor})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   if(configure)await configure(page)
-  await installCamera(page)
+  await installCamera(page,instrument)
   await page.addInitScript(time=>{
     localStorage.setItem('vesper.obsidian.1',JSON.stringify({draft:{book:{},time,budget:265000},saved:[],orders:[]}))
   },time)
   const base=process.env.VESPER_URL||'http://127.0.0.1:4174/'
   const before=performance.now()
   await page.goto(base+'?view=walk&outside=1&weather=0&paused=1',{waitUntil:'networkidle',timeout:90000})
+  assert.deepEqual(errors,[])
   await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout:15000})
   await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
   return {page,errors,loadMs:Math.round(performance.now()-before)}

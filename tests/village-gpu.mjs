@@ -2,6 +2,10 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
+if(process.argv.includes('--dry'))await import('./realism-performance.mjs')
+else await villageSmoke()
+
+async function villageSmoke(){
 const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu'],timeout:180000})
 try{
   const fullHD=process.argv.includes('--1080p')
@@ -139,3 +143,4 @@ try{
   fs.mkdirSync('evidence',{recursive:true})
   fs.writeFileSync(fullHD?'evidence/village-1080.json':'evidence/village-performance.json',JSON.stringify({gl,msaa,results},null,2))
 }finally{await browser.close()}
+}
