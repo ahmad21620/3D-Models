@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 15.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 16.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -122,7 +122,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 15–19 · Expand the approved treatment
 
-- [ ] **15 · Give Obsidian's public rooms individual purposes.** Start in Reception `1-5`, the auditorium `1-7` and the lobby café `1-0`. Design a staffed desk with accessible circulation, concealed storage, work lighting and wayfinding. Give the auditorium a presentation wall, sightlines and appropriate seating within its existing footprint. Give the café a service side, customer side, real equipment, storage and seating groups. Keep existing stair cores and floor elevations.
+- [x] **15 · Give Obsidian's public rooms individual purposes.** Start in Reception `1-5`, the auditorium `1-7` and the lobby café `1-0`. Design a staffed desk with accessible circulation, concealed storage, work lighting and wayfinding. Give the auditorium a presentation wall, sightlines and appropriate seating within its existing footprint. Give the café a service side, customer side, real equipment, storage and seating groups. Keep existing stair cores and floor elevations.
+
+  **Verified** · `b9a2a49` · `evidence/realism/15/` · Reviewed 10 walk and seated views in daylight and sunset. Corrected the backrest curve and verified the continuous three-panel slide from the back row. Both traffic directions passed 5616 steps, all room entries and 1440 item placements passed, and both cores passed 12 stair round trips.
 
   **Pass** when each space is identifiable without its label and has clear entry, work and circulation areas. Check sightlines from the lobby and sitting height. Use the communal spaces in the [built project](https://bncb.ru/realized-projects/business-center-obsidian) for inspiration within our floor plan.
 
