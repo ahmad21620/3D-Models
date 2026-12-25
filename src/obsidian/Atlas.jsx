@@ -5,6 +5,7 @@ import {levelArt} from './spatial'
 import {plans,levels,names,outline,local} from './plans'
 import {clamp} from '../model'
 import './atlas.css'
+import {landscape} from './landscape'
 
 export function dispose(root){
  root?.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();o.dispose?.()})
@@ -25,6 +26,7 @@ export function ground(e,cam,y=0){
 export function Atlas({path,go,book,leave}){
  const {page,level}=path,v=page==='village',t=page==='tower',list=plans[level]
  const [fallback,fail]=useState(false),[active,mark]=useState(-1)
+ const [weather,setWeather]=useState(0),[paused,setPaused]=useState(false),[still,setStill]=useState(reduced)
  const canvas=useRef(),box=useRef(),state=useRef(),latest=useRef()
  const open=i=>go(i===0?{page:'tower',level}:{page:'home',home:i-1})
  const pick=i=>go({page:'tower',level:i},true)
@@ -37,10 +39,33 @@ export function Atlas({path,go,book,leave}){
  const {scene,cam,frame,renderer}=surface
  let drag,raf,angle=Number(history.state?.angle??(v?.4:t?.55:0)),start=performance.now(),progress=t&&!reduced()?0:1,sel=level,previous=new Map(),layers=[],root,positions=[],dead=false
  const labels=box.current.querySelectorAll('.location')
- if(v){const place=village();root=place.root;layers=place.sites}
+ const env={time:{value:0},cloud:{value:0},rain:{value:0}}
+ if(v){const place=village(env);root=place.root;layers=place.sites}
  else if(t){root=tower();layers=[...root.children]}
  else{root=levelArt(level,false,book);root.position.set(level===1||level===2?-21:-34,0,-23)}
  scene.add(root)
+ const world=v?landscape(surface,root,env):null
+ let stopped=reduced(),mode=0,fromCloud=0,fromRain=0,changed=-1000,last=0,loop
+ const preference=matchMedia('(prefers-reduced-motion: reduce)')
+ const handleMotion=()=>setStill(preference.matches)
+ function animate(now){
+   if(dead||stopped||document.hidden)return
+   loop=requestAnimationFrame(animate)
+   const elapsed=last?now-last:0
+   if(last&&elapsed<31)return
+   last=now
+   env.time.value+=Math.min(.1,elapsed/1000)
+   paint(now,elapsed)
+ }
+ function restart(){
+   cancelAnimationFrame(loop)
+   last=0
+   if(!stopped&&!document.hidden)loop=requestAnimationFrame(animate)
+ }
+ if(v){
+   preference.addEventListener('change',handleMotion)
+   document.addEventListener('visibilitychange',restart)
+ }
  function reveal(i){
  const g=levelArt(i,false,book)
  const edge=slab(g,outline(i),-.94,.57,'#ff6300')
@@ -49,7 +74,7 @@ export function Atlas({path,go,book,leave}){
  }
  if(t)reveal(sel)
  let begin=start,amt=0,closing
- function paint(now=performance.now()){
+ function paint(now=performance.now(),dt=0){
  if(dead)return
  cancelAnimationFrame(raf)
  const W=el.clientWidth,H=el.clientHeight,ratio=W/H,small=W<850||H<570
@@ -71,9 +96,16 @@ export function Atlas({path,go,book,leave}){
  if(f<1||trans<1)raf=requestAnimationFrame(paint)
  else if(closing){const done=closing;closing=null;done()}
  }
+ if(v){
+    const blend=stopped?1:T.MathUtils.smoothstep(now-changed,0,800)
+    env.cloud.value=T.MathUtils.lerp(fromCloud,mode===0?0:1,blend)
+    env.rain.value=T.MathUtils.lerp(fromRain,mode===2?1:0,blend)
+ }
  const span=v?Math.max(small?143:158,(small?126:86)*ratio):t?Math.max(small?119:145,(small?145:103)*ratio):Math.max(small?76:103,(small?55:64)*ratio)
  const partial=level===1||level===2
- frame(span,angle,v?.53:t?.29:1.43,new V(0,t?2:0,0),!t&&!v&&!small?(partial?.06:.036):0)
+ frame(span,angle,v?.53:t?.29:1.43,new V(0,t?2:0,0),!t&&!v&&!small?(partial?.06:.036):0,world?.prepare(angle,W,H,dt))
+ if(dt>0&&!drag?.orbit)return
+ if(drag)drag.orbit=false
  if(v||!t){
  positions=[]
  labels.forEach((label,i)=>{
@@ -109,10 +141,11 @@ export function Atlas({path,go,book,leave}){
  if(t&&Math.abs(dy)>Math.abs(dx)&&drag.id>=0){
  const target=clamp(drag.id-Math.round(dy/Math.max(32,el.clientHeight*.078)),0,6)
  if(sel!==target)latest.current.pick(target)
- }else {angle=drag.a-dx*.006;paint()}
+ }else {angle=drag.a-dx*.006;if(v&&!stopped){drag.orbit=true}else paint()}
  }
  const up=e=>{
  const d=drag;drag=null
+ if(d?.orbit)paint()
  if(!d)return
  history.replaceState({...history.state,angle},'')
  if(d.moved||d.id<0)return
@@ -122,7 +155,15 @@ export function Atlas({path,go,book,leave}){
  }
  const reset=()=>{drag=null;mark(-1)}
  if(t)leave.current=done=>{if(closing){closing=done;return}closing=done;amt=progress;start=performance.now();paint()}
- state.current={select(i){
+ state.current={climate(next,freeze){
+   if(!v)return
+   if(mode!==next){
+     fromCloud=env.cloud.value;fromRain=env.rain.value
+     changed=performance.now();mode=next
+   }
+   stopped=freeze
+   paint();restart()
+ },select(i){
  if(!t||sel===i)return
  if(!previous.has(i))reveal(i)
  previous.forEach(obj=>obj.from=obj.x);sel=i;begin=performance.now();paint()
@@ -130,12 +171,16 @@ export function Atlas({path,go,book,leave}){
  const ro=new ResizeObserver(()=>paint());ro.observe(el)
  el.onpointerdown=down;el.onpointermove=move;el.onpointerup=up;el.onpointercancel=reset;el.onpointerleave=()=>{if(!drag)mark(-1)}
  start=begin=performance.now();paint();if(t&&!reduced()){start=begin=performance.now()+70}
- return ()=>{leave.current=null;dead=true;cancelAnimationFrame(raf);ro.disconnect();dispose(scene);surface.release();el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onpointerleave=null}
+ return ()=>{leave.current=null;dead=true;cancelAnimationFrame(loop)
+ preference.removeEventListener('change',handleMotion)
+ document.removeEventListener('visibilitychange',restart)
+ state.current=null;world?.dispose();cancelAnimationFrame(raf);ro.disconnect();dispose(scene);surface.release();el.onpointerdown=el.onpointermove=el.onpointerup=el.onpointercancel=el.onpointerleave=null}
  },[page,t?0:level])
+ useLayoutEffect(()=>state.current?.climate(weather,paused||still),[weather,paused,still,page])
  useLayoutEffect(()=>state.current?.select(level),[level])
  return <div ref={box} className={'atlas '+page+(fallback?' plain':'')}>
  <header><b className="logo">VESPER</b><span>Lighting Studio</span></header>
- <div className="viewport" role="img" ref={canvas} aria-label={v?'Village model':t?'Obsidian floor model':'Floor plan'} tabIndex={v||t?0:-1} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))state.current?.rotate(e.key==='ArrowRight'?.2:-.2)}}/>
+ <div className="viewport" role="img" aria-keyshortcuts={v||t?"ArrowLeft ArrowRight":undefined} ref={canvas} aria-label={v?'Village model':t?'Obsidian floor model':'Floor plan'} tabIndex={v||t?0:-1} onKeyDown={e=>{if(['ArrowLeft','ArrowRight'].includes(e.key))state.current?.rotate(e.key==='ArrowRight'?.2:-.2)}}/>
  <div className="lead">
  {!v&&<button onClick={()=>go({page:t?'village':'tower',level},'up')}>← {t?'Village':'Obsidian'}</button>}
  <h1>{v?'Choose a building':t?'Obsidian':levels[level]}</h1>
@@ -145,7 +190,13 @@ export function Atlas({path,go,book,leave}){
  :t?<div className="levelList">{levels.map((n,i)=><button key={i} aria-pressed={i===level} className={i===level?'lit':i===active?'hovered':''} onClick={()=>pick(i)}>{n}</button>).reverse()}</div>
  :<div className="markers">{list.map((q,i)=><button className={'location'+(active===i?' lit':'')} key={i} aria-label={(i+1)+' · '+q.name} title={q.name} onClick={()=>enter(i)}>{i+1}<span>{q.name} ↗</span></button>)}</div>}
  {page==='plan'&&<div className="areaKey">{list.map((q,i)=><button key={i} onClick={()=>enter(i)}><small>{i+1}</small>{q.name}</button>)}</div>}
- <div className="bottom">{v?!fallback&&<span>↔　Drag to orbit</span>:t?<><select aria-label="Select floor" value={level} onChange={e=>pick(+e.target.value)}>{levels.map((n,i)=><option value={i} key={i}>{n}</option>).reverse()}</select><button className="lit" onClick={()=>go({page:'plan',level})}>Open {levels[level]} ↗</button></>:<>
+ <div className="bottom">{v?!fallback&&<>
+ <span>↔　Drag to orbit</span>
+ <select aria-label="Weather" value={weather} onChange={e=>setWeather(Number(e.target.value))}>
+ <option value="0">Golden hour</option><option value="1">Overcast</option><option value="2">Rain</option>
+ </select>
+ {!still&&<button onClick={()=>setPaused(x=>!x)}>{paused?'Resume':'Pause'} animation</button>}
+ </>:t?<><select aria-label="Select floor" value={level} onChange={e=>pick(+e.target.value)}>{levels.map((n,i)=><option value={i} key={i}>{n}</option>).reverse()}</select><button className="lit" onClick={()=>go({page:'plan',level})}>Open {levels[level]} ↗</button></>:<>
  <select aria-label="Choose an area" value="" onChange={e=>enter(+e.target.value)}><option disabled value="">Area index</option>{list.map((q,i)=><option key={i} value={i}>{i+1} · {q.name}</option>)}</select>
  <button className="lit" onClick={()=>go({page:'walk',level})}>Walk floor ↗</button></>}</div>
  </div>

@@ -1,0 +1,87 @@
+import {chromium} from 'playwright'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+
+const browser=await chromium.launch({channel:'chrome',args:['--enable-gpu'],timeout:180000})
+try{
+  const fullHD=process.argv.includes('--1080p')
+  const viewport=fullHD?{width:1920,height:1080}:{width:1366,height:768}
+  const page=await browser.newPage({viewport})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+  await page.addInitScript(()=>{
+    // Count main framebuffer color clears, excluding shadow and reflection passes.
+    const proto=WebGL2RenderingContext.prototype
+    const bind=proto.bindFramebuffer,clear=proto.clear
+    const targets=new WeakMap()
+    window.drawTimes=[]
+    proto.bindFramebuffer=function(type,fb){
+      if(type!==this.READ_FRAMEBUFFER)targets.set(this,fb)
+      return bind.apply(this,arguments)
+    }
+    proto.clear=function(mask){
+      if(!targets.get(this)&&(mask&this.COLOR_BUFFER_BIT))window.drawTimes.push(performance.now())
+      return clear.apply(this,arguments)
+    }
+  })
+  await page.goto(process.env.VESPER_URL||'http://127.0.0.1:4174/',{waitUntil:'networkidle',timeout:180000})
+  const gl=await page.locator('canvas').evaluate(canvas=>{
+    const ctx=canvas.getContext('webgl2')
+    return ctx.getParameter(ctx.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+  })
+  console.log(gl)
+  if(process.env.VESPER_GPU)assert.ok(gl.includes(process.env.VESPER_GPU))
+  const results=[]
+  async function sample(name,orbit=false){
+    await page.waitForTimeout(2200)
+    const result=await page.evaluate(async orbit=>{
+      const view=document.querySelector('.viewport'),canvas=view.querySelector('canvas')
+      let id
+      if(orbit){
+        // Exercise the same camera path as dragging, at one input per display frame.
+        const start=performance.now()
+        const move=now=>{
+          view.dispatchEvent(new PointerEvent('pointermove',{clientX:100+330*Math.sin((now-start)*.0015),clientY:395,pointerId:1}))
+          id=requestAnimationFrame(move)
+        }
+        id=requestAnimationFrame(move)
+      }
+      window.drawTimes=[]
+      const start=performance.now()
+      await new Promise(resolve=>setTimeout(resolve,5000))
+      if(id)cancelAnimationFrame(id)
+      const times=window.drawTimes,elapsed=performance.now()-start
+      const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
+      return {viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],draws:times.length,
+        fps:+(times.length*1000/elapsed).toFixed(1),p95:Math.round(gaps[Math.floor(gaps.length*.95)]||0)}
+    },orbit)
+    console.log(name,result)
+    results.push({name,...result})
+  }
+  await sample('Golden hour')
+  await page.getByLabel('Weather').selectOption('2')
+  await sample('Rain')
+  await page.mouse.move(100,395)
+  await page.mouse.down()
+  await sample('Rain orbit',true)
+  await page.mouse.up()
+  assert.ok(Math.abs(await page.evaluate(()=>history.state.angle)-.4)>.01,'Orbit did not move the camera')
+  await page.getByText('Pause animation',{exact:true}).click()
+  await page.waitForTimeout(250)
+  const count=()=>page.evaluate(()=>window.drawTimes.length)
+  const paused=await count()
+  await page.waitForTimeout(500)
+  assert.equal(await count(),paused)
+  await page.getByText('Resume animation',{exact:true}).click()
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.getByLabel('Weather').selectOption('1')
+  await page.waitForTimeout(300)
+  const frozen=await count()
+  await page.waitForTimeout(500)
+  assert.equal(await count(),frozen)
+  assert.equal(await page.locator('.villages button').count(),4)
+  assert.deepEqual(errors,[])
+  fs.mkdirSync('evidence',{recursive:true})
+  fs.writeFileSync(fullHD?'evidence/village-1080.json':'evidence/village-performance.json',JSON.stringify({gl,results},null,2))
+}finally{await browser.close()}

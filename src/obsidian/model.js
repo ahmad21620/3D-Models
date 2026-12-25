@@ -1,3 +1,4 @@
+import {landscape,terrace} from './scenery'
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 export const V=T.Vector3, PI=Math.PI
@@ -65,38 +66,21 @@ export function tower(){
  for(let i=0;i<7;i++){const f=envelope(i,false,true);f.position.set(-34,(i-1)*3.71,-18);base.add(f)}
  return base
 }
-export const plots=[[3,-10],[-33,12],[2,24],[37,2]]
-export function village(){
- const r=new T.Group(),{box,cyl,ball,rnd,finish,put}=kit(r),sites=[]
+export const plots=[[3,-10],[-33,12],[2,24],[37,-3]]
+export function village(env={time:{value:0},rain:{value:0}}){
+ const r=new T.Group(),batch=kit(r),{box,cyl,ball,finish}=batch,sites=[]
  const wood='#a46a42',trim='#e7d8bd',dark='#303434',grass='#a7af7e'
- box('#b1a893',0,-2.5,0,108,3.3,76);box('#718e8c',0,-1.02,0,108,.5,76)
+ box('#918270',0,-2.52,0,108,3.32,76)
+ box('#6e6154',0,-3.84,0,108.06,.21,76.06)
  const land=[[-54,-38],[54,-38],[54,38],[-16,38],[-16,25],[-48,25],[-48,-3],[-54,-3]]
- slab(r,land,-.86,.78,'#dfd0b1');slab(r,land,-.08,.08,grass)
- for(let k=0;k<110;k++){
- const x=-53+rnd()*36,z=-2+39*rnd()
- if(z>25||x<-48)box('#98b1a7',x,-.75,z,1+rnd()*1.7,.015,.07)
- }
- const pave='#e3d6ba'
- box(pave,0,.04,9,108,.1,4)
- box(pave,-19,.05,0,3,.12,76);box(pave,22,.05,0,3,.12,76)
- box(pave,0,.04,-28,108,.1,3)
- for(let i=-50;i<53;i+=3)box('#f8ebd1',i,.11,9,1.3,.03,.13)
- for(let i=0;i<18;i++)box(wood,-36+i*.4,-.17,27,.37,.22,10)
- for(let i=0;i<6;i++)cyl(dark,-36+(i%2)*7,-.14,23+Math.floor(i/2)*4,.24,1.6,.24)
- function tree(x,z,h){
- const color=['#536137','#6b7544','#637651','#354d36','#87905a','#c37c39'][Math.floor(rnd()*6)]
- cyl(wood,x,h*.26,z,.22,h*.52,.22)
- if(rnd()<.48){for(let j=0;j<3;j++)put('p',color,x,h*(.45+.19*j),z,h*(.52-.1*j),h*.65,h*(.52-.1*j))}
- else for(let j=0;j<6;j++)ball(color,x+Math.cos(j*2.4)*h*.16,h*(.62+rnd()*.23),z+Math.sin(j*2.4)*h*.16,h*.45,h*.55,h*.46)
- }
- for(let j=0;j<340;j++){
- let x=rnd()*104-52,z=rnd()*73-36.5
- if(Math.abs(x+19)<2.6||Math.abs(x-22)<2.6||Math.abs(z-9)<3.1||Math.abs(z+28)<2.4||z>24&&x< -15||z>-4&&x< -47)continue
- if((z<-30||x>48||x< -40||z>34||x< -22&&z< -2||x>26&&z< -10||x>25&&z>13||Math.abs(x+14)<2||Math.abs(x-18)<2))tree(x,z,3+rnd()*5)
- }
+ slab(r,land,-.86,.78,'#dfd0b1');slab(r,land,-.08,.08,grass).name='meadow'
+ const garden=landscape(r,env,batch)
+ const pave='#ddd0b6'
+ r.userData.lamps=[]
  for(let x=-44;x<50;x+=7)for(let z of [6,12]){
- if(Math.abs(x+19)<4||Math.abs(x-22)<4||z===12&&x< -22)continue
- cyl(dark,x,1.5,z,.1,3,.1);ball('!#ffedb2',x,3,z,.43,.65,.43)
+ if(Math.abs(x+19)<4||Math.abs(x-22)<4||x< -22||z===6&&x>24)continue
+ r.userData.lamps.push(x,3,z)
+ cyl(dark,x,1.5,z,.1,3,.1);cyl('!#ffedb2',x,3,z,.43,.65,.43)
  }
  plots.forEach(([x,z],i)=>{
  const site=i?new T.Group():tower();sites.push(site);r.add(site);site.userData.site=i
@@ -121,10 +105,10 @@ export function village(){
  a.box('#875c43',-6,5,-4,1.3,6,1.3)
  if(i===3){a.box('#f8eaca',0,.12,7,17,.32,3.8);a.box('#4e9991',0,.29,7,16,.09,3)}
  if(i===1)for(let j=0;j<18;j++)a.box(wood,-8+j*.9,.2,5,.88,.25,3)
- for(let k=-7;k<=7;k+=3)tree(x+k,z-7,5+rnd()*4)
+ terrace(a,i)
  a.finish()
  })
- finish();return {root:r,sites}
+ garden.finish();finish();return {root:r,sites}
 }
 // Reuse the primary context across changes of scale. Side-by-side previews
 // acquire private contexts and release them when the comparison closes.
@@ -152,12 +136,13 @@ export function setup(slot){
  }
  light(72)
  const cam=new T.OrthographicCamera(-1,1,1,-1,.1,1200)
- function frame(span,ang,tilt,at=new V(),off=0){
+ function frame(span,ang,tilt,at=new V(),off=0,options){
  const W=canvas.clientWidth,H=canvas.clientHeight,h=span*H/W
- const dpr=Math.min(window.devicePixelRatio,1.7);if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);if(canvas.width!==Math.floor(W*dpr)||canvas.height!==Math.floor(H*dpr))renderer.setSize(W,H,false)
+ const dpr=options?.ratio??Math.min(window.devicePixelRatio,1.7);if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);if(canvas.width!==Math.floor(W*dpr)||canvas.height!==Math.floor(H*dpr))renderer.setSize(W,H,false)
  Object.assign(cam,{left:-span*(.5+off),right:span*(.5-off),top:h/2,bottom:-h/2})
  cam.position.set(Math.sin(ang)*Math.cos(tilt),Math.sin(tilt),Math.cos(ang)*Math.cos(tilt)).multiplyScalar(260).add(at)
  cam.lookAt(at);cam.updateProjectionMatrix();cam.updateMatrixWorld()
+ options?.beforeRender?.()
  renderer.render(scene,cam)
  }
  return {renderer,release,scene,cam,frame,sun,sky,light}

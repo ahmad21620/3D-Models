@@ -51,3 +51,36 @@
 @media(min-width:1051px){.plan .lead h1{font-size:min(3.55vw,3.8rem)}}
 @media(max-height:570px){.atlas.plan .viewport{top:22%;height:39%}.atlas.plan .areaKey{top:62%;bottom:13%}}
 @media(max-height:480px){.office:not(.big) .workspace{position:relative;top:0!important}}
+
+.village .bottom{bottom:2.5%;gap:8px}
+.village .bottom span{margin-right:12px}
+.village .bottom button{min-width:176px}
+.village .bottom select{max-width:none}
+.village .viewport:before{content:'';position:absolute;inset:30% 10% 12%;background:radial-gradient(ellipse,#44301550,transparent 69%);pointer-events:none}
+.village canvas{position:relative}
+@media(max-width:849px),(max-height:700px){
+ .atlas.village .bottom{width:min(96%,340px);justify-content:center}
+ .atlas.village .bottom button{white-space:nowrap}
+ .village .bottom span{display:none}
+ .village .bottom button{min-width:0;font-size:.875rem}
+ .village .bottom select{font-size:.875rem}
+ .atlas.village .villages,.atlas.village.keyed .villages{bottom:max(13%,68px)}
+}
+@media(max-height:570px){
+ .atlas.village{min-height:360px}
+ .atlas.village .lead{top:48px}
+ .atlas.village .villages,.atlas.village.keyed .villages{bottom:61px;gap:4px}
+ .atlas.village .viewport{height:74%;top:7%}
+ .atlas.village .viewport:before{inset:30% 23% 10%}
+ .atlas.village .lead h1{font-size:1.25rem}
+ .atlas.village header{top:0}
+ .atlas.village .lead{top:36px}
+ .atlas.village .bottom{bottom:7px}
+}
+
+@media(min-width:620px) and (max-height:570px){
+ .atlas.village .villages,.atlas.village.keyed .villages{display:grid;grid-template-columns:repeat(4,1fr);left:3%;width:94%;max-width:none;bottom:61px;top:auto;height:auto}
+ .atlas.village .villages .location{position:static;transform:none}
+ .atlas.village .location:after{display:none}
+ .atlas.village .villages button{width:100%;padding-inline:4px;font-size:.875rem}
+}
