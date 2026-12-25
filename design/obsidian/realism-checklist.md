@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 13.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 14.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -108,7 +108,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when a 20 m walk reveals no obvious repeated patch, hovering paint, flickering seam or tile texture stretched across a curb. Compare pavement at arm's length and across the plaza.
 
-- [ ] **13 · Diagnose every broken outline by cause.** Freeze wind and use the same slow pan for each comparison. Test a flat silhouette, then untextured depth, then the complete material. Fix intersecting or coplanar faces at the mesh. Widen or filter subpixel decorative seams. Use coverage-aware filtering for leaves, anisotropic sampling for oblique floors, and filtered normals or roughness adjustments for sparkling highlights. Fit a small, stable local sun shadow to the arrival zone and retain broad distant shade. Check contact underneath benches, pots and chair legs.
+- [x] **13 · Diagnose every broken outline by cause.** Freeze wind and use the same slow pan for each comparison. Test a flat silhouette, then untextured depth, then the complete material. Fix intersecting or coplanar faces at the mesh. Widen or filter subpixel decorative seams. Use coverage-aware filtering for leaves, anisotropic sampling for oblique floors, and filtered normals or roughness adjustments for sparkling highlights. Fit a small, stable local sun shadow to the arrival zone and retain broad distant shade. Check contact underneath benches, pots and chair legs.
+
+  **Verified** · `1d17af3` · `evidence/realism/13/` · `after/edges.json` compares 189 matched moving and stationary frames across seven frozen-wind views, all identical at 1366x768 and 4x MSAA. The cut-to-length rails, tread seats, grazing grout and stable 1024-square sunlight passed silhouette, depth and colour review. Leaf coverage passed at four distances and both cores matched all 24 unrestricted views. `verified.json` preserves the failed cold run and the completed 14.92 / 18.48 FPS short replay. Performance remains open.
 
   **Pass** when railings, reveals, mullions and twigs keep continuous silhouettes at normal viewing size during a pan. Capture still and moving frames at the same pose. Verify actual sample counts and constant drawing-buffer dimensions. No motion-triggered blur. [Depth precision](https://learn.microsoft.com/en-us/windows/uwp/graphics-concepts/depth-buffers) · [Three.js alpha-to-coverage](https://threejs.org/docs/pages/Material.html) · [Texture filtering](https://threejs.org/docs/pages/Texture.html) · [Filament shading](https://google.github.io/filament/main/filament.html)
 
