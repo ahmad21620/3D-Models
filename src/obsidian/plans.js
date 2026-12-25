@@ -1,3 +1,4 @@
+import {family} from './families.js'
 const PI=Math.PI
 export const footprint=[ [0,0],[69,0],[69,14.5],[0,47] ]
 export const levels=['Parking','Ground floor','Mezzanine','Level 02','Level 03','Level 04','Level 05']
@@ -136,6 +137,7 @@ export function furnishing(q,original=false){
    }
    return out
  }
+ if(!original&&family(q,add,fit))return out
  if(t==='office'){
  const n=Math.max(1,Math.floor((w-.75)/2.05))
  for(let i=0;i<n;i++){

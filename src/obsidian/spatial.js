@@ -37,6 +37,7 @@ export function roomFloor(k,q,local=false,selected=false){
   return
  }
  const plain=q.type==='bike'?concrete('#c5ad8f'):veneer(q.type==='office'?'#c5ad8f':'#e2c7a6')
+ if(q.type==='service'||q.i===0&&q.type!=='lounge')return piece(concrete('#a19e94'),-W,W,rear,D)
  if(q.type==='cafe'||q.type==='reception')return piece(concrete('#c0b9ad'),-W,W,rear,D)
  if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
  let left=-W,right=W,back=rear,front=D
@@ -138,8 +139,7 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    // Furniture can be culled independently of the portal, walls and ceiling.
    const first=r.children.length
    const furnishings=kit(r,walk)
-   const clearTop=q.key==='3-1'&&lights.some(l=>l.p===5&&l.support==='3-1f0')
-   for(const o of items)object(furnishings,o,0,clearTop)
+   for(const o of items)object(furnishings,o,0,o.t==='table'&&lights.some(l=>l.p===5&&l.support===o.id))
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }

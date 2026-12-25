@@ -136,6 +136,8 @@ function uniforms(q,time,walking,lights,weather,old){
  const glow=new T.Color(h.sky).multiplyScalar(h.diffuse)
  const beam=h.sunlight.clone().multiplyScalar(h.direct*.51)
  const roomFill=new T.Color(.165,.144,.123).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.27:.157))
+ // Strip lighting reflected by the concrete soffit of the below-grade rooms.
+ if(q.i===0&&walking)roomFill.add(new T.Color(.438,.478,.525))
  const values={roomOrigin:origin,
    cut:new T.Vector4(glazing.post/2+.102*Math.abs(step.x),.028+.073*step.y,
      glazing.sill+.024+.096*step.y,glazing.head-.145*step.y),roomTurn:new T.Matrix2(cs,-sn,sn,cs),

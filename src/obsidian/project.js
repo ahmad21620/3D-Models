@@ -135,9 +135,21 @@ export function restoreLayouts(store){
  return {...store,layoutVersion:1,draft:restoreScene(store.draft),
    saved:(store.saved||[]).map(d=>({...d,scene:restoreScene(d.scene)}))}
 }
+// Preserve implicitly saved rooms in earlier named designs. A sparse
+// draft receives new defaults only where the user has made no edits.
+export function restoreDesigns(raw){
+ const store=restoreLayouts(raw)
+ if(store.layoutVersion>=2)return store
+ const rooms=all.filter(q=>q.key!=='3-1'&&q.key!=='1-13'&&
+   JSON.stringify(furnishing(q,true))!==JSON.stringify(presets[q.key].items))
+ const legacy=Object.fromEntries(rooms.map(q=>[q.key,{...presets[q.key],items:furnishing(q,true)}]))
+ const saved=(store.saved||[]).map(d=>!d.scene?.book?d:
+   {...d,scene:{...d.scene,book:{...legacy,...d.scene.book}}})
+ return {...store,layoutVersion:2,saved}
+}
 function restore(){
- try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return restoreLayouts(x)}catch{}
- return {draft:preset,saved:[],orders:[],layoutVersion:1}
+ try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return restoreDesigns(x)}catch{}
+ return {draft:preset,saved:[],orders:[],layoutVersion:2}
 }
 export function useProject(q){
  const [store,set]=useState(restore),ref=useRef(store),past=useRef([]),future=useRef([]),group=useRef(),timer=useRef()

@@ -8,7 +8,7 @@ import {editorVista} from './editorVista'
 import {sample} from './spatial'
 import {texture,contact} from './finish'
 import {dispose,point,ray} from './Atlas'
-import {object,fixture,inventory} from './objects'
+import {object,fixture,itemName} from './objects'
 import {clamp,unit,products} from '../model'
 // Build each part in object space once. Always apply the absolute pose to its
 // original matrix so long drags and undo cannot accumulate rounding errors.
@@ -84,10 +84,10 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  raf=null
  const {data,camera}=now.current
  if(!el.clientWidth||!el.clientHeight)return
- const covered=scene=>q.key==='3-1'&&scene?.lights.some(l=>l.p===5&&l.support==='3-1f0')
+ const covered=scene=>scene?.lights.filter(l=>l.p===5).map(l=>l.support).sort().join('|')
  const clearTop=covered(data),rearrange=current?.items!==data.items||clearTop!==covered(current)
  if(rearrange){
-   contents=arrange(clearTop?data.items.map(o=>o.t==='table'&&o.id==='3-1f0'?{...o,clearTop:true}:o):data.items)
+   contents=arrange(clearTop?data.items.map(o=>o.t==='table'&&data.lights.some(l=>l.p===5&&l.support===o.id)?{...o,clearTop:true}:o):data.items)
  }
  if(current?.time!==data.time){
  view?.dispose()
@@ -209,7 +209,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  return <div className="workModel" ref={box}>
  <div className="viewport" role="img" ref={ref} {...bind()} aria-label={q.name+' cutaway'}/>
  {failed?<p className="fallbackNote">WebGL unavailable. Edit with the inspector or enable 3D and reload.</p>:studio&&<>
- {(furniture?items.filter(o=>o.id===item):lights).map(o=><button key={o.id} data-object={o.id} className={'workPin '+(o.t||o.id===selected?'chosen':'')} aria-label={o.t?'Move '+inventory[o.t][0]:'Select '+products[o.p].name} {...bind(o.id)}
+ {(furniture?items.filter(o=>o.id===item):lights).map(o=><button key={o.id} data-object={o.id} className={'workPin '+(o.t||o.id===selected?'chosen':'')} aria-label={o.t?'Move '+itemName(o):'Select '+products[o.p].name} {...bind(o.id)}
  onClick={e=>{if(e.detail===0&&!o.t)studio.select(o.id)}}
  onKeyDown={e=>{if(e.defaultPrevented||!e.key.startsWith('Arrow'))return
  e.preventDefault()

@@ -1,3 +1,5 @@
+import {vehicle} from './vehicle'
+import {deskKit,fittings} from './workroom'
 import {upholstered,conservatory} from './winter'
 import {publicPiece} from './publicRooms'
 import {bark,leaf,linen,powder,soil,steel,veneer} from './finishLibrary'
@@ -7,6 +9,8 @@ import {PI,kit,V} from './model'
 import * as T from 'three'
 export const inventory={
  desk:['Workstation',1.64,.8,.76],chair:['Task chair',.59,.61],table:['Meeting table',2.8,1.15,.76],round:['Bistro table',1,1,.75],arm:['Lounge chair',.88,.85],sofa:['Sofa',2.15,.88],coffee:['Low table',1.1,.62,.4],palm:['Kentia palm',.62,.62],tree:['Olive tree',.7,.7],shelf:['Bookcase',1.48,.37],display:['Conference screen',1.54,.56],vase:['Sculpture',.44,.44],printer:['Printer station',.7,.68],bar:['Counter',2.2,.72,1.05],bike:['Bicycle',1.7,.56],car:['Electric car',2,4.2],bench:['Bench',1.65,.56],cabinet:['Credenza',1.7,.48,.8],art:['Gallery panel',1.6,.35],coffeeBar:['Espresso bar',1.8,.72],pod:['Phone booth',1.18,1.15]}
+const roleNames={cane:'Cane planter',cast:'Cast iron plant',sword:'Snake plant',stage:'Presentation panel',theatre:'Auditorium chair',welcome:'Reception desk',checkin:'Low counter',pantry:'Cupboard',serve:'Serving counter',stores:'Parts bins',lockers:'Lockers'}
+export const itemName=o=>o.role==='bistro'&&o.t==='chair'?'Cafe chair':roleNames[o.role]||inventory[o.t][0]
 export const tones=['#395751','#ae5a39','#bca789','#393639','#7b8862','#6c8191']
 export const oak=veneer('#ae7346'),gold=steel('#bb8956'),ink=powder('#292a2a'),black=powder('#14181a'),white='#e1ddce'
 export const finishedY=.039
@@ -16,13 +20,15 @@ export function object(k,o,lod=0,clearTop=false){
  const wood=o.color===3?veneer('#5c3b28'):oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,finishedY+y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ if(!lod&&t==='car')return vehicle(make,dye)
+ if(!lod&&o.role&&fittings(make,o,clearTop))return
  if(!lod&&o.role==='tailored')return upholstered(make,dye)
  if(!lod&&['cane','cast','sword'].includes(o.role))return conservatory(o,make)
  if(!lod&&o.role&&publicPiece(o,make,dye))return
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
  const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
- if(!lod&&t==='arm'&&(id?.startsWith('1-13')||id?.startsWith('2-10f'))){
+ if(!lod&&t==='arm'&&(id?.startsWith('1-13')||id?.startsWith('2-10f')||o.role==='reading')){
    const leg=steel('#8d8377')
    for(const s of [-1,1])for(const v of [-1,1]){
      cy(leg,.286*s,.158,.269*v,.029,.306,.029,0,-v*.245,s*.245)
@@ -39,7 +45,8 @@ export function object(k,o,lod=0,clearTop=false){
  }
  const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
  const monitor=(X=0,Y=.76,Z=-.2,S=1)=>{
- b(ink,X,Y+.011,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z-.035,.054,.32*S,.038)
+ if(t==='desk'&&o.role&&!lod)deskKit(make,o.role)
+ else {b(ink,X,Y+.011,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z-.035,.054,.32*S,.038)}
  b(black,X,Y+.34*S,Z,.68*S,.405*S,.034)
  const station=t==='desk'?([...String(id)].reduce((n,c)=>n*31+c.charCodeAt(0),0)>>>0)%5:0
  if(lod){b('!#5d8195',X,Y+.34*S,Z+.02,.65*S,.37*S,.008);return}
@@ -83,7 +90,8 @@ export function object(k,o,lod=0,clearTop=false){
    for(let j=-5;j<=5;j++)b(steel('#625f59'),j*.085,h-.163,-.17,.048,.045,.009)
  }
  if(t==='desk'){
- monitor()
+ if(o.role)monitor(0,.72,-.132,.93)
+ else monitor()
  b(ink,0,h+.012,.168,.45,.024,.149)
  if(!lod){
  for(let j=0;j<5;j++)for(let i=0;i<15;i++)b(steel('#625f59'),(i-7)*.028,h+.028,.112+j*.026,.024,.009,.021)
@@ -91,12 +99,16 @@ export function object(k,o,lod=0,clearTop=false){
  b('#493c2d',.347,h+.002,.17,.182,.004,.237)
  bl(ink,.35,h+.024,.16,.075,.04,.12)
  cy(steel('#625f59'),.35,h+.043,.135,.014,.016,.014,0,0,PI/2)
+ if(o.role!=='focus'){
  b('#8c5141',-.53,h+.014,.12,.246,.028,.32,.12)
  b(white,-.526,h+.014,.12,.239,.019,.312,.12)
  b(gold,-.507,h+.029,.18,.112,.002,.006,.12)
+ }
+ if(o.role!=='draft'){
  cy(white,.54,h+.066,-.15,.105,.132,.105)
  cy('#39281f',.54,h+.133,-.15,.093,.003,.093)
  ring(white,.604,h+.073,-.15,.069,.083,.086)
+ }
  cy(ink,-.46,h+.002,-.28,.074,.005,.074)
  b(black,-.46,h+.005,-.28,.032,.003,.018)
  }

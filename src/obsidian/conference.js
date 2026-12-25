@@ -1,3 +1,4 @@
+import {coachwork} from './vehicle'
 import {cushion,planter} from './winter'
 import {publicShapes} from './publicRooms'
 import {steel,powder,veneer,linen} from './finishLibrary'
@@ -63,6 +64,7 @@ function cradle(){
 }
 const shapes={
  ...publicShapes,
+ X:()=>coachwork(false),Y:()=>coachwork(true),
  A:cushion,
  I:planter,
  E:cradle,

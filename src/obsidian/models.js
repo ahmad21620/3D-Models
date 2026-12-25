@@ -58,7 +58,7 @@ export async function prepareModels(){
 // Accept the same object ids used by Room's per-instance hit testing.
 // Matrices in the editable batch are local to the individual piece.
 export function addChair(batch,item,base,tint){
-  if(!/^3-1f[1-6]$/.test(item.id)||!assets.has('task-chair')||!batch.chair)return false
+  if((item.role!=='work'&&!/^3-1f[1-6]$/.test(item.id))||!assets.has('task-chair')||!batch.chair)return false
   batch.chair(item,base,tint)
   return true
 }

@@ -6,7 +6,7 @@ import {Icon,Inspector,Shelf} from '../Inspector'
 import {Trash2,Undo2,Redo2,Maximize2,Minimize2,Menu,ShoppingBag,Crosshair,Plus} from '../icons'
 import {products,times,money,sum} from '../model'
 import {limits,whole,preset,at} from './project'
-import {inventory,tones} from './objects'
+import {itemName,inventory,tones} from './objects'
 import './editor.css'
 function Furnish({studio,item,choose}){
  const {scene,q,furnish,addObject}=studio
@@ -14,7 +14,7 @@ function Furnish({studio,item,choose}){
  const options=Object.entries(inventory).map(([id,[label]])=><option key={id} value={id}>{label}</option>)
  return <aside className="inspector decor" aria-label="Furniture controls">
  {!o?<p>Add an item below or select one in the room.</p>:<>
- <label>Selected item<select value={o.id} onChange={e=>choose(e.target.value)}>{scene.items.map((t,i)=><option key={t.id} value={t.id}>{i+1} · {inventory[t.t][0]}</option>)}</select></label>
+ <label>Selected item<select value={o.id} onChange={e=>choose(e.target.value)}>{scene.items.map((t,i)=><option key={t.id} value={t.id}>{i+1} · {itemName(t)}</option>)}</select></label>
  <div className="row"><label>Replace with<select value="" onChange={e=>addObject(e.target.value,o)}><option value="" disabled>Choose an item</option>{options}</select></label>
  <Icon title="Remove furniture" onClick={()=>{if(furnish(o,true))choose(scene.items.find(v=>v!==o)?.id)}}><Trash2/></Icon></div>
  <div className="row"><button className="outline" onClick={()=>furnish({...o,a:(o.a+270)%360})}>↶ Rotate left</button><button className="outline" onClick={()=>furnish({...o,a:(o.a+90)%360})}>Rotate right ↷</button></div>

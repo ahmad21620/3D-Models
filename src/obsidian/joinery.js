@@ -197,6 +197,18 @@ function openZone(k,q,walk){
 
 export function joinery(k,q,walk,rear=-q.d/2){
  const W=q.w/2,D=q.d/2
+ if(walk&&q.i===0){
+   const lane=q.type==='garage'
+   for(let j=0;j<Math.floor(q.w/2.8);j++){
+     const x=-W+1.46+2.8*j
+     k.box(ink,x,3.102,0,.18,.079,q.d-.81)
+     k.box('!#ecf6ff',x,3.048,0,.098,.033,q.d-.97)
+     if(lane){
+       k.box('#e5b34a',x,.081,-D+.287,1.42,.082,.177)
+       for(let s of [-1,1])k.box(ink,x+s*.407,.124,-D+.287,.235,.005,.181)
+     }
+   }
+ }
  if(q.open){openZone(k,q,walk);return}
  const midZ=(rear+D)/2,spanZ=D-rear
  const service=['garage','bike','service'].includes(q.type)

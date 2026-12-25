@@ -137,3 +137,11 @@ The open mezzanine has no direct facade bay. The three existing ceiling fixtures
 `node tests/realism-garden.mjs evidence/realism/16` verifies fixture contribution, vertical clearance and desktop and narrow-screen furniture edits. The family camera test takes run number 16 for seated and stair views.
 
 [Indoor lighting](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/lighting-for-indoor-plants) · [RHS leaf forms](https://www.rhs.org.uk/plants/aspidistra) · [Outline sofa dimensions](https://www.muuto.com/sofa-experience/Outline/)
+
+## Room families
+
+`families.js` reserves the approach through the centre of each door. North studio 3-0 has a 2 m desk pitch and a through aisle. Team rooms use paired 1.64 m benches turned across the windows. The huddle group uses a 1 m table. The boardroom uses two end-to-end tables and fourteen chairs. Screens, arms, cable fittings and task lights belong to each desk. These modeled fittings and the strip light housings are building details outside the lamp catalogue. Older named designs recover implicit room layouts on load. The active draft keeps explicit rooms, and unedited areas can receive the new defaults.
+
+The shared task chair GLB serves work and meeting groups. Service rooms, parking and bike storage use separate lighting and equipment. Frame the complete contact sheet with `node tests/realism-sheet.mjs evidence/realism/17/sheet`. The standing camera is raised for this survey. The family camera test uses run number 17 for ordinary views.
+
+[Monitor position](https://www.osha.gov/etools/computer-workstations/components/monitors) · [Work surface depth](https://www.osha.gov/etools/computer-workstations/components/desks) · [APBP parking forms](https://www.apbp.org/assets/docs/EssentialsofBikeParking_FINA.pdf)
