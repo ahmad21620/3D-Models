@@ -8,7 +8,7 @@ export const placement={chair:'3-1f2',tree:'east-verge-03',x:24.86,z:-3.15,radiu
 const assets=new Map()
 const catalog=[
   ['task-chair',['fabric','polymer','satin','graphite']],
-  ['field-maple',['maple-bark','maple-shoot']]
+  ['field-maple',['maple-bark','maple-shoot','maple-leaf']]
 ]
 export const modelParts=name=>assets.get(name)
 export async function prepareModels(){
@@ -96,13 +96,30 @@ export function streetTree(root,env,x,z){
   for(const {geometry,material} of parts){
     const mat=material.clone()
     const leaves=mat.name==='maple-shoot'
-    if(leaves){
-      mat.alphaToCoverage=true
+    if(geometry.attributes._collar){
+      mat.defines={...mat.defines,USE_UV1:1}
+      mat.onBeforeCompile=s=>{
+        const link='varying vec3 barkSocket;\n'
+        s.vertexShader=link+'attribute float _collar;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          barkSocket=vec3(uv1,_collar);
+        `)
+        // Keep the grain sharp on both surfaces. Interpolating a single UV
+        // between two cylinders stretches the fissures at the fork.
+        s.fragmentShader=link+s.fragmentShader.replace('#include <map_fragment>',`
+          vec4 bark=texture2D(map,vMapUv);
+          if(barkSocket.z>0.)bark=mix(bark,texture2D(map,barkSocket.xy),barkSocket.z);
+          diffuseColor*=bark;
+        `)
+      }
+    }
+    if(leaves)mat.alphaToCoverage=true
+    if(geometry.attributes._bend){
       mat.onBeforeCompile=s=>{
         s.uniforms.swayTime=env.time
-        s.vertexShader='uniform float swayTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+        s.vertexShader='uniform float swayTime; attribute float _bend;\n'+s.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
-          float tip=smoothstep(.03,.94,fract(1.-uv.y*2.));
+          float tip=_bend;
           float phase=position.z*.85+position.x*.28;
           transformed.x+=tip*.04*(sin(1.52*swayTime+phase)-sin(phase));
         `)

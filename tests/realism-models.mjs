@@ -99,7 +99,7 @@ async function compare(){
    for(const [name,view] of Object.entries(cameras)){
      const {png,...info}=await page.evaluate(p=>window.trialFrame(p),view)
      const tree=view.model==='field-maple'
-     assert.equal(info.slots.length,tree?2:4)
+     assert.equal(info.slots.length,tree?3:4)
      assert.ok(info.metrics.every(p=>p.vertices===p.uv&&p.triangles>0))
      const [lo,hi]=info.bounds
      assert.ok(Math.abs(lo[1])<.00001)

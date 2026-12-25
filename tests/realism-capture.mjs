@@ -4,8 +4,8 @@
 // Time-stepped video is for visual comparisons. Do not infer frame rate from it.
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
-import {execFileSync,spawn} from 'node:child_process'
-import {once} from 'node:events'
+import {execFileSync} from 'node:child_process'
+import {movie} from './realism-film.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
@@ -39,20 +39,6 @@ async function compare(a,b,name){
  report.comparison.push({name,mae,ratio,max})
  assert.ok(mae<.3&&ratio<.002,name+' diverged: '+JSON.stringify({mae,ratio,max}))
 }
-function movie(){
- const bin=process.env.FFMPEG||chromium.executablePath().replace(/chromium-\d+[\\/].*$/, 'ffmpeg-1013/ffmpeg-win64.exe')
- const ff=spawn(bin,['-loglevel','error','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
-  '-an','-vcodec','libvpx-vp9','-pix_fmt','yuv420p','-deadline','realtime','-cpu-used','6','-b:v','5M',file('approach.webm')],
-  {stdio:['pipe','ignore','inherit'],windowsHide:true})
- const finished=once(ff,'close')
- finished.catch(()=>{})
- ff.stdin.on('error',e=>console.error('Video input failed',e.message))
- return {
-   async add(bytes){if(!ff.stdin.write(bytes))await Promise.race([once(ff.stdin,'drain'),finished.then(()=>{throw Error('Encoder exited')})])},
-   async close(){ff.stdin.end();assert.equal((await finished)[0],0,'VP9 encoder failed')}
- }
-}
-
 async function draw(page,pose,seconds,moving,format){
  const {state,image}=await page.evaluate(opts=>{
    const state=window.shotCamera(opts)
@@ -92,7 +78,7 @@ async function capture(time,pass){
      await save(name,pixels)
    }
    console.log(label,pass,'static poses',Object.keys(record.views).length,record.views.street.gpu)
-   const video=time===1&&pass===1?movie():null
+   const video=time===1&&pass===1?movie(file('approach.webm'),fps):null
    let prior='outside',crossings=0
    try{
      for(let i=0;i<frames.length;i++){

@@ -235,14 +235,17 @@ export function landscape(root,env,kit){
    }
   }
   // Consume the same seeds in either path, including every later spray.
-  if(streetTree(root,env,x,z)){
+  const imported=streetTree(root,env,x,z)
+  if(imported){
     limbs.length=limbStart
     for(let i=leafStart;i<canopy.parts.length;i++)canopy.parts[i][2]=true
   }
   for(let i=0;i<7;i++){
    const a=i*2.4
-   ball(pick(stone),x+.54*Math.cos(a),.052,z+.54*Math.sin(a),.23+rnd()*.47,.35,.47,a,.21)
+   const colour=pick(stone),size=.23+rnd()*.47
+   if(!imported)ball(colour,x+.54*Math.cos(a),.052,z+.54*Math.sin(a),size,.35,.47,a,.21)
    tuft(pick(['#404d22','#596532','#879543']),x+.74*Math.cos(a),.17,z+.74*Math.sin(a),.71,.29+rnd()*.4,.66)
+   if(imported)canopy.parts.at(-1)[2]=true
   }
  }
  for(const x of [-14,-6,2,9,16,27,34,41])arch(x,-30.83,0,1,5.9+rnd()*2.2)
