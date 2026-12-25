@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 21.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 22.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -160,7 +160,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when a vertical pole and its image meet at the waterline in each view with no sliding as the camera moves. Compare the projected endpoints with a reference mirrored model. [Three.js planar reflector](https://threejs.org/docs/pages/Reflector.html)
 
-- [ ] **21 · Give the water depth and motion.** Build a shallow bottom and depth field. Combine broad directional undulation with smaller normal-map ripples. Use view-dependent Fresnel reflection, depth-dependent absorption and restrained refraction. Give the pool a visible tiled bottom and smaller waves. Start with a water index of refraction around 1.33, which implies about 2% reflection at normal incidence from air.
+- [x] **21 · Give the water depth and motion.** Build a shallow bottom and depth field. Combine broad directional undulation with smaller normal-map ripples. Use view-dependent Fresnel reflection, depth-dependent absorption and restrained refraction. Give the pool a visible tiled bottom and smaller waves. Start with a water index of refraction around 1.33, which implies about 2% reflection at normal incidence from air.
+
+  **Verified** · `7340c50` · `evidence/realism/21/` · Reviewed eight paired HD 630 views at 4x MSAA. Gravel is visible under the reeds, tiles through the pool, distant mountains in the lake. Centre-band mean byte changes were 1.99 at the tiles and 7.29 on the inlet. All 160 alignment cases and the outdoor route passed.
 
   **Pass** when the bottom is readable looking down in shallow water, distant water reflects the sky, and the shoreline, rocks and pier meet the water convincingly. Reject screen-locked glitter, opaque turquoise edges and identical pool and lake motion. [GPU Gems water simulation](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) · [Filament material properties](https://google.github.io/filament/Materials.html)
 
