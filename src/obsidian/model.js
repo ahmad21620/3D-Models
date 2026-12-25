@@ -201,7 +201,16 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  const a=kit(site),wall=i===1?'#805237':i===2?'#be764e':'#f1e1ca'
  residence(a,site,i,wall,trim,dark)
  a.box('#875c43',-6,5,-4,1.3,6,1.3)
- if(i===3){a.box('#f8eaca',0,.12,7,17,.32,3.8);a.box('#4e9991',0,.29,7,16,.09,3)}
+ if(i===3){
+   a.box('#d9c9ae',0,.12,7,17,.32,3.8)
+   for(const s of [-1,1]){
+     // Limestone coping, inset drain slot and patinated bronze trim.
+     for(let j=0;j<20;j++)a.box(j%3?'#ddceb5':'#e4d3bb',(j-9.5)*.8,.349,7+s*1.69,.795,.138,.42)
+     for(let j=0;j<5;j++)a.box('#d9cab0',s*8.25,.349,7+(j-2)*.76,.50,.138,.755)
+     a.box('#7e684e',s*8.005,.354,7,.05,.148,2.96)
+     a.box('#645748',0,.349,7+s*1.755,15.994,.14,.026)
+   }
+ }
  if(i===1)for(let j=0;j<18;j++)a.box(wood,-8+j*.9,-.092,5,.88,.128,3)
  terrace(a,i)
  a.finish()

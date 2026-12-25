@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {surfaceMaterial,rippleMap} from './waterSurface'
 import {portalScissor} from './portalScissor'
 import {apertureCull} from './spatialBatches'
 
@@ -37,29 +38,9 @@ export function reflections(scene,camera,renderer,env){
     return layer
   }
   const lake=sheet(-.74,'lake'),pool=sheet(.604,'pool'),road=sheet(.10,'road')
-  function flat(layer){
-    return new T.ShaderMaterial({
-      uniforms:{...env,reflectTex:layer.reflect,mirrorVP:layer.matrix,eye:layer.view},
-      vertexShader:`
-        varying vec3 world;
-        void main(){
-          world=(modelMatrix*vec4(position,1.)).xyz;
-          gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-        }`,
-      fragmentShader:`
-        uniform sampler2D reflectTex;
-        uniform mat4 mirrorVP;
-        varying vec3 world;
-        void main(){
-          vec4 q=mirrorVP*vec4(world,1.);
-          vec4 reflection=texture2D(reflectTex,q.xy/q.w*.5+.5);
-          gl_FragColor=vec4(reflection.rgb+vec3(.18,.31,.48)*(1.-reflection.a),1.);
-          #include <colorspace_fragment>
-        }`
-    })
-  }
+  const ripples=rippleMap()
   function plane(layer,w,h,x,z){
-    const m=new T.Mesh(new T.PlaneGeometry(w,h),layer.material??=flat(layer))
+    const m=new T.Mesh(new T.PlaneGeometry(w,h),layer.material??=surfaceMaterial(layer,env,ripples))
     m.name=layer.name+'-water'
     m.userData.skipMirror=true
     m.rotation.x=-Math.PI/2
@@ -119,5 +100,5 @@ export function reflections(scene,camera,renderer,env){
       if(tower)tower.visible=false
     }
   }
-  return {capture,reflect:road.reflect,matrix:road.matrix,dispose:()=>sheets.forEach(s=>s.target.dispose())}
+  return {capture,reflect:road.reflect,matrix:road.matrix,dispose(){ripples.dispose();sheets.forEach(s=>s.target.dispose())}}
 }

@@ -307,9 +307,10 @@ export function landscape(surface,root,env){
     if(camera.position.y>.604&&frustum.intersectsBox(pool))mask|=2
     return mask
   }
-  const mirror=reflections(scene,cam,renderer,env)
   const rain=rainfall(scene,env)
   const releaseFacade=facade(root,env)
+  env.lightLevel??={value:1}
+  const mirror=reflections(scene,cam,renderer,env)
   let beds=[]
   const releaseGround=retainGround(root,env,(root,env,data)=>{beds=grow(root,env,data)})
   const roads=asphalt(env,mirror)
