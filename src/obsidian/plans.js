@@ -66,6 +66,52 @@ export const plans=levels.map((_,i)=>areas(i))
 export function furnishing(q,original=false){
  const out=[],w=q.w,d=q.d,W=w/2,D=d/2,t=q.type
  function add(t,x,z,a=0,color=0){out.push({t,x,z,a,color,id:q.key+'f'+out.length})}
+ // Fronts face local +Z. Roles travel with the editable item, including undo.
+ const fit=(role,...args)=>{add(...args);out.at(-1).role=role}
+ if(!original&&q.key==='1-0'){
+   // West seating, centre aisle, service island and a metre behind the bar.
+   fit('machine','coffeeBar',3.33,-1.34,270)
+   fit('pantry','coffeeBar',3.33,.5,270)
+   fit('serve','bar',1.57,-.56,270)
+   for(const [x,z,r] of [[-2.46,-1.55,0],[-2.29,1.22,0],[-.32,-1.63,90]]){
+     fit('bistro','round',x,z)
+     for(const side of [-1,1]){
+       const u=r?0:side*.86,v=r?side*.87:0
+       fit('bistro','chair',x+u,z+v,(r+(side>0?270:90))%360,side===1?1:3)
+     }
+   }
+   fit('bistro','chair',-2.2,2.13,185,3)
+   add('palm',3.24,2.29)
+   return out
+ }
+ if(!original&&q.key==='1-5'){
+   fit('welcome','bar',-.69,-.74)
+   fit('checkin','coffeeBar',1.35,-.74)
+   add('chair',-.69,-1.58,0,3)
+   add('cabinet',1.22,-2.49)
+   add('sofa',-4.9,.26,90,0)
+   add('coffee',-3.84,.29,90)
+   add('arm',-3.77,-1.29,18,2)
+   add('tree',-5.29,-2.25)
+   add('palm',-4.98,2.27)
+   add('bench',4.98,.37,270,5)
+   add('tree',4.71,-1.65)
+   return out
+ }
+ if(!original&&q.key==='1-7'){
+   for(const s of [-1,1]){
+     for(let j=0;j<3;j++){
+       fit('stage','display',s*(2.63+j*1.55),-3.01)
+       out.at(-1).section=1+s*(j-1)
+     }
+     // One presentation surface per bank. Offset rows for a view between heads.
+     for(let row=0;row<4;row++)for(let j=0;j<6;j++){
+       const x=1.36+j*1.06+(row%2)*.44
+       fit('theatre','chair',s*x,-1.04+row*1.09,180+(x-4.18)*s*5, row%2?0:5)
+     }
+   }
+   return out
+ }
  if(t==='office'){
  const n=Math.max(1,Math.floor((w-.75)/2.05))
  for(let i=0;i<n;i++){

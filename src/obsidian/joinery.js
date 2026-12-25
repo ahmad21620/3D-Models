@@ -204,7 +204,13 @@ export function joinery(k,q,walk,rear=-q.d/2){
    if(q.type!=='garage'){portal(k,q);corridorPanels(k,q)}
    const offset=(rear+D)/2
    const soffit={box:(c,x,y,z,...args)=>k.box(c,x,y,z+offset,...args),cyl:(c,x,y,z,...args)=>k.cyl(c,x,y,z+offset,...args)}
-   ceiling(soffit,{...q,d:D-rear})
+   if(q.type==='cafe'){
+     k.box('#445059',0,3.228,midZ,q.w,.032,spanZ)
+     for(let j=1;j<q.w/.119;j++)k.box('#9da8af',-W+j*.119,3.177,midZ,.009,.071,spanZ)
+     for(let j=1;j<spanZ/.119;j++)k.box('#9da8af',0,3.177,rear+j*.119,q.w,.071,.009)
+     for(let x=-W+.76;x<W-.56;x+=1.19)for(let z=rear+.78;z<D;z+=1.19)
+       k.box('!#fffaef',x,3.123,z,.042,.04,.206)
+   }else ceiling(soffit,{...q,d:D-rear})
    if(!service){
      for(const side of [-1,1]){
        k.box(stone,side*(W-.155),.138,midZ,.034,.186,spanZ-.188)

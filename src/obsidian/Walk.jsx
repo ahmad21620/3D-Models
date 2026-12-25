@@ -130,6 +130,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    lamps.userData.luminaires=true
    daylight(room,q,time,true,live,false,weather)
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
+   if(q.key==='1-5')plaque(group,'Lifts   →     /     Forum   ↗',5.716,1.65,.18,2.28,-Math.PI/2)
    group.add(room)
    g.add(group)
    const bounds=new T.Box3().setFromObject(group)

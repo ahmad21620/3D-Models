@@ -6,7 +6,7 @@ import {inventory,finishedY} from './objects'
 // A single room-sized contact map keeps furniture grounded even in the night scene.
 export function contact(root,q,items,walk=false,lights=[]){
  const back=rearLimit(q),depth=q.d/2-back,mid=(q.d/2+back)/2
- const c=document.createElement('canvas'),s=q.key==='3-1'?152:q.key==='1-13'?88:Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
+ const c=document.createElement('canvas'),s=q.key==='3-1'?152:q.type==='cafe'?104:q.key==='1-13'?88:Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
  c.width=Math.floor(q.w*s);c.height=Math.floor(depth*s)
  const map=new T.CanvasTexture(c)
  const shade=new T.Mesh(new T.PlaneGeometry(q.w,depth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
@@ -27,8 +27,15 @@ export function contact(root,q,items,walk=false,lights=[]){
    ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore()
  }
  if(o.t==='chair'){
-   pool(0,0,.43,.43,.67)
-   for(let j=0;j<5;j++){
+   pool(0,0,.43,.43,o.role==='bistro'?.24:.67)
+   if(o.role==='bistro'){
+     for(const s of [-1,1]){
+       pool(.224*s,-.259,.062,.067,.98)
+       pool(.229*s,.235,.062,.067,.98)
+     }
+   }else if(o.role==='theatre'){
+     for(const s of [-1,1])pool(.252*s,0,.074,.29,.88)
+   }else for(let j=0;j<5;j++){
      const a=j*Math.PI*.4,actual=/^3-1f[1-6]$/.test(o.id)
      const x=Math.sin(a)*(actual?.245:.235),z=Math.cos(a)*(actual?-.245:.235)
      pool(x,z,.135,.105,.91)

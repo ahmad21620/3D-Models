@@ -68,7 +68,11 @@ function sheet(style){
 }
 
 export function workstationScreen(style){
- const material=new T.MeshBasicMaterial({map:sheet(style).clone()})
+ const material=new T.MeshBasicMaterial({map:sheet(style>=4?3:style).clone()})
+ if(style>=4){
+   material.map.repeat.x=1/3
+   material.map.offset.x=(style-4)/3
+ }
  material.map.needsUpdate=true
  return material
 }

@@ -18,7 +18,7 @@ function editable(scene,build){
  return rows=>{
  const rebuild=!group||previous.length!==rows.length||rows.some((o,i)=>{
  const p=previous[i]
- return p.id!==o.id||p.t!==o.t||p.clearTop!==o.clearTop||p.color!==o.color||p.p!==o.p||p.y!==o.y||
+ return p.id!==o.id||p.role!==o.role||p.section!==o.section||p.t!==o.t||p.clearTop!==o.clearTop||p.color!==o.color||p.p!==o.p||p.y!==o.y||
  p.on!==o.on||p.k!==o.k||!!p.b!==!!o.b
  })
  if(rebuild){

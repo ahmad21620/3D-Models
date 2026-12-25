@@ -37,6 +37,7 @@ export function roomFloor(k,q,local=false,selected=false){
   return
  }
  const plain=q.type==='bike'?concrete('#c5ad8f'):veneer(q.type==='office'?'#c5ad8f':'#e2c7a6')
+ if(q.type==='cafe'||q.type==='reception')return piece(concrete('#c0b9ad'),-W,W,rear,D)
  if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
  let left=-W,right=W,back=rear,front=D
  if(q.open){
