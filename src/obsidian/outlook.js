@@ -84,6 +84,7 @@ export function horizon(scene,env){
     }`
  })
  const dome=new T.Mesh(new T.SphereGeometry(405,40,22),haze)
+ dome.renderOrder=99
  dome.frustumCulled=false
  dome.visible=false
  dome.userData.skipMirror=true

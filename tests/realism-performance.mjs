@@ -257,10 +257,10 @@ try{
     const {page,errors,loadMs}=await loadWalk(browser,1,viewport,undefined,{
       script:';('+benchmark.toString()+')();',
       transform(code){
-        const line='world = hallway(current, scene, studio.book, studio.time, false, path.weather || 0);'
+        const line='world = hallway(current, scene, studio.book, studio.time, false, path.weather || 0, shell);'
         const retire='dispose(entry.world);'
         assert.ok(code.includes(line)&&code.includes(retire)&&code.includes('lens.draw(scene, camera, true,'))
-        return code.replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')
+        return code.replace('prepareWalk();','const beforeInit=performance.now();prepareWalk();window.initialization={ms:performance.now()-beforeInit,levels:levelsInUse.size,...renderer.info.memory};').replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')
           .replace('lens.draw(scene, camera, true,','window.submitStart=performance.now();lens.draw(scene, camera, true,')
           .replace(line,'const buildStart=performance.now();'+line+'window.floorBuildMs=performance.now()-buildStart;')
       }
@@ -272,6 +272,7 @@ try{
       const params={path,seconds,...options}
       const run=options.mode?await page.evaluate(opts=>window.frameTest(opts),params):await trace(page,params)
       run.loadMs=loadMs
+      run.preparation=await page.evaluate(()=>window.initialization)
       run.errors=[...errors]
       await save(width+'-'+name,run)
       const {before,after,rows,trace:tr}=run

@@ -1,5 +1,16 @@
 import {local} from './plans'
 
+// Between the landing and the exit every ray to another room must pass
+// between the two side returns. Widen the gate past both inner faces.
+// Use the far side of the box so even a grazing ray can keep the batch.
+export function throughFlight(eye,box){
+ const flight=eye.flight
+ if(!flight||eye.z>=17.6)return true
+ const t=(box.max.z-eye.z)/(17.74-eye.z)
+ const centre=flight.cx-eye.x
+ return t>=1&&box.max.x>=eye.x+(centre-2.36)*t&&box.min.x<=eye.x+(centre+2.36)*t
+}
+
 // Reject only boxes wholly outside the two vertical planes through the
 // viewer and the jambs. No range test. A viewer crossing the jamb sees both sides.
 export function throughDoor(eye,q,box){
@@ -70,23 +81,29 @@ function canSee(walls,eye,q,door,window){
  return !hidden(walls,eye,door)
 }
 
-export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow){
+export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow,height=1.62){
  for(const entry of world.userData.rooms){
    const {q,group,bounds,door,window,contents}=entry
    const own=q===occupied
-   const visible=shadow||own||(seesHall&&frustum.intersectsBox(bounds)&&
-     (!room||throughDoor(eye,occupied,bounds)))
+   const clip=world.userData.walls&&!shadow&&!own&&(height>.08&&height<3.19||eye.flight&&eye.z<17.6)
+   const visible=shadow||own||(seesHall&&frustum.intersectsBox(bounds)&&throughFlight(eye,bounds)&&
+     (!room||throughDoor(eye,occupied,bounds))&&
+     (!clip||!hidden(world.userData.walls,eye,bounds)))
    group.visible=visible
    if(!visible)continue
-   group.children[0].renderOrder=own?-1:0
+   const interior=entry.room||group.children[0]
+   interior.renderOrder=own?-1:0
    if(!contents.length)continue
    const all=shadow||own||q.open||q.type==='garage'||eye.outside||eye.flight
    // Other closed rooms on the same convex floor face out through their
    // rear windows. Inside the building we see them through their door.
    const show=all||(frustum.intersectsBox(door)&&(!room||throughDoor(eye,occupied,door)))||
      (frustum.intersectsBox(window)&&local(q,eye.x,eye.z)[1]<-q.d*.5)
-   const clip=world.userData.walls&&!shadow&&!own&&!q.open&&q.type!=='garage'&&!eye.flight&&Math.abs(eye.y||0)<1.36
-   const draw=!!show&&(!clip||canSee(world.userData.walls,eye,q,door,window))
-   for(const mesh of contents)mesh.visible=draw
+   const draw=!!show&&(!clip||q.open||q.type==='garage'||canSee(world.userData.walls,eye,q,door,window))
+   for(const mesh of contents){
+     const box=mesh.userData.walkBounds
+     mesh.visible=draw&&(shadow||!box||frustum.intersectsBox(box)&&
+       throughFlight(eye,box)&&(!room||own||throughDoor(eye,occupied,box))&&(!clip||!hidden(world.userData.walls,eye,box)))
+   }
  }
 }

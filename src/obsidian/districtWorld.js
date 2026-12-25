@@ -1,3 +1,4 @@
+import {apertureCull,spatialBatches} from './spatialBatches'
 import {approachShadow} from './approachShadow'
 import * as T from 'three'
 import {illuminate} from './solar'
@@ -31,6 +32,8 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  skyMesh.visible=true
  skyMesh.material.uniforms.lightLevel.value=light.level
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
+ const gather=!includeTower&&spatialBatches(root,true)
+ const projection=new T.Matrix4(),clip=apertureCull(root)
  let first=true,local
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
@@ -40,6 +43,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    sky.intensity=light.diffuse
    sun.color.copy(light.sunlight)
    scene.fog.color.set(weather&&time!==3?0x899eac:light.haze)
+   let restore
    try{
      if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)
      renderer.shadowMap.needsUpdate=first
@@ -52,10 +56,16 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
        renderer.setScissor(x/ratio,y/ratio,z/ratio,w/ratio)
        renderer.setScissorTest(true)
      }
+     if(gather){
+       projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
+       if(!first&&target.scissorTest)restore=clip(projection,target)
+       gather(projection,first)
+     }
      renderer.autoClear=!keepDepth
      renderer.render(scene,view)
      first=false
    }finally{
+     restore?.()
      if(target.canvasPass)renderer.setScissorTest(false)
      renderer.autoClear=clear
      renderer.setRenderTarget(old)

@@ -38,6 +38,8 @@ export function contact(root,q,items,walk=false,lights=[]){
      }
    }
  }else if(o.t==='table'||o.t==='coffee'){
+   // Broad light lost under the top, then the sharper pedestal contacts.
+   for(const s of [-1,1])pool(s*w*.183,0,w*.51,d*.83,.39)
    for(let i of [-1,1]){
      pool(i*(o.id==='3-1f0'?.82:w*.31),0,d*.42,d*.42,.88)
      if(o.id==='3-1f0'){

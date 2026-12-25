@@ -26,14 +26,12 @@ try{
    assert.match(row.state.gpu,/HD Graphics 630/)
    assert.deepEqual(row.state.buffer,[1366,768])
    assert.equal(row.state.samples,4)
-   assert.ok(row.floors.length<=3)
-   assert.equal(row.floors.at(-1),shots[key].i)
+   assert.deepEqual(row.floors,[0,1,2,3,4,5,6])
+   assert.equal(row.state.i,shots[key].i)
    if(seen[key]){
      assert.equal(row.hash,seen[key].hash,key+' detail changed')
-     if(j<9){
-       assert.equal(row.uuid,seen[key].uuid)
-       assert.equal(row.shadow,seen[key].shadow)
-     }
+     assert.equal(row.uuid,seen[key].uuid)
+     assert.equal(row.shadow,seen[key].shadow)
    }else{
      seen[key]=row
      await writeFile(join(out,key+'.png'),png)
@@ -41,7 +39,7 @@ try{
    console.log(key,Math.round(row.ms),row.floors,row.geometries,row.textures)
    data.push(row)
  }
- assert.ok(data.at(-1).uuid!==seen.conference.uuid)
+ assert.equal(data.at(-1).uuid,seen.conference.uuid)
  assert.equal(data.at(-1).geometries,data[8].geometries)
  assert.equal(data.at(-1).textures,data[8].textures)
  assert.deepEqual(errors,[])

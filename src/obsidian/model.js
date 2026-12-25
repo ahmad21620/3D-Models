@@ -11,11 +11,24 @@ import * as T from 'three'
 import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 export const V=T.Vector3, PI=Math.PI
+// Instance finish attributes belong to the batch. Reuse only the immutable
+// vertex/index arrays of identical mouldings and primitives in Walk.
+const moulds=new Map()
+function mould(name,build){
+ let shape=moulds.get(name)
+ if(!shape){shape=build();moulds.set(name,shape)}
+ const g=new T.BufferGeometry()
+ g.type=shape.type
+ g.setIndex(shape.index)
+ for(const [key,a] of Object.entries(shape.attributes))g.setAttribute(key,a)
+ return g
+}
 export function kit(root,walk=false){
  const chairs=chairBatch(root)
  const bins=new Map(),tmp=new T.Object3D()
  let seed=217, rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- const geo={b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,walk?12:20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
+ const geo=walk?{b:mould('b',()=>new T.BoxGeometry()),c:mould('c',()=>new T.CylinderGeometry(.5,.5,1,12)),s:mould('s',()=>new T.IcosahedronGeometry(.5,1)),p:mould('p',()=>new T.ConeGeometry(.5,1,10))}:
+   {b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
  function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null,finishID=color.finishID??0){
   color=color.tint??color
   // Use rolled edges on substantial joinery, with square joints retained
@@ -37,17 +50,20 @@ export function kit(root,walk=false){
  if(key[0]==='g')geo.g??=new T.CylinderGeometry(.5,.46,1,20,1,true)
  if(key[0]==='t')geo.t??=new T.TorusGeometry(.44,.06,6,walk?16:24)
  if(key[0]==='f')geo.f??=new T.CylinderGeometry(.32,.5,1,walk?16:24)
- if(key[0]==='r')geo.r??=mergeVertices(new RoundedBoxGeometry(1,1,1,walk?1:2,.103))
+ if(key[0]==='r')geo.r??=walk?mould('r',()=>mergeVertices(new RoundedBoxGeometry(1,1,1,1,.103))):mergeVertices(new RoundedBoxGeometry(1,1,1,2,.103))
  if(key[0]==='u'&&!geo.u){
-   // Bow the upholstered chair shell around the lumbar area.
-   const shell=mergeVertices(new RoundedBoxGeometry(1,1,1,2,.157))
-   const pos=shell.attributes.position
-   for(let j=0;j<pos.count;j++){
-     const x=pos.getX(j),y=pos.getY(j)
-     pos.setZ(j,pos.getZ(j)+x*x*2.7+.29*Math.cos((y+.09)*5.))
+   const lumbar=()=>{
+     // Bow the upholstered chair shell around the lumbar area.
+     const shell=mergeVertices(new RoundedBoxGeometry(1,1,1,2,.157))
+     const pos=shell.attributes.position
+     for(let j=0;j<pos.count;j++){
+       const x=pos.getX(j),y=pos.getY(j)
+       pos.setZ(j,pos.getZ(j)+x*x*2.7+.29*Math.cos((y+.09)*5.))
+     }
+     shell.computeVertexNormals()
+     return shell
    }
-   shell.computeVertexNormals()
-   geo.u=shell
+   geo.u=walk?mould('u',lumbar):lumbar()
  }
  const glow=key.endsWith('!')
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):

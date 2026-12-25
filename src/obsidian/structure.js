@@ -10,7 +10,7 @@ import {presets} from './project'
 // Reuse the footprint and room placements on every storey. The active
 // level supplies its own floor, walls and furniture. The other storeys
 // remain in the scene when seen from the grounds or through the windows.
-export function structure(level,book,archive=false){
+export function structure(level,book,archive=false,reuse=false){
  const shell=new T.Group()
  for(let i=level===0?0:1;i<(level===0?1:rise.length);i++){
    if(archive&&i!==level)continue
@@ -18,14 +18,20 @@ export function structure(level,book,archive=false){
    part.position.y=rise[i]-rise[level]
    const top=i===6
    if(archive)slab(part,points,-.178,.17,'#827c71',i?stairOpenings():[])
-   if(i!==level){
-     slab(part,points,i===3?-.034:-.18,i===3?.034:.18,'#827c71',stairOpenings())
+   if(i!==level||reuse){
+     const interior=reuse?new T.Group():part,contents=reuse?kit(interior,true):k
+     slab(interior,points,i===3?-.034:-.18,i===3?.034:.18,'#827c71',stairOpenings())
      if(i>0){
        for(const q of plans[i]){
-         partition(k,q,3.24,false,false,true)
-         roomFloor(k,q)
-         furnish(k,q,(book[q.key]||presets[q.key]).items,1)
+         partition(contents,q,3.24,false,false,true)
+         roomFloor(contents,q)
+         furnish(contents,q,(book[q.key]||presets[q.key]).items,1)
        }
+     }
+     if(reuse){
+       contents.finish()
+       part.userData={floor:i,interior}
+       part.add(interior)
      }
    }
    if(top)slab(part,points,3.29,.34,'#79736d')

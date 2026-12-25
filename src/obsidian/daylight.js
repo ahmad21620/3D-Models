@@ -124,7 +124,10 @@ function uniforms(q,time,walking,lights,weather,old){
  const cs=walking?Math.cos(q.a):1,sn=walking?Math.sin(q.a):0
  const span=q.w/(rearPlane(q)?.bays||1)
  const emit=sources(lights),bulbs=[],aim=[],tint=[]
- for(let i=0;i<32;i++){
+ // The immutable Walk book needs space for only its actual emitters.
+ // Keep the full editable budget for Studio and custom high-count rooms.
+ const capacity=walking&&emit.length<=4?4:32
+ for(let i=0;i<capacity;i++){
    const a=emit[i],v=()=>new T.Vector4()
    bulbs.push(a?v().set(...a.pos,a.radius*a.radius):v())
    aim.push(a?v().set(...a.dir,a.lo):v())
@@ -160,11 +163,12 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  root.traverse(mesh=>{
    const mat=mesh.material
    if(!mat?.isMeshStandardMaterial)return
-   const dynamic=moving||mesh.userData.interiorContents
+   const dynamic=moving||mesh.userData.interiorContents||mesh.parent?.userData.luminaires
+   const capacity=u.bulbs.value.length
    retained++
    mat.addEventListener('dispose',()=>{if(!--retained)u.lampBounce.value.dispose()})
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')
+   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity
    mat.userData.probe=!!dynamic
    mat.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
@@ -174,7 +178,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
      const first=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
      const last=s.fragmentShader.indexOf('#include <tonemapping_fragment>',first)
      if(first<0||last<0)throw Error('Room lighting shader changed')
-     s.fragmentShader=head+frag+s.fragmentShader.slice(0,first)+lighting+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
+     s.fragmentShader=head+frag.replaceAll('[32]','['+capacity+']')+s.fragmentShader.slice(0,first)+lighting+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
    }
    mat.needsUpdate=true
  })

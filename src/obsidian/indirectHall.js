@@ -1,7 +1,11 @@
+import {ShaderChunk} from 'three'
 import {rise} from './plans'
 
 // Analytical fields around the tread lights, landing recesses and lift banks.
 // Measured in building coordinates so the falloff follows the camera across floors.
+const litFaces=ShaderChunk.lights_fragment_begin.replace(
+ 'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
+ 'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap')
 export function indirectHall(root,level,time){
  root.traverse(mesh=>{
    const m=mesh.material
@@ -19,7 +23,7 @@ export function indirectHall(root,level,time){
        #else
          site=(modelMatrix*vec4(transformed,1.)).xyz;
        #endif`)
-     s.fragmentShader='varying vec3 site; uniform vec2 shaftRise; uniform float hallDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     s.fragmentShader='varying vec3 site; uniform vec2 shaftRise; uniform float hallDay;\n'+s.fragmentShader.replace('#include <lights_fragment_begin>',litFaces).replace('#include <opaque_fragment>',`
        float x=site.x-(site.x<24.55?9.7:39.4);
        float z=site.z;
        float a=abs(x);

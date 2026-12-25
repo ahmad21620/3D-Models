@@ -8,6 +8,20 @@ await mkdir(out,{recursive:true})
 const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
 try{
  const {page,errors}=await loadWalk(b,1,undefined,async p=>{
+   await p.route(/\/src\/obsidian\/spatialBatches\.js(?:\?.*)?$/,async r=>{
+     const response=await r.fetch(),src=await response.text()
+     const body=src.replace(/function update\([^)]*\)\s*\{/,'$& if(globalThis.noClip)all=true;')
+       .replace(/function aperture\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return restore;')
+     assert.notEqual(body,src)
+     await r.fulfill({response,body})
+   })
+   await p.route(/\/src\/obsidian\/visibility\.js(?:\?.*)?$/,async r=>{
+     const response=await r.fetch(),src=await response.text()
+     const body=src.replace(/function seeSite\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return true;')
+       .replace(/part.visible\s*=/,'part.visible = globalThis.noClip||')
+     assert.notEqual(body,src)
+     await r.fulfill({response,body})
+   })
    await p.route(/\/src\/obsidian\/visibleRooms\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
      const body=src.replace(/const clip\s*=/,'const clip = !globalThis.noClip && ')
