@@ -17,7 +17,7 @@ function editable(scene,build){
  return rows=>{
  const rebuild=!group||previous.length!==rows.length||rows.some((o,i)=>{
  const p=previous[i]
- return p.id!==o.id||p.t!==o.t||p.color!==o.color||p.p!==o.p||p.y!==o.y||
+ return p.id!==o.id||p.t!==o.t||p.clearTop!==o.clearTop||p.color!==o.color||p.p!==o.p||p.y!==o.y||
  p.on!==o.on||p.k!==o.k||!!p.b!==!!o.b
  })
  if(rebuild){
@@ -74,7 +74,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  if(canvasRef)canvasRef.current=env.renderer.domElement
  const {scene,cam,frame,sun,sky,light}=env
  light(Math.max(q.w,7))
- const arrange=editable(scene,object),hang=editable(scene,fixture)
+ const arrange=editable(scene,(k,o)=>object(k,o,0,o.clearTop)),hang=editable(scene,fixture)
  const room=sample(q,null)
  scene.add(room)
  const shade=contact(room,q,[])
@@ -83,8 +83,10 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  raf=null
  const {data,camera}=now.current
  if(!el.clientWidth||!el.clientHeight)return
- if(current?.items!==data.items){
- contents=arrange(data.items)
+ const covered=scene=>q.key==='3-1'&&scene?.lights.some(l=>l.p===5&&l.support==='3-1f0')
+ const clearTop=covered(data),rearrange=current?.items!==data.items||clearTop!==covered(current)
+ if(rearrange){
+   contents=arrange(clearTop?data.items.map(o=>o.t==='table'&&o.id==='3-1f0'?{...o,clearTop:true}:o):data.items)
  }
  if(current?.time!==data.time){
  view?.dispose()
@@ -100,7 +102,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  illumination=new T.Group();spots(illumination,lamps)
  scene.add(illumination)
  }
- if(q.i!==0&&(current?.time!==data.time||current?.items!==data.items)){
+ if(q.i!==0&&(current?.time!==data.time||rearrange)){
    daylight(room,q,data.time)
    daylight(contents,q,data.time)
  }

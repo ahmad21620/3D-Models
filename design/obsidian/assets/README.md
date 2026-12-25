@@ -8,8 +8,16 @@ Use metres with the origin on the support plane. Blender uses +Z up and -Y forwa
 
 | Source | Browser path | Dimensions in metres, X × height × depth | Placement and proxy | Slots |
 | --- | --- | --- | --- | --- |
-| [Chair generator](trial_chair.py) | [/models/obsidian/task-chair.glb](../../../public/models/obsidian/task-chair.glb) | 0.586 × 1.001 × 0.547 | Floor centre of chair 3-1f2, 0.590 × 0.610 rectangle | fabric (six editable tones), graphite, polymer, satin |
+| [Chair generator](trial_chair.py) | [/models/obsidian/task-chair.glb](../../../public/models/obsidian/task-chair.glb) | 0.586 × 1.001 × 0.549 | Floor centre of each chair 3-1f1 through 3-1f6, 0.590 × 0.610 rectangle | fabric (six editable tones), graphite, polymer, satin |
 | [Field maple](field_maple.py), [shoots](maple_sprays.mjs) and [derivatives](maple_maps.mjs) | [/models/obsidian/field-maple.glb](../../../public/models/obsidian/field-maple.glb) | 11.1365 × 10.3073 × 12.8357 | Root collar east-verge-03 at village (24.86, 0, −3.15), collision radius 0.21 village units or 0.4118 m | maple-bark, maple-shoot (masked), maple-leaf |
+
+## Conference 1 furniture
+
+[Plan and two elevations](conference.svg) come from [the dimension study](conference_plan.mjs). Both lengthwise options create a 1.6 m entry zone, with 552 mm between the tucked right chairs and finished walnut. Six at 1 m pitch keep the original capacity. Four at 1.3 m pitch leave more space between seats. The passage behind each row has the same width in both options. These checks cover an interactive digital model, with the original 4 × 6 m shell. They do not establish physical building compliance.
+
+The [adjustable chair dimensions](https://www.hermanmiller.com/en_us/products/seating/office-chairs/aeron-chair/specs/) informed the seat and arm proportions. The model uses an original compact base to stay within the project footprint. [Steelcase's central service arrangement](https://www.steelcase.com/eu-en/products/conference-collaborative-tables/4-8-four-point-eight/) informed the recessed box, centre rails and pedestal feed. [Logitech's room guidance](https://secure.logitech.com/content/dam/logitech/vc/en/pdf/logitech-room-design-guide.pdf) informed the display hood, dark surround and extended matte backing. The screen has a diffuse paper-like graphic without a specular reflection. Glare checks here are visual, not photometric measurements.
+
+[Table and display](../../../src/obsidian/conference.js) are original parameterized parts in metres. The 2.8 × 1.15 m top is 760 mm above the rug. A covered recess, cable and pedestal describe the intended feed route. No external wiring is simulated. The 1436 × 808 mm image sits at a 1.35 m centre above the floor, framed by a plate and post assembly. The table accessories share the table's editable pose and clear when a Lume is mounted. The [ribbed panels](../../../src/obsidian/joinery.js) use real extruded felt profiles. Existing design records retain their object layouts, including the implicit previous arrangement of any unchanged Conference 1.
 
 ## Field maple sources and construction
 
@@ -21,16 +29,16 @@ The crown generator rasterizes four separate depth-tested twig projections at 2�
 
 ## Reproduce the active assets
 
-Run from the repository root with Node dependencies installed and Blender 4.5 LTS on the path. The generators also save working files with editable parts under `evidence/realism/04/` (chair) and `evidence/realism/05/` (maple). Keep working edits in the generators before regenerating. The scripts replace their respective outputs.
+Run from the repository root with Node dependencies installed and Blender 4.5 LTS on the path. The generators also save working files with editable parts under `evidence/realism/06/` (chair) and `evidence/realism/05/` (maple). Keep working edits in the generators before regenerating. The scripts replace their respective outputs.
 
 ```sh
 node design/obsidian/assets/maple_maps.mjs
 blender --background --factory-startup --python-exit-code 1 --python design/obsidian/assets/trial_chair.py
 blender --background --factory-startup --python-exit-code 1 --python design/obsidian/assets/field_maple.py
-node tests/realism-models.mjs evidence/realism/05/reference --cameras
-blender --background --factory-startup --python-exit-code 1 --python design/obsidian/assets/compare_cycles.py -- evidence/realism/05/reference
-node tests/realism-models.mjs evidence/realism/05/reference
-node tests/realism-import.mjs evidence/realism/05/import
+node tests/realism-models.mjs evidence/realism/06/reference --cameras
+blender --background --factory-startup --python-exit-code 1 --python design/obsidian/assets/compare_cycles.py -- evidence/realism/06/reference
+node tests/realism-models.mjs evidence/realism/06/reference
+node tests/realism-import.mjs evidence/realism/06/after
 ```
 
 For the initial trial, use the [older tree](trial_maple.py) and [bake](trial_cards.mjs) at revision `d82dca2` with that revision’s two-slot loader. Do not mix the legacy GLB with the active three-slot model.

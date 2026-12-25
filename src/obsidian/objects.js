@@ -1,3 +1,4 @@
+import {meetingTable,screen} from './conference'
 import {addChair} from './models'
 import {PI,kit,V} from './model'
 import * as T from 'three'
@@ -6,10 +7,12 @@ export const inventory={
 export const tones=['#395751','#ae5a39','#bca789','#393639','#7b8862','#6c8191']
 export const oak='#ae7346',gold='#bb8956',ink='#292a2a',black='#14181a',white='#e1ddce'
 export const finishedY=.039
-export function object(k,o,lod=0){
+export function object(k,o,lod=0,clearTop=false){
  const {t,x,z,a=0,id}=o,A=a*PI/180,c=Math.cos(A),s=Math.sin(A),fabric=tones[o.color??0],wood=o.color===3?'#5c3b28':oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,finishedY+y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
+ if(t==='display'&&id==='3-1f7')return screen(make,lod)
  const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
  const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
  const monitor=(X=0,Y=.76,Z=-.2,S=1)=>{

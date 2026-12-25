@@ -13,15 +13,15 @@ await mkdir(output,{recursive:true})
 const {street,conference}=shots
 const pose=(shot,eye,tree=false)=>({
  model:tree?'field-maple':'task-chair',tint:'395751',
- eye,turn:tree?0:Math.PI,yaw:shot.a,pitch:shot.pitch,
+ eye,turn:tree?0:Math.PI/2,yaw:shot.a,pitch:shot.pitch,
  sun:tree?[-37,34,-74]:[-1,1.8,1],intensity:tree?3.04:2.08,fill:1.55,
  size:[1366,768],fov:settings.fov
 })
 const anchor=[24.86,-3.15]
 const position=[34+(anchor[0]-3)/.51,18+(anchor[1]+10)/.51]
 const cameras={
- conference:pose(conference,[conference.x-14.1,settings.eye-.039,conference.z-3.99]),
- upholstery:pose({a:Math.PI-.46,pitch:-.39},[.655,1.108,-1.23]),
+ conference:pose(conference,[conference.x-14.06,settings.eye-.039,conference.z-4]),
+ upholstery:pose({a:Math.PI/2-.46,pitch:-.39},[1.23,1.108,.655]),
  street:pose(street,[street.x-position[0],settings.eye+.1/.51,street.z-position[1]],true),
  silhouette:pose({a:Math.PI-.12,pitch:.255},[.9,1.7,-12.1],true)
 }
@@ -65,7 +65,7 @@ function modelReview(){
         const matrix=new T.Matrix4()
         m.getMatrixAt(part,matrix)
         const point=new T.Vector3().setFromMatrixPosition(matrix).applyMatrix4(room.group.matrixWorld)
-        if(point.distanceTo(new T.Vector3(14.1,.039,3.99))>.00001)throw Error('Chair pose drift')
+        if(point.distanceTo(new T.Vector3(14.06,.039,4))>.00001)throw Error('Chair pose drift')
         group.add(new T.Mesh(m.geometry,mat))
       })
     }

@@ -42,6 +42,8 @@ function tableSpots(o){
  const offsets=n=>Array.from({length:Math.floor((n/2-.16)/.21)},(_,i)=>(i+1)*.21).flatMap(x=>[x,-x])
  const across=[0,...offsets(w)]
  const spots=o.t==='desk'?[[o.x-.57*c-.16*s,o.z+.57*s-.16*c],[o.x+.59*c+.14*s,o.z-.59*s+.14*c]]:[]
+ // Keep new lamps off the service lid. Existing user positions stay editable.
+ if(o.id==='3-1f0'&&o.t==='table')for(const x of [.74,-.74])spots.push([o.x+x*c,o.z-x*s])
  for(const z of [0,...offsets(d)])for(const x of across)spots.push([o.x+x*c+z*s,o.z+z*c-x*s])
  return spots
 }
@@ -121,9 +123,21 @@ function lightPlace(q,l,data){
  if(data.lights.some(t=>t.id!==l.id&&Math.abs(pos.y-t.y)<.49&&Math.hypot(pos.x-t.x,pos.z-t.z)<(products[l.p].width+products[t.p].width)/2000+.06))return
  return pos
 }
+// A named design can omit every untouched room. Materialise the old
+// Conference 1 layout for those designs once, without rewriting storage
+// at launch. Existing item poses, colours, lamp supports and IDs win.
+export function restoreLayouts(store){
+ if(store.layoutVersion)return store
+ const q=plans[3][1]
+ const original={...presets[q.key],items:furnishing(q,true)}
+ const restoreScene=s=>!s?.book||s.book[q.key]?s:
+   {...s,book:{...s.book,[q.key]:original}}
+ return {...store,layoutVersion:1,draft:restoreScene(store.draft),
+   saved:(store.saved||[]).map(d=>({...d,scene:restoreScene(d.scene)}))}
+}
 function restore(){
- try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return x}catch{}
- return {draft:preset,saved:[],orders:[]}
+ try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return restoreLayouts(x)}catch{}
+ return {draft:preset,saved:[],orders:[],layoutVersion:1}
 }
 export function useProject(q){
  const [store,set]=useState(restore),ref=useRef(store),past=useRef([]),future=useRef([]),group=useRef(),timer=useRef()

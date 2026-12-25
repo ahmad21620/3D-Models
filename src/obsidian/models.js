@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {scale} from './site'
 
-// Only these two existing placements participate in the round-trip trial.
+// The first furnished room and one street specimen use these imports.
 // Geometry is shared for the life of the page. A late download cannot
 // replace a selected object, interrupt an edit or change a saved project.
 export const placement={chair:'3-1f2',tree:'east-verge-03',x:24.86,z:-3.15,radius:.21}
@@ -54,7 +54,7 @@ export async function prepareModels(){
 // Accept the same object ids used by Room's per-instance hit testing.
 // Matrices in the editable batch are local to the individual piece.
 export function addChair(batch,item,base,tint){
-  if(item.id!==placement.chair||!assets.has('task-chair')||!batch.chair)return false
+  if(!/^3-1f[1-6]$/.test(item.id)||!assets.has('task-chair')||!batch.chair)return false
   batch.chair(item,base,tint)
   return true
 }

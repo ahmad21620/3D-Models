@@ -96,7 +96,7 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   if(configure)await configure(page)
   await installCamera(page,instrument)
   await page.addInitScript(time=>{
-    localStorage.setItem('vesper.obsidian.1',JSON.stringify({draft:{book:{},time,budget:265000},saved:[],orders:[]}))
+    localStorage.setItem('vesper.obsidian.1',JSON.stringify({layoutVersion:1,draft:{book:{},time,budget:265000},saved:[],orders:[]}))
   },time)
   const base=process.env.VESPER_URL||'http://127.0.0.1:4174/'
   const before=performance.now()

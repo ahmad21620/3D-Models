@@ -1,3 +1,4 @@
+import {conferenceShape,isVessel} from './conference'
 import {chairBatch} from './models'
 import {workstationScreen,glassware} from './instruments'
 import {leafBlade} from './leafBlade'
@@ -27,6 +28,8 @@ export function kit(root,walk=false){
  const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v), cyl=(...v)=>put('c',...v)
  function finish(){
  for(let [key,items] of bins){
+ const kind=key[0]
+ if(!geo[kind]&&kind>='A'&&kind<='Z')geo[kind]=conferenceShape(kind)
  if(key[0]==='h')geo.h=geo[key]
  if(key[0]==='l')geo.l??=leafBlade()
  if(key[0]==='m')geo.m??=new T.PlaneGeometry()
@@ -47,7 +50,7 @@ export function kit(root,walk=false){
  }
  const glow=key.endsWith('!')
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
-   key[0]==='g'?glassware():
+   key[0]==='g'||isVessel(kind)?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
  if(key[0]==='h')geo.h=geo[key]
  if(key[0]==='l')mat.side=T.DoubleSide

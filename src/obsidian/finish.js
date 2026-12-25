@@ -6,7 +6,7 @@ import {inventory,finishedY} from './objects'
 // A single room-sized contact map keeps furniture grounded even in the night scene.
 export function contact(root,q,items,walk=false,lights=[]){
  const back=rearLimit(q),depth=q.d/2-back,mid=(q.d/2+back)/2
- const c=document.createElement('canvas'),s=Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
+ const c=document.createElement('canvas'),s=q.key==='3-1'?152:Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
  c.width=Math.floor(q.w*s);c.height=Math.floor(depth*s)
  const map=new T.CanvasTexture(c)
  const shade=new T.Mesh(new T.PlaneGeometry(q.w,depth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
@@ -28,9 +28,29 @@ export function contact(root,q,items,walk=false,lights=[]){
  }
  if(o.t==='chair'){
    pool(0,0,.43,.43,.67)
-   for(let j=0;j<5;j++)pool(Math.sin(j*Math.PI*.4)*.235,Math.cos(j*Math.PI*.4)*.235,.135,.105,.91)
+   for(let j=0;j<5;j++){
+     const a=j*Math.PI*.4,actual=/^3-1f[1-6]$/.test(o.id)
+     const x=Math.sin(a)*(actual?.245:.235),z=Math.cos(a)*(actual?-.245:.235)
+     pool(x,z,.135,.105,.91)
+     if(actual){
+       pool(x,z,.063,.055,.98)
+       for(const s of [-1,1])pool(x+s*.014*Math.cos(a),z+s*.014*Math.sin(a),.019,.021,.96)
+     }
+   }
  }else if(o.t==='table'||o.t==='coffee'){
-   for(let i of [-1,1])pool(i*w*.31,0,d*.42,d*.42,.88)
+   for(let i of [-1,1]){
+     pool(i*(o.id==='3-1f0'?.82:w*.31),0,d*.42,d*.42,.88)
+     if(o.id==='3-1f0'){
+       ctx.save()
+       ctx.fillStyle='#160f0b89'
+       ctx.shadowColor='#1c110b'
+       ctx.shadowBlur=.024*s
+       ctx.beginPath()
+       ctx.roundRect(i*.82-.19,-.27,.38,.54,.064)
+       ctx.fill()
+       ctx.restore()
+     }
+   }
  }else if(['sofa','arm','desk','bench','bar'].includes(o.t)){
      if(o.t!=='desk')for(const side of [-1,1])pool(side*w*.24,0,w*.45,d*.72,.57)
    for(let i of [-1,1])for(let j of [-1,1])pool(i*w*.417,j*d*.39,.115,.115,.74)

@@ -27,7 +27,7 @@ try{
  const hooks={
    Atlas:['scene.add(root);','window.inspectView={T,root,trees:root.userData.trees,view:"map"};'],
    Walk:['const ro = new ResizeObserver(resize);','window.inspectView={T,root:district.scene,trees:district.trees,view:"walk"};'],
-   Room:['contents = arrange(data.items);','window.inspectView={T,root:contents,view:"studio"};']
+   Room:['const dots = box.current.querySelectorAll("[data-object]");','window.inspectView={T,root:contents,view:"studio"};']
  }
  await page.route(/\/src\/obsidian\/(Atlas|Room|Walk)\.jsx(?:\?.*)?$/,async route=>{
    const response=await route.fetch(),code=await response.text()
@@ -66,6 +66,10 @@ try{
    await page.getByLabel('Design name').waitFor({state:'hidden'})
  }
  const studio='studio&level=3&area=1'
+ // Start with a sparse project written before the new room preset.
+ await page.addInitScript(()=>{
+   if(!localStorage['vesper.obsidian.1'])localStorage['vesper.obsidian.1']=JSON.stringify({draft:{book:{},time:2,budget:265000},saved:[],orders:[]})
+ })
  await visit(studio+'&models=legacy')
  assert.deepEqual(await parts(),[])
  await select()
@@ -73,6 +77,7 @@ try{
  await save('Before import')
  const old=await chair()
  assert.equal(old.item.color,1)
+ assert.deepEqual([old.item.x,old.item.z,old.item.a],[-.9,.99,180])
  assert.deepEqual(old.saved,[['Before import',old.item]])
  checks.before=old
  await visit(studio)

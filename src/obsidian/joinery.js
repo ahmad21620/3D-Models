@@ -89,6 +89,45 @@ function relief(k,q,center,width){
  face(lightFor(q),.09,.931,0,.055,.01,width-.03)
 }
 
+// A framed acoustic triptych. Individual cut felt ribs have real depth
+// and occlude one another at the oblique angles along the side aisle.
+function textileStudy(k,q){
+ const frame=-q.w/2+.152
+ const mid=1.625,width=1.06,height=1.42
+ for(const j of [-1,0,1]){
+   const z=j*1.1
+   k.box(ink,frame,mid,z,.036,height+.046,width+.043)
+   k.box('#614631',frame+.025,mid,z,.015,height+.023,width+.022)
+   k.box('#b2a390',frame+.039,mid,z,.014,height,width)
+   for(const s of [-1,1]){
+     k.box('#aa7953',frame+.048,mid+s*(height*.5+.011),z,.035,.02,width+.044)
+     k.box('#aa7953',frame+.048,mid,z+s*(width*.5+.012),.035,height+.006,.021)
+   }
+ }
+ const ribbons=[[],[],[],[]]
+ // Each rib follows the same smoothly changing field across frame breaks.
+ for(const j of [-1,0,1])for(let row=0;row<32;row++){
+   const v=(row+.5)/32
+   const outline=new Shape()
+   const point=(i,sign)=>{
+     const x=width*(i/24-.5)*.98+j*1.1
+     const t=v+.0093*sign
+     const y=(t-.5)*1.38+Math.sin(t*Math.PI)*(
+       .197*Math.sin(x*2.7+v*.93)+.103*Math.cos(4.93*x-2.2*v)+.047*Math.sin(6.6*x+v*1.8))
+     return [-x,y]
+   }
+   outline.moveTo(...point(0,-1))
+   for(let i=1;i<=24;i++)outline.lineTo(...point(i,-1))
+   for(let i=24;i>=0;i--)outline.lineTo(...point(i,1))
+   outline.closePath()
+   ribbons[row<9?0:row<18?1:row<21?2:3].push(outline)
+ }
+ const colors=['#395751','#7b8862','#ae5a39','#bca789']
+ ribbons.forEach((g,i)=>k.relief('h'+q.key+'-felt-'+i,g,colors[i],frame+.045,mid,0))
+ k.box(walnut,frame+.058,2.573,0,.135,.063,3.407)
+ k.box(lightFor(q),frame+.079,2.537,0,.062,.009,3.28)
+}
+
 function textiles(k,q){
  const W=q.w/2,D=q.d/2
  const fabric=q.type==='office'?tones[q.i%2?0:5]:q.type==='gallery'?tones[2]:tones[4]
@@ -173,7 +212,8 @@ export function joinery(k,q,walk,rear=-q.d/2){
        const z=rear+i*spanZ/panelCount
        k.box('#58463a',-W+.14,1.69,z,.016,2.91,.013)
      }
-     if(['meeting','lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
+     if(q.key==='3-1')textileStudy(k,q)
+     else if(['meeting','lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
      else textiles(k,q)
    }
  }

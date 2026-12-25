@@ -63,7 +63,7 @@ export function areas(i){
  return list
 }
 export const plans=levels.map((_,i)=>areas(i))
-export function furnishing(q){
+export function furnishing(q,original=false){
  const out=[],w=q.w,d=q.d,W=w/2,D=d/2,t=q.type
  function add(t,x,z,a=0,color=0){out.push({t,x,z,a,color,id:q.key+'f'+out.length})}
  if(t==='office'){
@@ -76,8 +76,16 @@ export function furnishing(q){
  add('palm',-W+.45,D-.49)
  if(w>=6)add('printer',W-.49,D-.49)
  }else if(t==='meeting'){
- add('table',0,0)
- for(let x of [-.9,0,.9])for(let s of [-1,1]) add('chair',x,s*.99,s>0?180:0,q.i%3)
+ if(q.key==='3-1'&&!original){
+   // The north screen is visible from both rows of swivel chairs.
+   // Preserve the IDs of all six seats, including the two nearest the door.
+   add('table',0,0,90)
+   for(const [side,z] of [[-1,-1],[-1,1],[-1,0],[1,0],[1,-1],[1,1]])
+     add('chair',side*.94,z,side<0?90:270,0)
+ }else{
+   add('table',0,0)
+   for(let x of [-.9,0,.9])for(let s of [-1,1]) add('chair',x,s*.99,s>0?180:0,q.i%3)
+ }
  add('display',0,-D+.39);add('tree',-W+.48,-D+.5)
  if(w>=7)add('cabinet',W-1.28,-D+.37)
  }else if(t==='garage'){

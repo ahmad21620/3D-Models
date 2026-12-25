@@ -122,7 +122,8 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    // Furniture can be culled independently of the portal, walls and ceiling.
    const first=r.children.length
    const furnishings=kit(r,walk)
-   for(const o of items)object(furnishings,o)
+   const clearTop=q.key==='3-1'&&lights.some(l=>l.p===5&&l.support==='3-1f0')
+   for(const o of items)object(furnishings,o,0,clearTop)
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
