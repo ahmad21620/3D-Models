@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 11.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 12.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -96,7 +96,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 11–14 · Finish the entrance walk and decide how to scale
 
-- [ ] **11 · Design the entrance and lift hall as one arrival sequence.** Give the canopy real thickness, a drip edge, recessed light channels and aligned fixings. Detail the mounted Obsidian lettering, shadow gap, door hardware, threshold, recessed mat, glazing gaskets and base transitions. Place planters where soil depth, drainage and paths make sense. In the lift hall, replace the row of matching benches with a waiting area and a clear sightline to the existing circulation. Resolve ceiling service zones, air returns, lighting and access panels as one layout.
+- [x] **11 · Design the entrance and lift hall as one arrival sequence.** Give the canopy real thickness, a drip edge, recessed light channels and aligned fixings. Detail the mounted Obsidian lettering, shadow gap, door hardware, threshold, recessed mat, glazing gaskets and base transitions. Place planters where soil depth, drainage and paths make sense. In the lift hall, replace the row of matching benches with a waiting area and a clear sightline to the existing circulation. Resolve ceiling service zones, air returns, lighting and access panels as one layout.
+
+  **Verified** · `c0a7a4d` · `evidence/realism/11/` · `route.json` records 5616 steps from the plaza to Reception via the lift hall and back. `final/` contains 26 daylight and sunset views including the threshold, soffit, edge, sign and seating. `verified.json` records the build, controls at four sizes, layout and 24.69 / 29.70 FPS HD 630 quick replay. First staircase gap 1366 ms. Explicit layouts retained.
 
   **Pass** when someone entering can identify the entrance, lift hall and way toward reception. Check the sign at a shallow angle, the threshold looking down and the underside of the canopy. Lighting should reveal vertical surfaces and guide the route. [ERCO office lighting study](https://www.erco.com/en/designing-with-light/mediaassetpool/lighting-technology/lighting-analysis-work-6434/)
 
