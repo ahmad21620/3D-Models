@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 03.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 04.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -44,7 +44,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when a baseline distinguishes CPU stalls, GPU work and dropped frames. The current test counts main framebuffer clears. It cannot prove how many frames reached the display. [Khronos WebGL 2 timing](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) · [Chrome frame statistics](https://developer.chrome.com/docs/devtools/rendering/performance/)
 
-- [ ] **03 · Fix floor contacts, wall joins and window openings.** Set one metre convention for all new assets. Consolidate the district conversion used for drawing and [walking](../../src/obsidian/travel.js). At the 1.62 m Walk eye height the camera is only 0.826 village units above ground. Measure planter rims, street lights, door hardware and curb heights in that system. Derive finished floor, carpet, wheel, desk, lamp and shadow positions from their support surfaces. Give each wall, opening and glass plane a single owner. Fit reveals and edge trims to the actual shell without changing plan anchors or room IDs.
+- [x] **03 · Fix floor contacts, wall joins and window openings.** Set one metre convention for all new assets. Consolidate the district conversion used for drawing and [walking](../../src/obsidian/travel.js). At the 1.62 m Walk eye height the camera is only 0.826 village units above ground. Measure planter rims, street lights, door hardware and curb heights in that system. Derive finished floor, carpet, wheel, desk, lamp and shadow positions from their support surfaces. Give each wall, opening and glass plane a single owner. Fit reveals and edge trims to the actual shell without changing plan anchors or room IDs.
+
+  **Verified** · `f17c747` · `evidence/realism/03/` · All 126 room floors and 21 furniture types checked. Maximum measured support error below 0.001 mm. Verified 85 windows, 117 glass spans, both cores, 12 stair round trips, editor gestures, save/reload and 69,497 portal rays. All 50 repeated camera comparisons and six first/cached frame pairs matched after corrections. See `final/`, `dimensions.json` and `verified.json`. The HD 630 short replay delivered 23.65 / 16.71 presented FPS at 1366 with 4x MSAA. The long floor rebuild remains open. A rail partly occludes one landing sign from below.
 
   **Pass** when furniture contacts its support to within a proposed 2 mm on flat surfaces, including after moving onto wood. Inspect the top diagonal and both stair cores in section. No exterior slivers through opaque walls, duplicate frames, coincident surfaces or changes to walkable routes.
 
