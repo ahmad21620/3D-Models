@@ -102,7 +102,7 @@ function asphalt(env,mirror){
       normal=normalize(normal+mat3(viewMatrix)*vec3(xy.x,0.,xy.y));
     `)
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
+      vec4 projected=mirrorVP*vec4(p.x,groundPos.y,p.y,1.);
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=rain>0.?texture2D(reflectTex,uvWet+.008*(fine.rg-.5)):vec4(0.);
       float skySheen=pow(1.-clamp(normalize(cameraPosition-groundPos).y,0.,1.),4.);
@@ -290,8 +290,7 @@ export function landscape(surface,root,env){
   const bay=[[-54,-3,-48,38],[-48,25,-16,38]].map(([x,z,u,v])=>
     new T.Box3(new T.Vector3(x,-.745,z),new T.Vector3(u,-.735,v)))
   const pool=new T.Box3(new T.Vector3(29,.6,2.5),new T.Vector3(45,.61,5.5))
-  function seesWater(camera){
-    if(frustum.intersectsBox(pool))return true
+  function seesLake(camera){
     if(!bay.some(b=>frustum.intersectsBox(b)))return false
     const {x,y,z}=camera.position
     if(!camera.isPerspectiveCamera||y<=0||Math.abs(x)>54||Math.abs(z)>38)return true
@@ -301,6 +300,12 @@ export function landscape(surface,root,env){
     const minX=(.735*x-y*54)/(y+.735)
     const maxZ=(.735*z+y*38)/(y+.735)
     return minX<=-47.98||(minX<=-15.98&&maxZ>=24.98)
+  }
+  function waterMask(camera,rain){
+    let mask=rain>0?4:0
+    if(camera.position.y>-.74&&seesLake(camera))mask|=1
+    if(camera.position.y>.604&&frustum.intersectsBox(pool))mask|=2
+    return mask
   }
   const mirror=reflections(scene,cam,renderer,env)
   const rain=rainfall(scene,env)
@@ -316,7 +321,10 @@ export function landscape(surface,root,env){
       m.renderOrder=m.name==='asphalt'?1:2
       m.castShadow=false
     }
-    if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays')m.userData.skipMirror=true
+    if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays'){
+      if(m.isInstancedMesh)m.userData.siteBatch=true
+      else m.userData.skipMirror=true
+    }
   })
   // Only the static village casts into this cached directional shadow map.
   renderer.shadowMap.autoUpdate=false
@@ -352,7 +360,7 @@ export function landscape(surface,root,env){
     const capture=dirty||angle!==lastAngle||lastSize!==size
     lastAngle=angle;lastSize=size
     lastCamera=camera
-    return {ratio,beforeRender(){
+    return {ratio,beforeRender(reset){
       camera.updateMatrixWorld()
       // Perspective density is measured in drawing-buffer pixels. A complete
       // cell suffix can be skipped only when every affected card has shrunk
@@ -369,7 +377,7 @@ export function landscape(surface,root,env){
       if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
         frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)
-        if(r>0||seesWater(camera))mirror.capture(camera)
+        mirror.capture(camera,waterMask(camera,r),reset)
         pose.copy(camera.matrixWorld)
         projection.copy(camera.projectionMatrix)
       }

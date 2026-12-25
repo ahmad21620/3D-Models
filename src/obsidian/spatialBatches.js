@@ -7,7 +7,7 @@ export function spatialBatches(group,site=false){
  const batches=[]
  const m=new T.Matrix4(),tmp=new T.Box3()
  group.traverse(o=>{
-   if(site&&!o.userData.skipMirror)return
+   if(site&&!o.userData.siteBatch)return
    if(!o.isInstancedMesh||o.count<48||!o.instanceColor||!o.material.isMeshStandardMaterial||
      o.material.transparent||o.geometry.attributes.finishIndex||o.name||o.material.userData.finishID!=null)return
    const matrices=o.instanceMatrix,colors=o.instanceColor

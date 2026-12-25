@@ -3,7 +3,7 @@ import {approachShadow} from './approachShadow'
 import {attachDepth,hardwareSun} from './hardwareSun'
 import * as T from 'three'
 import {illuminate} from './solar'
-import {village} from './model'
+import {village,tower} from './model'
 import {landscape} from './landscape'
 import {horizon} from './outlook'
 import {curtainWall} from './curtainWall'
@@ -24,6 +24,16 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  env.dayGain={value:[.78,1,.75,.115][time]}
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
+ // Walk renders the tower in a separate metre-scale scene. Its exterior
+ // survey model is needed only for rays returning from the water.
+ if(!includeTower){
+   const reflected=tower(true)
+   reflected.name='reflected-obsidian'
+   reflected.position.set(...districtPosition(34,0,18))
+   reflected.scale.setScalar(scale)
+   reflected.visible=false
+   scene.add(reflected)
+ }
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
  if(!includeTower)curtainWall(scene,env,districtPosition,scale,time)
  const light=illuminate(renderer,sun,sky,time,0,weather)
@@ -53,7 +63,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      }
      renderer.shadowMap.needsUpdate=first
      renderer.autoClear=true
-     frame.beforeRender()
+     frame.beforeRender(gather?()=>gather(null,true):null)
      renderer.setRenderTarget(target.canvasPass?null:target)
      if(target.canvasPass&&target.scissorTest){
        const ratio=renderer.getPixelRatio()

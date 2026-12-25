@@ -9,8 +9,10 @@ try{
  const {page,errors}=await loadWalk(b,1,undefined,async p=>{
    await p.route(/\/src\/obsidian\/landscape\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
-     const body=src.replace(/if\s*\(capture\s*\|\|/,'if(window.fullWater||capture||').replace(/if\s*\(r\s*>\s*0\s*\|\|\s*seesWater\(camera\)\)\s*mirror.capture\(camera\)/,'if(window.fullWater||r>0||seesWater(camera)){window.water++;mirror.capture(camera)}')
-     assert.ok(body.includes('window.water++'))
+     const body=src.replace(/if\s*\(capture\s*\|\|/,'if(window.fullWater||capture||')
+       .replace(/mirror\.capture\(camera,\s*waterMask\(camera,\s*r\),\s*reset\)/,
+         'window.water=window.fullWater?3:waterMask(camera,r);mirror.capture(camera,window.water,reset)')
+     assert.ok(body.includes('window.water=window.fullWater'))
      await r.fulfill({response,body})
    })
  },{script:`
