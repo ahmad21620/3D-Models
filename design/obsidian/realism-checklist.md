@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 18.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 19.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -140,7 +140,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when a contact sheet of all 126 areas shows intentional variation, sensible orientation and no automatic decoration placed in doors or aisles. Inspect repeated rooms side by side. Verify existing projects and all light costs before changing any presets.
 
-- [ ] **18 · Extend planting and hardscape by habitat.** Place distinct tree families along the avenue, in sheltered beds, near the water and outside the homes. Build multiple silhouettes and ages per family. Preserve spacing for mature crowns. Vary soil exposure and underplanting according to shade and foot traffic. Spread the approved pavement, road markings, curb and concrete details through all routes.
+- [x] **18 · Extend planting and hardscape by habitat.** Place distinct tree families along the avenue, in sheltered beds, near the water and outside the homes. Build multiple silhouettes and ages per family. Preserve spacing for mature crowns. Vary soil exposure and underplanting according to shade and foot traffic. Spread the approved pavement, road markings, curb and concrete details through all routes.
+
+  **Verified** · `ed0455a` · `evidence/realism/18/` · Ten paired native HD 630 views, maximum mean channel error 0.478/255. Checked orchard coverage, maple placement, four ground routes, 129 unchanged obstacles and 762,953 planted vertices. The 60-view stair subset matched unrestricted rendering exactly. The interim 1080p replay in speed2 measured 27.19 arrival and 36.71 office FPS. Final timing follows the glazing work.
 
   **Pass** when the same tree is visible approaching, passing, turning back and looking down from a high floor. Use projected size to simplify geometry gradually. Keep a visible representation at all ranges. Compare to a run with simplification disabled. [SpeedTree transitions](https://docs.unity.com/en-us/speedtree-modeler/10/level-of-detail)
 
