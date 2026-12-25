@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 07.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 08.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -70,7 +70,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the room works from the door, a seated eye, the window and beneath the table. Reject buried casters, unsupported hardware, identical place settings and unreachable seats. Preserve existing saved layouts. Use product specifications for proportion. [Chair dimensions](https://www.hermanmiller.com/en_us/products/seating/office-chairs/aeron-chair/specs/) · [Office settings in use](https://www.hermanmiller.com/en_us/research/categories/case-studies/mass-design-group/)
 
-- [ ] **07 · Make foliage respond to the scene.** Replace position-based brightness with sun direction, sky fill, crown occlusion and light transmitted through the back of a leaf. Give clusters shaped normals. Compare coverage-preserving mipmaps and alpha-to-coverage on the actual multisampled paths. Check the single-sample fallback. Anchor stems, bend branches with gusts and add smaller tip motion. Keep pause and reduced motion.
+- [x] **07 · Make foliage respond to the scene.** Replace position-based brightness with sun direction, sky fill, crown occlusion and light transmitted through the back of a leaf. Give clusters shaped normals. Compare coverage-preserving mipmaps and alpha-to-coverage on the actual multisampled paths. Check the single-sample fallback. Anchor stems, bend branches with gusts and add smaller tip motion. Keep pause and reduced motion.
+
+  **Verified** · `738b331` · `evidence/realism/07/` · `verified.json` records 12 repeatable light and live-glass views with no canvas alpha holes, 97 frames on foot, real GPU gust and root probes, motion settings, model fallback and all 129 collision discs. At 15 to 87 m, area stayed within 1.2% of the 2048-square reference on 4x MSAA and 1.8% with one sample. The single-sample edges are less stable. Shadows stay at rest. The quick HD 630 replay at 1366 x 768 delivered 21.45 / 17.46 FPS, with a 1.75 s stair pause. The performance target remains open.
 
   **Pass** when the same crown is recognisable front-lit, backlit and through glass. Rotate and approach slowly. Reject charcoal halos, sparkling pixels, sheets seen edge-on, synchronized swaying and missing foliage. Compare canopy coverage against a high-resolution reference downsampled to the test frame. [Leaf materials](https://docs.unity.com/en-us/speedtree-modeler/10/materials-and-maps) · [Coverage-preserving mipmaps](https://docs.unity.com/en-us/engine/6000.0/script-reference/unityeditor/textureimportersettings/mipmapspreservecoverage) · [Vegetation motion](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis)
 
