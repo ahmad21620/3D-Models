@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 19.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 20.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -146,7 +146,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the same tree is visible approaching, passing, turning back and looking down from a high floor. Use projected size to simplify geometry gradually. Keep a visible representation at all ranges. Compare to a run with simplification disabled. [SpeedTree transitions](https://docs.unity.com/en-us/speedtree-modeler/10/level-of-detail)
 
-- [ ] **19 · Unify glass, facades and views.** Keep the live [Walk panes](../../src/obsidian/curtainWall.js) and [editor projection](../../src/obsidian/editorVista.js). Check what is transmitted separately from what is reflected. Use local reflection captures for surrounding architecture where the horizon is insufficient. Replace repeated apartment imagery on the village's house fronts with room-appropriate depth and openings. Preserve the three residential editors.
+- [x] **19 · Unify glass, facades and views.** Keep the live [Walk panes](../../src/obsidian/curtainWall.js) and [editor projection](../../src/obsidian/editorVista.js). Check what is transmitted separately from what is reflected. Use local reflection captures for surrounding architecture where the horizon is insufficient. Replace repeated apartment imagery on the village's house fronts with room-appropriate depth and openings. Preserve the three residential editors.
+
+  **Verified** · `856763e` · `evidence/realism/19/` · 12 sidestep and transmission comparisons in `views/`, 117 curtain spans, all three residential editors and 69,497 aperture rays passed. 240 unrestricted stair views, 26 depth checks, 189 moving/still pairs and 31 mirror comparisons were pixel-identical. `verified-hd630/summary.json` uses Chrome presentation feedback, dry daylight, fixed native buffers and 4x MSAA. At 1366x768, arrival reached 48.78-49.98 FPS and office reached 56.07-56.52 FPS. The 300 s loop averaged 56.03 with 16 crossings, zero floor rebuilds and no intervals over 100 ms. At 1920x1080, arrival averaged 33.95-34.12 and office 45.51-45.84 FPS. `stairs.json` isolates 50.29-50.95 FPS during stair intervals at 1080p, with worst gap 99.95 ms. Outdoor pacing at 1080p remains open for acceptance, p95 up to 50.01 ms and the longest gap 100.19 ms just inside the entrance. Cold load at the primary size was 10.39 s.
 
   **Pass** when a sidestep reveals the right roads, plants, neighboring rooms and water through each tested opening. Walk outside and match window bays back to the plan. Reflections should grow at grazing angles without hiding the building interior head-on.
 
