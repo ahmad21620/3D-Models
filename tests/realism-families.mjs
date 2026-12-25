@@ -5,6 +5,15 @@ import {plans,world} from '../src/obsidian/plans.js'
 import assert from 'node:assert/strict'
 const out=process.argv[2],run=Number(process.argv[3]),time=Number(process.argv[4]||1)
 const views={
+ 16:[
+ ['west','2-10',-8.28,-4.21,-2.19,-.08],
+ ['east','2-10',8.65,-4.18,2.23,-.111],
+ ['seat','2-10',3.64,-1.68,Math.PI+.34,-.16,-.423],
+ ['reading','2-10',-5.19,.8,-.81,-.24,-.41],
+ ['sofa','2-10',3.93,1.75,.025,-.169],
+ ['pot','2-10',-.95,.02,1.92,-.697,-.49],
+ ['centre','2-10',0,3.01,.04,-.118]
+ ],
  15:[
  ['cafe','1-0',0,2.52,.07,-.195],
  ['coffee','1-0',-.59,1.14,-1.13,-.11],

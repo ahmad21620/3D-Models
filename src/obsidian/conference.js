@@ -1,3 +1,4 @@
+import {cushion,planter} from './winter'
 import {publicShapes} from './publicRooms'
 import {steel,powder,veneer,linen} from './finishLibrary'
 import * as T from 'three'
@@ -62,6 +63,8 @@ function cradle(){
 }
 const shapes={
  ...publicShapes,
+ A:cushion,
+ I:planter,
  E:cradle,
  // Manufactured tops. Each edge has a 2.5 mm round-over and a 24 mm
  // corner radius regardless of the aspect ratio of the finished board.

@@ -129,3 +129,11 @@ The café uses a 450 mm pressed seat, a pair of radiused tubular steel supports 
 Run `node tests/realism-families.mjs evidence/realism/15/day 15` and repeat with a separate output directory and final argument `2` for sunset. Staff and seated views are camera studies. The standing views check walkability.
 
 [Business Club](https://bncb.ru/current-projects/business-center-obsidian) · [Thonet construction](https://www.thonet.de/en/services/materials/bentply) · [Service counter proportions, 904.4.1](https://www.ada.gov/law-and-regs/design-standards/2010-stds/) · [Three.js instancing](https://threejs.org/docs/pages/InstancedMesh.html)
+
+## Winter garden
+
+The open mezzanine has no direct facade bay. The three existing ceiling fixtures and the shared indirect light field remain in place. The reading seat is under the western pool of light. Shade-tolerant planting uses clumping strap leaves, upright swords and staggered woody canes. Six irregular groups have 18 separate editable pots and dedicated saucers. Shapes are static indoors. The code uses relative lighting for placement, without claiming measured horticultural illuminance.
+
+`node tests/realism-garden.mjs evidence/realism/16` verifies fixture contribution, vertical clearance and desktop and narrow-screen furniture edits. The family camera test takes run number 16 for seated and stair views.
+
+[Indoor lighting](https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/lighting-for-indoor-plants) · [RHS leaf forms](https://www.rhs.org.uk/plants/aspidistra) · [Outline sofa dimensions](https://www.muuto.com/sofa-experience/Outline/)

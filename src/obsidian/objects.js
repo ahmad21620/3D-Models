@@ -1,3 +1,4 @@
+import {upholstered,conservatory} from './winter'
 import {publicPiece} from './publicRooms'
 import {bark,leaf,linen,powder,soil,steel,veneer} from './finishLibrary'
 import {meetingTable,screen} from './conference'
@@ -15,11 +16,13 @@ export function object(k,o,lod=0,clearTop=false){
  const wood=o.color===3?veneer('#5c3b28'):oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,finishedY+y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ if(!lod&&o.role==='tailored')return upholstered(make,dye)
+ if(!lod&&['cane','cast','sword'].includes(o.role))return conservatory(o,make)
  if(!lod&&o.role&&publicPiece(o,make,dye))return
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
  const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
- if(!lod&&t==='arm'&&id?.startsWith('1-13')){
+ if(!lod&&t==='arm'&&(id?.startsWith('1-13')||id?.startsWith('2-10f'))){
    const leg=steel('#8d8377')
    for(const s of [-1,1])for(const v of [-1,1]){
      cy(leg,.286*s,.158,.269*v,.029,.306,.029,0,-v*.245,s*.245)

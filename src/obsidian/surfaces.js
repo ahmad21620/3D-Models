@@ -136,6 +136,7 @@ const project=`
  vec2 repeatScale=density[clamp(int(surfaceID)-1,0,${depth-1})];
  vec2 uvSurface=(along?plane.yx:plane)*repeatScale+phase*vec2(1.21,.84);
  if(surfaceID==6.)uvSurface=plane*repeatScale;
+ if(surfaceID==9.)uvSurface=uv;
  finishUV=vec4(uvSurface,flip,top?1.:0.);
  rugHalf=dims.xz*.5;
  if(surfaceID==2.&&top)finishUV.xy=plane*repeatScale;
@@ -178,7 +179,15 @@ const color=`
       diffuseColor.rgb*=(.92+.135*slab)*(1.-.4*grout);
       finishRough+=.12*grout;
    }
- }else if(kind==9.)finishRough=.61;
+ }else if(kind==9.){
+    vec2 p=finishUV.xy;
+    float rib=abs(p.x-.5);
+    float mid=1.-smoothstep(.004,.016+fwidth(p.x),rib);
+    float vein=(p.y-rib*.47)*74.;
+    float fade=1.-smoothstep(.2,2.,fwidth(vein));
+    diffuseColor.rgb*=.62+.51*p.y+.11*sin(vein)*fade+.57*mid;
+    finishRough=.46+.12*p.y;
+ }
 `
 const bump=`
  #include <normal_fragment_maps>

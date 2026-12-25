@@ -4,7 +4,7 @@ import {ink,gold,tones} from './objects'
 export function gardenFrame(k,q){
  const {box:b,cyl}=k
  for(const sign of [-1,1]){
-   const x=sign*q.w*.265
+   const x=sign*q.w*.265+(sign>0?-.44:.123)
    for(const z of [-1.76,1.76]){
      for(const s of [-1,1]){
        cyl(gold,x+s*2.39,2.88,z,.015,.52,.015)
@@ -14,9 +14,10 @@ export function gardenFrame(k,q){
      b(gold,x,2.573,z,5.28,.018,.355)
      b('!#ffe4b2',x,2.558,z,5.17,.013,.043)
      for(let i=0;i<34;i++){
-       const u=x+(i-16.5)*.148
+       if((i*3+Math.round(x+z))%7===1||x>0&&z>0&&i>19)continue
+         const u=x+(i-16.5)*.148
        const side=i%2?1:-1
-       const length=.13+.33*(.5+.5*Math.sin(i*1.41+z))
+       const length=.122+.247*(.5+.5*Math.sin(i*1.41+z))
        b('#456238',u,2.7-length*.5,z+side*.189,.007,length,.007)
        for(let j=0;j<7;j++){
          const a=i*1.618+j*2.4

@@ -112,6 +112,30 @@ export function furnishing(q,original=false){
    }
    return out
  }
+ if(!original&&q.key==='2-10'){
+   // Reading nook by the west approach, two pairs across the east rug.
+   fit('tailored','sofa',3.65,-1.72,0,0)
+   add('coffee',3.65,-.42)
+   add('arm',2.45,.76,145,2)
+   add('arm',5.18,.54,229,4)
+   add('cabinet',6.9,-.35,270,3)
+   add('arm',-5.22,.81,132,5)
+   add('coffee',-4.16,.06,90,3)
+   add('shelf',-6.76,-.85,26,3)
+   add('bench',-3.17,-1.96,0,0)
+   for(const [role,x,z,scale] of [
+     ['cane',-5.72,-2.36,1],['cast',-5.04,-1.95,.85],['sword',-4.74,-2.68,.78],
+     ['cast',-6.19,.51,1.04],['cane',-6.86,1.17,.82],['cast',-6.44,1.99,.74],
+     ['sword',-2.53,.03,.87],['cast',-2.18,-.75,1],['cane',-1.66,.35,.91],
+     ['cane',2.02,-1.57,.79],['sword',2.67,-2.65,.78],['cast',1.64,-2.5,1],
+     ['cast',5.28,-1.49,.95],['cane',6.01,-1.97,1],['sword',5.45,-2.72,.72],
+     ['cast',6.78,1.65,.81],['sword',5.87,1.84,.85],['cane',6.54,2.52,.83]
+   ]){
+     fit(role,role==='cane'?'tree':'palm',x,z,0,out.length%6)
+     out.at(-1).growth=scale
+   }
+   return out
+ }
  if(t==='office'){
  const n=Math.max(1,Math.floor((w-.75)/2.05))
  for(let i=0;i<n;i++){
