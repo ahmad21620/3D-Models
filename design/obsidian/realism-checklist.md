@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 12.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 13.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -102,7 +102,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when someone entering can identify the entrance, lift hall and way toward reception. Check the sign at a shallow angle, the threshold looking down and the underside of the canopy. Lighting should reveal vertical surfaces and guide the route. [ERCO office lighting study](https://www.erco.com/en/designing-with-light/mediaassetpool/lighting-technology/lighting-analysis-work-6434/)
 
-- [ ] **12 · Finish the curb, concrete and asphalt together.** Model the actual joints, edges, curb returns and drainage where silhouettes change. Choose separate scanned surfaces for cast concrete, precast pavers and road aggregate. Add small roughness variation, construction bays, localized tire wear, repair edges, joint dirt and worn paint. Keep the aggregate correctly sized and avoid repeating stains. Use dry conditions.
+- [x] **12 · Finish the curb, concrete and asphalt together.** Model the actual joints, edges, curb returns and drainage where silhouettes change. Choose separate scanned surfaces for cast concrete, precast pavers and road aggregate. Add small roughness variation, construction bays, localized tire wear, repair edges, joint dirt and worn paint. Keep the aggregate correctly sized and avoid repeating stains. Use dry conditions.
+
+  **Verified** · `ec6568e` · `evidence/realism/12/` · `final/` contains the 20 m dry walk and nine paired stationary checks. The footprint, 0.159 m kerb, 762,953 plant vertices, all seven levels and portal tests pass. `verified.json` records 31.07 / 28.21 FPS in a short HD 630 replay, with a 1433 ms first stair gap. The utility cut and drainage slots are material details.
 
   **Pass** when a 20 m walk reveals no obvious repeated patch, hovering paint, flickering seam or tile texture stretched across a curb. Compare pavement at arm's length and across the plaza.
 
