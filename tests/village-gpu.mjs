@@ -45,6 +45,11 @@ try{
   console.log(gl)
   if(process.env.VESPER_GPU)assert.ok(gl.includes(process.env.VESPER_GPU))
   const results=[]
+  const msaa=await page.locator('canvas').evaluate(canvas=>{
+    const gl=canvas.getContext('webgl2')
+    return gl.getParameter(gl.SAMPLES)
+  })
+  console.log('Default framebuffer MSAA',msaa)
   async function sample(name,orbit=false){
     await page.waitForTimeout(2200)
     await page.evaluate(()=>{window.sizes.clear();window.sawFullTarget=false})
@@ -66,12 +71,12 @@ try{
       if(id)cancelAnimationFrame(id)
       const times=window.drawTimes,elapsed=performance.now()-start
       const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
-      return {sizes:[...window.sizes],fullScene:!!window.sawFullTarget,viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],draws:times.length,
+      return {sizes:[...window.sizes],offscreenFullSize:!!window.sawFullTarget,viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],draws:times.length,
         fps:+(times.length*1000/elapsed).toFixed(1),p95:Math.round(gaps[Math.floor(gaps.length*.95)]||0)}
     },orbit)
     console.log(name,result)
     assert.deepEqual(result.sizes,[viewport.width+'x'+viewport.height],name+' resized the drawing buffer')
-    if(!['Golden hour','Rain','Rain orbit'].includes(name))assert.ok(result.fullScene,name+' never drew a full resolution scene')
+    if(['Avenue rain','Avenue rain pan','Lakeside'].includes(name))assert.ok(result.offscreenFullSize,name+' never drew a full resolution scene')
     results.push({name,...result})
   }
   await sample('Golden hour')
@@ -132,5 +137,5 @@ try{
   for(const sample of results)assert.ok(sample.draws>0,sample.name)
   assert.deepEqual(errors,[])
   fs.mkdirSync('evidence',{recursive:true})
-  fs.writeFileSync(fullHD?'evidence/village-1080.json':'evidence/village-performance.json',JSON.stringify({gl,results},null,2))
+  fs.writeFileSync(fullHD?'evidence/village-1080.json':'evidence/village-performance.json',JSON.stringify({gl,msaa,results},null,2))
 }finally{await browser.close()}

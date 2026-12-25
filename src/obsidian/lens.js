@@ -2,9 +2,24 @@ import * as T from 'three'
 
 // Screen-space contact shading and lens response for perspective views.
 // Work in linear light. Read the depth of the visible surface, not the HUD.
-export function makeLens(renderer){
+export function makeLens(renderer,walk=false){
+ if(walk){
+   // Share native multisampled colour and depth between the building and
+   // exterior. The browser resolves them once, after both passes finish.
+   const target={canvasPass:true,scissor:new T.Vector4(),scissorTest:false}
+   return {
+     draw(scene,camera,inside,power,background){
+       target.width=renderer.domElement.width
+       target.height=renderer.domElement.height
+       renderer.setRenderTarget(null)
+       renderer.render(scene,camera)
+       background(target)
+     },
+     dispose(){}
+   }
+ }
  const target=new T.WebGLRenderTarget(1,1,{
-   depthTexture:new T.DepthTexture(1,1),samples:0,
+   depthTexture:new T.DepthTexture(1,1),samples:Math.min(4,renderer.capabilities.maxSamples),
    type:T.UnsignedByteType
  })
  const uniforms={colorMap:{value:target.texture},depthMap:{value:target.depthTexture},
@@ -43,15 +58,6 @@ export function makeLens(renderer){
         vec3 light=texture2D(colorMap,coord+stepUV).rgb+texture2D(colorMap,coord-stepUV).rgb;
         glow+=max(light-vec3(1.52),vec3(0.))*(1.-f*.72);
         ray=mat2(-.737,.676,-.676,-.737)*ray;
-      }
-      {
-        // Smooth high-contrast one-pixel edges after the single-sample pass.
-        vec3 sideA=texture2D(colorMap,coord+pixel*vec2(.55,.0)).rgb;
-        vec3 sideB=texture2D(colorMap,coord-pixel*vec2(.55,.0)).rgb;
-        vec3 sideC=texture2D(colorMap,coord+pixel*vec2(.0,.55)).rgb;
-        vec3 sideD=texture2D(colorMap,coord-pixel*vec2(.0,.55)).rgb;
-        vec3 diff=abs(sideA-sideB)+abs(sideC-sideD);
-        base=mix(base,(sideA+sideB+sideC+sideD)*.25,.46*smoothstep(.07,.38,max(diff.r,max(diff.g,diff.b))));
       }
       base*=1.-shade*.092;
       // Integrate light through gaps in the canopy along the projected sun ray.

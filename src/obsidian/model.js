@@ -1,16 +1,21 @@
 import {workstationScreen,glassware} from './instruments'
+import {leafBlade} from './leafBlade'
 import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
 export {footprint}
 import {landscape,terrace} from './scenery'
 import * as T from 'three'
+import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 export const V=T.Vector3, PI=Math.PI
 export function kit(root,walk=false){
  const bins=new Map(),tmp=new T.Object3D()
  let seed=217, rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- const geo={b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,walk?10:16),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
+ const geo={b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,walk?12:20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
  function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null){
+  // Use rolled edges on substantial joinery, with square joints retained
+  // on walls, boards and tightly abutting architectural parts.
+  if(k==='b'&&tag&&Math.min(w,h,d)>.068&&Math.max(w,h,d)>.38&&color[0]!=='!')k='r'
   let key=k+(color[0]==='!'?'!':'')
   if(!bins.has(key))bins.set(key,[])
   tmp.position.set(x,y,z);tmp.rotation.set(tilt,a,roll,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix()
@@ -19,23 +24,45 @@ export function kit(root,walk=false){
  const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v), cyl=(...v)=>put('c',...v)
  function finish(){
  for(let [key,items] of bins){
+ if(key[0]==='h')geo.h=geo[key]
+ if(key[0]==='l')geo.l??=leafBlade()
  if(key[0]==='m')geo.m??=new T.PlaneGeometry()
  if(key[0]==='g')geo.g??=new T.CylinderGeometry(.5,.46,1,20,1,true)
  if(key[0]==='t')geo.t??=new T.TorusGeometry(.44,.06,6,walk?16:24)
  if(key[0]==='f')geo.f??=new T.CylinderGeometry(.32,.5,1,walk?16:24)
- if(key[0]==='r')geo.r??=new RoundedBoxGeometry(1,1,1,walk?1:2,.14)
+ if(key[0]==='r')geo.r??=mergeVertices(new RoundedBoxGeometry(1,1,1,walk?1:2,.103))
+ if(key[0]==='u'&&!geo.u){
+   // Bow the upholstered chair shell around the lumbar area.
+   const shell=mergeVertices(new RoundedBoxGeometry(1,1,1,2,.157))
+   const pos=shell.attributes.position
+   for(let j=0;j<pos.count;j++){
+     const x=pos.getX(j),y=pos.getY(j)
+     pos.setZ(j,pos.getZ(j)+x*x*2.7+.29*Math.cos((y+.09)*5.))
+   }
+   shell.computeVertexNormals()
+   geo.u=shell
+ }
  const glow=key.endsWith('!')
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
    key[0]==='g'?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
- if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?16:32,walk?10:16);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
+ if(key[0]==='h')geo.h=geo[key]
+ if(key[0]==='l')mat.side=T.DoubleSide
+ if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
  mesh.userData.ids=items.map(x=>x[2])
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=!glow;mesh.receiveShadow=!glow;root.add(mesh)
  }
  bins.clear()
  }
- return {put,box,ball,cyl,finish,rnd}
+ function relief(key,shapes,color,x,y,z){
+   const g=new T.ExtrudeGeometry(shapes,{depth:.013,bevelEnabled:false})
+   g.rotateY(Math.PI/2)
+   g.name=key
+   geo[key]=g
+   put(key,color,x,y,z,1,1,1)
+ }
+ return {put,box,ball,cyl,finish,rnd,relief}
 }
 export function slab(root,pts,y,height,color,holes=[]){
  const s=new T.Shape(pts.map(([x,z])=>new T.Vector2(x,-z)))

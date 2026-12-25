@@ -1,46 +1,37 @@
-import {leafyEdges,plantCells} from './sprays'
+import {leafyEdges} from './sprays'
 import * as T from 'three'
 
-// One geometry for foliage, from small groundcover to the tips of the cypresses.
-// Keep the lower branches darker even when shadow maps are scaled down.
-function foliage(root, env, rnd){
- const geometry=new T.IcosahedronGeometry(.5,1)
- const pos=geometry.attributes.position, colors=[]
- for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i)
-  const n=Math.sin(45*x+27*y+9*z)*.15
-  pos.setXYZ(i,x*(1+n),y*(1-n*.8),z*(1+n))
-  const v=.75+.62*y+n
-  colors.push(v,v,v*.95)
- }
- geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
- const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.96})
- material.onBeforeCompile=shader=>{
-  shader.uniforms.breezeTime=env.time
-  shader.uniforms.squall=env.rain
-  if(env.grain){
-   shader.uniforms.leafNoise=env.grain
-   shader.vertexShader='varying vec3 leafPos;\n'+shader.vertexShader.replace('#include <project_vertex>',`
-    leafPos=(instanceMatrix*vec4(position,1.)).xyz;
-    #include <project_vertex>`)
-   shader.fragmentShader='varying vec3 leafPos; uniform sampler2D leafNoise;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-    #include <color_fragment>
-    // Projections skewed through the crown stay attached during wind and orbit.
-    vec3 canopy=texture2D(leafNoise,(leafPos.xz+leafPos.y*vec2(.34,-.81))*.044).rgb;
-    float stipple=texture2D(leafNoise,(leafPos.xy+leafPos.z*vec2(-.8,.28))*.13).g;
-    float detail=.53*canopy.b+.28*stipple+.19*canopy.g;
-    if(detail<.435)discard;
-    float scatter=smoothstep(.33,.75,detail);
-    diffuseColor.rgb*=mix(vec3(.29,.41,.38),vec3(1.95,1.67,1.26),scatter);
-   `)
+// A small repeating relief pattern shared by every tapered branch.
+function branchMaterial(){
+ const mat=new T.MeshLambertMaterial({color:'#82725d'})
+ if(typeof document==='undefined')return mat
+ const canvas=document.createElement('canvas')
+ canvas.width=128;canvas.height=256
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#b8ad9f';ctx.fillRect(0,0,128,256)
+ let seed=4441
+ const next=()=> (seed=seed*16807%2147483647)/2147483647
+ for(let k=0;k<1150;k++){
+  const x=next()*128,y=next()*256,w=next()*1.7,h=4+next()*75
+  ctx.strokeStyle=k%3?'#3c322853':'#fff7dd88'
+  ctx.lineWidth=w
+  for(let offset of [0,-256]){
+   ctx.beginPath()
+   ctx.moveTo(x,y+offset)
+   ctx.quadraticCurveTo(x+next()*5-2.5,y+offset+h*.39,x+1,y+h+offset)
+   ctx.stroke()
   }
-  shader.vertexShader='uniform float breezeTime,squall;\n'+shader.vertexShader.replace(
-   '#include <begin_vertex>',`#include <begin_vertex>
-   vec3 anchor=instanceMatrix[3].xyz;
-   float phase=breezeTime*1.52+dot(anchor.xz,vec2(.34,.18));
-   float shift=(sin(phase)+.35*sin(phase*2.7))*(.007+squall*.015);
-   transformed.x+=shift*anchor.y*(position.y+.84)/length(instanceMatrix[0].xyz);`)
  }
+ mat.map=new T.CanvasTexture(canvas)
+ mat.map.colorSpace=T.SRGBColorSpace
+ mat.map.wrapT=T.RepeatWrapping
+ mat.map.repeat.y=2
+ return mat
+}
+
+// Only textured foliage casts shadows. No solid proxy can project through
+// the visible gaps in an irregular crown at low viewing angles.
+function foliage(root, env, rnd){
  const parts=[],tmp=new T.Object3D()
  function tuft(tint,x,y,z,w,h,d){
   tmp.position.set(x,y,z)
@@ -50,15 +41,6 @@ function foliage(root, env, rnd){
   parts.push([tmp.matrix.clone(),new T.Color(tint).multiplyScalar(.82+rnd()*.35)])
  }
  function finish(){
-  for(const cell of plantCells(parts,([m])=>[m.elements[12],m.elements[14]])){
-  const leaves=new T.InstancedMesh(geometry,material,cell.length)
-  cell.forEach(([matrix,c],i)=>{leaves.setMatrixAt(i,matrix.clone().scale(new T.Vector3(.58,.65,.58)));leaves.setColorAt(i,c.clone().multiplyScalar(.46))})
-  leaves.name='canopy'
-  leaves.receiveShadow=leaves.castShadow=true
-  leaves.computeBoundingSphere()
-  leaves.boundingSphere.radius+=.5
-  root.add(leaves)
-  }
   // Project the same crowns onto a small static canopy cover map. This
   // supplements the directional shadows with soft occlusion under the trees.
   if(typeof document!=='undefined'){
@@ -96,27 +78,41 @@ export function landscape(root,env,kit){
  const canopy=foliage(root,env,rnd)
  const {tuft}=canopy
  const pick=arr=>arr[Math.floor(rnd()*arr.length)]
- const woods=['#77923e','#8b9b42','#3d6c40','#5a8036','#a4a345','#996436']
+ const woods=['#576c44','#828952','#536a55','#64794b','#798054','#885939']
  const stone=['#62594e','#6d6960','#7e735f','#4b4a47']
  const wood='#a87645'
  // Keep crown radii clear of the tower slab, house roofs and pavilions.
  const sites=[[3,-10,17.95,14],[-33,12,11.5,8.5],[2,24,11.5,8.5],[37,-3,11.5,8.5]]
  const onPlot=(x,z,gap)=>sites.some(([u,v,w,d])=>Math.abs(x-u)<w+gap && Math.abs(z-v)<d+gap)
+ // Tapered, jointed boughs share a curved section and one draw call.
+ const limbs=[],up=new T.Vector3(0,1,0)
+ function limb(start,end,radius){
+  const axis=end.clone().sub(start)
+  const matrix=new T.Matrix4().compose(start.clone().lerp(end,.5),
+   new T.Quaternion().setFromUnitVectors(up,axis.clone().normalize()),
+   new T.Vector3(radius,axis.length()*1.04,radius))
+  limbs.push(matrix)
+ }
  function tree(x,z,h){
   if(onPlot(x,z,h*.47))return
   if(x>7&&x<17&&z> -8.7&&z< -6.6)return
   root.userData.trees.push([x,z,h*.0225])
-  const narrow=rnd()<.42
-  const leaf=narrow?pick(['#285239','#364d2a','#42683d']):pick(woods)
-  cyl('#5a422f',x,h*.28,z,h*.045,h*.56,h*.045)
+  const narrow=rnd()<.26
+  const leaf=narrow?pick(['#42634b','#4a6138','#59774f']):pick(woods)
+  const foot=new T.Vector3(x,-.025,z)
+  const fork=new T.Vector3(x,h*.34,z)
+  const crown=new T.Vector3(x+.032*h*Math.cos(x),h*.81,z+.033*h*Math.sin(z))
+  limb(foot,fork,h*.0225)
+  limb(fork,crown,h*.016)
   const count=narrow?6:9
   for(let i=0;i<count;i++){
    const a=i*2.4+rnd()*.55,t=i/count
-   const spread=h*(narrow?.045:.215)*(1-t*.58)
-   const size=h*(narrow?.28-.15*t:.32+rnd()*.105)
-   tuft(leaf,x+Math.cos(a)*spread,h*(narrow?.285+t*.72:.52+t*.37),z+Math.sin(a)*spread,size,size*(narrow?1.82:.92),size)
+   const spread=h*(narrow?.078:.248)*(1-t*.52)
+   const size=h*(narrow?.27-.07*t:.274+rnd()*.123)
+   const tip=new T.Vector3(x+Math.cos(a)*spread,h*(narrow?.39+t*.6:.56+t*.34),z+Math.sin(a)*spread)
+   limb(fork.clone().lerp(crown,t*.79),tip,h*(.011-.005*t))
+   tuft(leaf,tip.x,tip.y,tip.z,size,size*(narrow?1.34:.82),size)
   }
-  if(!narrow)for(let k of [-1,1])cyl('#574033',x+k*h*.062,h*.41,z,.12,h*.31,.12,0,0,-k*.53)
  }
  for(let x of [-11,-4,4,11,16,29,34,41,46]){
   tree(x,13.2,4.6)
@@ -181,24 +177,29 @@ export function landscape(root,env,kit){
   cyl('#624433',x,-.19,z,.32,1.52,.32)
   cyl('#dfca9a',x,.53,z,.36,.15,.36)
  }
- for(let x of [-16.35,16,24.5])for(let z=-24;z<33;z+=.92){
+ for(let x of [-16.35,16,24.5])for(let z=-24;z<33;z+=.72+rnd()*.93){
   if(onPlot(x,z,.8)||Math.abs(z-9)<3.3||x<0&&z>23)continue
-  tuft('#617632',x,.36,z,1.3,.74+rnd()*.25,1.4)
-  if(rnd()<.55)tuft(pick(['#e4b958','#cf634f','#fcebd6']),x+.32,.76,z,.4,.32,.5)
+  const clump=Math.sin(z*.79+x)+.6*Math.cos(z*1.52)
+  if(clump<-.48)continue
+  const w=.43+rnd()*.61,h=.23+Math.max(0,clump)*.33
+  for(let i=0;i<2;i++){
+   const X=x+(rnd()-.5)*.51,Z=z+(i-.5)*.52
+   tuft(pick(['#58724d','#8e9746','#6b7b37','#ad9253']),X,h*.43,Z,w,h,w*.92)
+   if(rnd()<.28)tuft(pick(['#e4b958','#b16653','#fcebd6']),X+.09,h*.93,Z,.18,.13,.17)
+  }
  }
  // Deliberate vertical accents outside the three rear terraces.
  for(const [x,z] of [[-40,1],[-34,1],[-28,1],[-5,35],[1,35],[7,35],[30,-15],[36,-15],[42,-15]]){
   tree(x,z,4.2+rnd()*.8)
  }
- // Tapered, jointed boughs share a six-sided section and one draw call.
- const limbs=[],up=new T.Vector3(0,1,0)
- function limb(start,end,radius){
-  const axis=end.clone().sub(start)
-  const matrix=new T.Matrix4().compose(start.clone().lerp(end,.5),
-   new T.Quaternion().setFromUnitVectors(up,axis.clone().normalize()),
-   new T.Vector3(radius,axis.length()*1.04,radius))
-  limbs.push(matrix)
- }
+ // Woodlot branches terminate inside the crown. Leave their hidden caps
+ // open and keep their collars aligned along the main stem.
+ const timber=branchMaterial()
+ const woodland=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,8,1,true),timber,limbs.length)
+ limbs.forEach((m,i)=>woodland.setMatrixAt(i,m))
+ woodland.castShadow=woodland.receiveShadow=true
+ root.add(woodland)
+ limbs.length=0
  // Lean into the light above the curb. Keep stems on the verge and branches
  // above pedestrian height, even at their lowest point.
  function arch(x,z,dx,dz,h){
@@ -209,7 +210,7 @@ export function landscape(root,env,kit){
   const stem=new T.Vector3(x+dx*.79,h*.57,z+dz*.79)
   limb(base,fork,.21)
   limb(fork,stem,.19)
-  const leaves=pick(['#728736','#47662c','#6d7735','#466332'])
+  const leaves=pick(['#707e47','#4d6144','#737949','#526642'])
   for(let i=0;i<6;i++){
    const angle=i*2.39+x+z*.37,across=Math.sin(angle)*2.1
    const reach=1.96+Math.cos(angle)*1.58
@@ -223,24 +224,23 @@ export function landscape(root,env,kit){
    twig.z+=Math.sin(angle)*.29
    limb(elbow,twig,.083)
    limb(twig,tip,.055)
-   const offshoot=tip.clone().add(new T.Vector3(-.6*Math.sin(angle),-.21,.56*Math.cos(angle)))
-   limb(twig,offshoot,.037)
    for(let j=0;j<3;j++){
     const a=angle+j*2.09
-    const width=1.55+rnd()*.97
-    tuft(j===1?'#647e39':leaves,tip.x+.57*Math.sin(a),tip.y+.22*j,
-     tip.z+.58*Math.cos(a),width,1.3+rnd()*.67,width*.89)
+    const width=1.49+rnd()*.95
+    const shoot=tip.clone().add(new T.Vector3(.57*Math.sin(a),.22*j,.58*Math.cos(a)))
+    limb(j===0?twig:tip,shoot,.033)
+    tuft(j===1?'#546843':leaves,shoot.x,shoot.y,shoot.z,width,1.05+rnd()*.75,width*.93)
    }
   }
   for(let i=0;i<7;i++){
    const a=i*2.4
    ball(pick(stone),x+.54*Math.cos(a),.052,z+.54*Math.sin(a),.23+rnd()*.47,.35,.47,a,.21)
-   tuft(pick(['#404d22','#596532','#879543']),x+.74*Math.cos(a),.31,z+.74*Math.sin(a),.76,.62+rnd()*.42,.75)
+   tuft(pick(['#404d22','#596532','#879543']),x+.74*Math.cos(a),.17,z+.74*Math.sin(a),.71,.29+rnd()*.4,.66)
   }
  }
  for(const x of [-14,-6,2,9,16,27,34,41])arch(x,-30.83,0,1,5.9+rnd()*2.2)
- for(const z of [14.2,21,28.2,34])arch(19.2,z,1,0,5.4+rnd()*1.76)
- for(const z of [16.7,24,32])arch(24.86,z,-1,0,6.2+rnd()*1.55)
+ for(const z of [14.2,22.7,30.9])arch(19.16+.29*Math.sin(z),z,1,0,5.7+rnd()*1.92)
+ for(const z of [17.8,25.9,34.8])arch(24.99+.25*Math.cos(z),z,-1,0,5.5+rnd()*2.2)
  // Small asymmetric multi-stem olive trees alternate with flowering beds.
  // All planting stays inside the same collision volumes as its stone base.
  for(const [index,[x,z,r]] of courtyard.entries()){
@@ -273,15 +273,33 @@ export function landscape(root,env,kit){
    const tip=new T.Vector3(x+r*.66*Math.cos(a+.24),1.56+j*.19+rnd()*.21,z+r*.66*Math.sin(a+.24))
    limb(knot,bend,.046)
    limb(bend,tip,.029)
-   for(let i=0;i<4;i++){
-    const b=a+i*2.4
-    tuft(pick(index===3?['#8d4232','#b4663f']:['#68804a','#869952','#bbc07a','#496837']),
-     tip.x+.23*Math.cos(b),tip.y+.085*i,tip.z+.23*Math.sin(b),.67,.53,.63)
+   for(let i=0;i<3;i++){
+    const b=a+i*2.39
+    const end=tip.clone().add(new T.Vector3((.18+rnd()*.21)*Math.cos(b),.08+rnd()*.28,.31*Math.sin(b)))
+    const side=tip.clone().lerp(end,.61)
+    side.y-=.063
+    limb(tip,side,.017)
+    limb(side,end,.011)
+    const lateral=side.clone().add(new T.Vector3(.13*Math.sin(b),.15,-.13*Math.cos(b)))
+    limb(side,lateral,.009)
+    const olive=index===3?['#854830','#985737']:['#536644','#607256','#848960','#405635']
+    tuft(pick(olive),end.x,end.y,end.z,.64,.51,.55)
+    tuft(pick(olive),lateral.x,lateral.y,lateral.z,.34,.29,.37)
    }
   }
  }
  for(const z of [-17,-10.7,-3.15,3.8])arch(24.86,z,-1,0,5.25+rnd()*1.04)
- const bark=new T.InstancedMesh(new T.CylinderGeometry(.63,1,1,6),new T.MeshStandardMaterial({color:'#594032',roughness:1}),limbs.length)
+ // Bow each section between its attachment points. The end rings stay
+ // centred on the joints so neighbouring branches still meet.
+ const section=new T.CylinderGeometry(.61,1,1,7,3)
+ const pos=section.attributes.position
+ for(let i=0;i<pos.count;i++){
+   const t=pos.getY(i)+.5
+   pos.setX(i,pos.getX(i)+1.62*t*(1-t))
+   pos.setZ(i,pos.getZ(i)+.18*Math.sin(t*Math.PI*2))
+ }
+ section.computeVertexNormals()
+ const bark=new T.InstancedMesh(section,timber,limbs.length)
  limbs.forEach((m,i)=>bark.setMatrixAt(i,m))
  bark.castShadow=bark.receiveShadow=true
  root.add(bark)

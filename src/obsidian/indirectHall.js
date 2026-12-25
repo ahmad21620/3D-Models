@@ -1,0 +1,50 @@
+import {rise} from './plans'
+
+// Analytical fields around the tread lights, landing recesses and lift banks.
+// Measured in building coordinates so the falloff follows the camera across floors.
+export function indirectHall(root,level,time){
+ root.traverse(mesh=>{
+   const m=mesh.material
+   if(!m?.isMeshStandardMaterial)return
+   const prior=m.onBeforeCompile,key=m.customProgramCacheKey()
+   m.customProgramCacheKey=()=>key+'-concourse'
+   m.onBeforeCompile=function(s,r){
+     prior.call(this,s,r)
+     s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||3.75]}
+     s.uniforms.hallDay={value:level===0?0:[.65,1,.69,.06][time]}
+     s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`
+       #include <project_vertex>
+       #ifdef USE_INSTANCING
+         site=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+       #else
+         site=(modelMatrix*vec4(transformed,1.)).xyz;
+       #endif`)
+     s.fragmentShader='varying vec3 site; uniform vec2 shaftRise; uniform float hallDay;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       float x=site.x-(site.x<24.55?9.7:39.4);
+       float z=site.z;
+       float a=abs(x);
+       float wall=abs(a-2.27);
+       vec3 warm=vec3(1.,.61,.3);
+       vec3 tint=vec3(.16,.108,.073);
+       if(a<2.32&&z>8.1&&z<18.02){
+         float floorH=site.y<0.?shaftRise.x:shaftRise.y;
+         float tread=clamp(13.*(17.9-z)/6.7,.5,12.5);
+         float stepN=3.*floor((tread+1.)/3.)+.5;
+         float h=floorH*(x<0.?stepN/26.:1.-stepN/26.)-(site.y<0.?floorH:0.);
+         vec3 delta=vec3(wall,site.y-h-.385,z-17.9+stepN*6.7/13.);
+         tint+=warm*(.34*exp(-wall*.81)+.62/(.22+dot(delta,delta)*6.));
+         tint+=warm*.44*exp(-abs(z-8.28)*1.8);
+       }else{
+         float edge=abs(abs(z-13.)-1.95);
+         float pool=exp(-abs(a-2.63)*1.36-max(0.,edge-1.)*2.);
+         tint+=warm*(.58*pool+.39*exp(-abs(z-18.1)-a*.35));
+         float windowDist=max(0.,min(min(z,site.x),47.-site.x*.471-z));
+         tint+=vec3(.28,.44,.69)*hallDay*exp(-windowDist*.31);
+         float lintel=exp(-abs(site.y-3.1)*2.1);
+         tint+=warm*.26*lintel;
+       }
+       outgoingLight=outgoingLight*.78+diffuseColor.rgb*tint;
+       #include <opaque_fragment>`)
+   }
+ })
+}

@@ -72,7 +72,7 @@ register(2,['#958571','#b2a390'])
 register(3,tones)
 register(4,[gold,'#ba9975','#dab991'])
 register(5,[ink,black,'#364944','#625f59','#313d42'])
-register(6,['#bdad94','#d7cdbb','#77756d','#a59176','#b3aa99','#a58f78','#bea17f'])
+register(6,['#b7aa93','#b5a48c','#ae9880','#827c71','#bdad94','#d7cdbb','#77756d','#a59176','#b3aa99','#a58f78','#bea17f'])
 register(7,['#456238','#71843c','#364e35','#6a8056'])
 
 const vertex=`
@@ -123,7 +123,9 @@ const color=`
    finishRough=.46-.16*grainHeight;
  }else if(kind==2.||kind==3.){
    grainHeight=kind==2.?detail.g*.75:detail.b;
-   diffuseColor.rgb*=1.+grainHeight*.94;
+   vec2 weave=plane*vec2(210.,248.);
+   float fade=1.-smoothstep(.25,.65,max(fwidth(weave.x),fwidth(weave.y)));
+   diffuseColor.rgb*=(1.+grainHeight*.81)*(1.+fade*.12*sin(weave.x*6.28)*sin(weave.y*6.28));
    finishRough=.91;
  }else if(kind==4.||kind==5.){
    grainHeight=detail.b*.09;
@@ -131,10 +133,15 @@ const color=`
    finishRough=kind==4.?.26:.39;
  }else if(kind==6.){
    grainHeight=detail.a;
-   diffuseColor.rgb*=.88+grainHeight*.49;
+   diffuseColor.rgb*=.79+grainHeight*.67;
    if(facing.y>.9){
-      vec2 edge=abs(fract(plane/vec2(1.2,.6))-.5);
-      diffuseColor.rgb*=1.-.24*smoothstep(.494,.5,max(edge.x,edge.y));
+      vec2 p=plane/vec2(1.2,.6);
+      vec2 edge=abs(fract(p)-.5);
+      float aa=max(.002,max(fwidth(p.x),fwidth(p.y)));
+      float grout=smoothstep(.494-aa*.5,.499+aa*.5,max(edge.x,edge.y))/(1.+aa*10.);
+      float slab=fract(dot(floor(p),vec2(.371,.61)));
+      diffuseColor.rgb*=(.87+.2*slab)*(1.-.48*grout);
+      grainHeight-=grout*.45;
    }
    finishRough=.52;
  }else if(kind==7.){
@@ -153,7 +160,7 @@ const bump=`
  vec3 uGrad=cross(dySurface,normal),vGrad=cross(normal,dxSurface);
  float denom=dot(dxSurface,uGrad);
  vec3 slope=uGrad*dFdx(grainHeight)+vGrad*dFdy(grainHeight);
- float relief=kind==2.?.0021:.00082;
+ float relief=kind==2.?.0019:kind==6.?.00126:.00082;
  normal=normalize(normal-clamp(slope*(sign(denom)*relief/max(abs(denom),1.e-9)),vec3(-.25),vec3(.25)));
 `
 const sheen=`

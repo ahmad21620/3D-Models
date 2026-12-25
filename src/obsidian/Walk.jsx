@@ -1,3 +1,6 @@
+import {indirectHall} from './indirectHall'
+import {concourse,stairDetails} from './atrium'
+import {visibleRooms} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
@@ -19,6 +22,7 @@ import {clamp} from '../model'
 function shaft(base){
  const r=new T.Group(),k=kit(r),H=halfStair(base)
  const b=k.box
+ stairDetails(k,H)
  const glow=new T.BufferGeometry(),points=[]
  b('#b7aa93',0,H-.1,9.66,4.76,.2,3.14)
  b('#a59176',0,H+1,8.14,4.76,2*H+3,.22)
@@ -32,9 +36,9 @@ function shaft(base){
  b(ink,s*.09,y+.46,z,.044,.94,.045)
  b(gold,s*.09,y+.95,z,.088,.07,.55,0,-s*Math.atan(H/6.7))
  if(j%3===0){
-   b('#493c2d',s*2.257,y+.46,z,.05,.128,.49)
-   b('!#ffde9b',s*2.228,y+.46,z,.028,.074,.405)
-   points.push(s*2.204,y+.41,z)
+   b('#493c2d',s*2.23,y+.46,z,.05,.128,.49)
+   b('!#ffde9b',s*2.188,y+.46,z,.028,.074,.405)
+   points.push(s*2.144,y+.41,z)
  }
  }
  }
@@ -57,32 +61,33 @@ function shaft(base){
  r.add(new T.Points(glow,wash))
  k.finish();return r
 }
-function hallway(i,scene,book,time){
+export function hallway(i,scene,book,time,archive=false){
  const g=new T.Group(),k=kit(g),b=k.box,points=outline(i)
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
- s.holes.push(...stairOpenings())
+ if(h?i<6:i>0)s.holes.push(...stairOpenings())
  const floor=new T.Mesh(new T.ShapeGeometry(s).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
  floor.position.y=h;floor.receiveShadow=true;g.add(floor)
  }
- for(let x=2;x<(i===1||i===2?42:69);x+=4)for(let z=2;z<47-.471*x;z+=4)if(!(z>=8&&z<=18&&cores.some(cx=>Math.abs(cx-x)<3)))b('!#fff0c8',x,3.22,z,2.38,.043,.144)
+ concourse(g,k,i)
  for(const x of cores){
  for(let j of [i-1,i]){
- if(j<0||j>5)continue
+ if(j<0||j>5||(archive&&j<i))continue
  const stairs=shaft(j);stairs.position.set(x,j===i?0:-halfStair(j)*2,0);g.add(stairs)
  }
- const cap=i<6?halfStair(i)*2+3.25:3.25
- b('#d5c9b0',x,cap,13,4.86,.19,10.12)
+ const cap=archive&&i<6?halfStair(i)*2:i<6?halfStair(i)*2+3.25:3.25
+ if(!archive||i===6)b('#d5c9b0',x,cap,13,4.86,.19,10.12)
  b('#ae9880',x,cap/2,8.05,4.86,cap,.18)
  for(let s of [-1,1])b('#a58f78',x+s*2.42,cap/2,13,.18,cap,9.86)
- if(i<6)b('#bdad94',x,cap-3.25,18.86,4.9,.13,2.1)
- if(i<6)b('#b5a48c',x,cap-1.6,19.93,4.9,3.38,.2)
- plaque(g,levels[i]+'  /  Stairs',x,2.89,17.92,1.92)
+ if(i<6&&!archive)b('#bdad94',x,cap-3.25,18.86,4.9,.13,2.1)
+ if(i<6&&!archive)b('#b5a48c',x,cap-1.6,19.93,4.9,3.38,.2)
+
 
  if(i===6||i===0)b(ink,x+(i===6?-1.15:1.15),1.6,17.93,2.31,3.29,.1)
  }
  k.finish();scene.add(g)
  texture(g)
+ indirectHall(g,i,time)
  g.userData.rooms=[]
  for(const q of plans[i]){
    const data=book[q.key]||presets[q.key],group=new T.Group()
@@ -95,9 +100,9 @@ function hallway(i,scene,book,time){
    g.add(group)
    const bounds=new T.Box3().setFromObject(group)
    const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
-   g.userData.rooms.push({q,group,bounds,door:aperture(1,q.d/2),window:aperture(q.w/2,-q.d/2)})
+   g.userData.rooms.push({q,group,bounds,contents:room.children.filter(m=>m.userData.interiorContents),door:aperture(1,q.d/2),window:aperture(q.w/2,-q.d/2)})
  }
- const shell=structure(i,book)
+ const shell=structure(i,book,archive)
  g.userData.shell=shell
  g.add(shell)
  return g
@@ -116,9 +121,9 @@ export function Walk({path,go,studio}){
  let surface
  try{surface=setup(el)}catch{fail(true);return}
  const {scene,renderer,sky,sun,light}=surface
- const camera=new T.PerspectiveCamera(73,1,.055,1000),keys=new Set(),pos=p.current
+ const camera=new T.PerspectiveCamera(73,1,.105,1000),keys=new Set(),pos=p.current
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
- const lens=makeLens(renderer)
+ const lens=makeLens(renderer,true)
  const crop=portalScissor()
  let windowVisible=false,lastRoom,lastStatus,lastSide
  const frustum=new T.Frustum(),vp=new T.Matrix4()
@@ -166,10 +171,7 @@ export function Walk({path,go,studio}){
  // occlude all other storeys except at a stair opening, which has its own shaft.
  const sealed=current>=3&&current<=5&&!pos.flight&&!renderer.shadowMap.needsUpdate
  for(const part of world.userData.shell.children)part.visible=!sealed||part.position.y===0
- for(const room of rooms){
-   room.group.visible=renderer.shadowMap.needsUpdate||room.q===q||seesHall&&frustum.intersectsBox(room.bounds)
-   room.group.children[0].renderOrder=room.q===q?-1:0
- }
+ visibleRooms(world,pos,frustum,q,enclosed,seesHall,renderer.shadowMap.needsUpdate)
  lens.draw(scene,camera,true,0,target=>{
    if(current===0||!seesDistrict)return
    if(enclosed&&!crop(target,vp,seesHall&&enclosed.door,windowVisible&&enclosed.window))return

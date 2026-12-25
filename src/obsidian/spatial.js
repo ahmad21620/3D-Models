@@ -1,3 +1,4 @@
+import {joinery} from './joinery'
 import * as T from 'three'
 import {contact,texture} from './finish'
 import {kit,slab,PI,V} from './model'
@@ -101,38 +102,18 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false){
  }
  if(q.type!=='garage'&&q.type!=='bike'){
  k.box(q.type==='office'?'#958571':'#b2a390',0,.045,0,q.w*.77,.023,q.d*.71)
- for(let j=0;j<Math.floor(q.d/.116);j++)k.box(j%2?'#97643d':'#623a24',W-.155,1.64,j*.116-D+.06,.07,3.22,.094)
  }
- items?.forEach(o=>object(k,o))
- if(walk){
-   k.box('#e2d9bf',0,3.3,0,q.w,.11,q.d)
-   // Flush acoustic ceiling with a dark perimeter reveal and two return-air slots.
-   for(const side of [-1,1]){
-     k.box(ink,side*(W-.19),3.225,0,.079,.023,q.d-.16)
-     k.box('#ad9b81',0,3.225,side*(D-.115),q.w-.32,.024,.048)
-   }
-   const columns=Math.max(2,Math.round(q.w/1.26)),rows=Math.max(2,Math.round(q.d/1.26))
-   for(let j=1;j<columns;j++)k.box('#a69c89',j*q.w/columns-W,3.24,0,.011,.014,q.d-.22)
-   for(let j=1;j<rows;j++)k.box('#a69c89',0,3.24,j*q.d/rows-D,q.w-.39,.014,.011)
-   for(const side of [-1,1]){
-     const x=side*W*.61,Z=D-.56,len=Math.min(1.156,q.w*.27)
-     k.box('#c3b9a5',x,3.226,Z,len+.063,.027,.194)
-     k.box(ink,x,3.208,Z,len,.014,.154)
-     for(let j=-2;j<=2;j++)k.box('#acaa9d',x,3.198,Z+.029*j,len,.02,.012)
-     k.cyl(ink,x,3.224,-D+.57,.137,.025,.137)
-     k.cyl('#ad9b81',x,3.209,-D+.57,.109,.011,.109)
-     k.cyl('#ccb890',x,3.203,-D+.57,.079,.005,.079)
-   }
-   for(let z=-D+1;z<D-.25;z+=1.65){
-     k.box('#58463a',-W+.146,1.65,z,.019,3.12,.025)
-     k.box('#b29767',-W+.157,1.65,z,.009,3.12,.008)
-   }
+ joinery(k,q,walk)
+ k.finish()
+ if(items){
+   // Furniture can be culled independently of the portal, walls and ceiling.
+   const first=r.children.length
+   const furnishings=kit(r,walk)
+   for(const o of items)object(furnishings,o)
+   furnishings.finish()
+   for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
- if(!q.open&&q.type!=='garage'&&q.type!=='bike'){
- k.box('#6a533d',W-.19,3.065,0,.125,.23,q.d)
- k.box('!#ffdfaa',W-.201,2.95,0,.13,.025,q.d)
- }
- k.finish();texture(r);if(items)contact(r,q,items,walk)
+ texture(r);if(items)contact(r,q,items,walk)
  return r
 }
 

@@ -25,11 +25,12 @@ export function contact(root,q,items,walk=false){
    ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore()
  }
  if(o.t==='chair'){
-   pool(0,0,.37,.37,.51)
-   for(let j=0;j<5;j++)pool(Math.sin(j*Math.PI*.4)*.235,Math.cos(j*Math.PI*.4)*.235,.11,.08,.8)
+   pool(0,0,.43,.43,.67)
+   for(let j=0;j<5;j++)pool(Math.sin(j*Math.PI*.4)*.235,Math.cos(j*Math.PI*.4)*.235,.135,.105,.91)
  }else if(o.t==='table'||o.t==='coffee'){
    for(let i of [-1,1])pool(i*w*.31,0,d*.42,d*.42,.88)
  }else if(['sofa','arm','desk','bench','bar'].includes(o.t)){
+     if(o.t!=='desk')for(const side of [-1,1])pool(side*w*.24,0,w*.45,d*.72,.57)
    for(let i of [-1,1])for(let j of [-1,1])pool(i*w*.417,j*d*.39,.115,.115,.74)
  }else pool(0,0,w*.64,d*.64,.7)
  ctx.scale(w*.75+.11,d*.69+.13)

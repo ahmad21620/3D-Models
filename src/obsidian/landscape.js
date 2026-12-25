@@ -268,7 +268,7 @@ export function landscape(surface,root,env){
       m.material=m.name==='asphalt'?roads:groundMaterial(false,env,mirror)
       m.castShadow=false
     }
-    if(m.parent===root && m.name!=='canopy')m.userData.skipMirror=true
+    if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays')m.userData.skipMirror=true
   })
   // Only the static village casts into this cached directional shadow map.
   renderer.shadowMap.autoUpdate=false

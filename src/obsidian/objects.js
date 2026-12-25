@@ -96,8 +96,9 @@ export function object(k,o,lod=0){
  cy(ink,0,.244,0,.067,.314,.067)
  round(fabric,0,.472,0,.49,.108,.48)
  b(ink,0,.43,-.02,.43,.045,.422)
- round(ink,0,.756,-.235,.47,.51,.061,0,-.12)
- round(fabric,0,.77,-.204,.435,.461,.062,0,-.12)
+ const back=lod?round:make('u')
+ back(ink,0,.756,-.235,.47,.51,.061,0,-.12)
+ back(fabric,0,.77,-.204,.435,.461,.062,0,-.12)
  if(lod)return
  cy('#625f59',0,.312,0,.048,.145,.048)
  cy(ink,0,.184,0,.081,.156,.081)
@@ -119,14 +120,31 @@ export function object(k,o,lod=0){
    cy(ink,.235*ux,.089,.235*uz,.044,.058,.044)
    for(let side of [-1,1])cy(black,.235*ux+side*.017*uz,.041,.235*uz-side*.017*ux,.075,.029,.075,R,0,PI/2)
  }
- for(let i=-6;i<=6;i++)b('#364944',.028*i,.784,-.268,.012,.392,.015,0,-.12)
+ for(let i=-6;i<=6;i++)b('#364944',.028*i,.784,-.269+.00059*i*i,.012,.392,.015,0,-.12)
  round(ink,0,.682,-.278,.4,.053,.035,0,-.12)
  }else if(t==='arm'||t==='sofa'||t==='bench'){
  foot(.24);round(fabric,0,.3,0,w,.26,d)
+ if(t==='bench'&&!lod){
+   round('#5c3b28',0,.227,0,w+.022,.137,d+.027)
+   for(let j=-2;j<=2;j++){
+     round(fabric,j*w/5,.396,0,w/5-.007,.114,d+.012)
+     b(gold,j*w/5,.223,d/2+.016,w/5-.035,.008,.01)
+   }
+   for(const i of [-1,1]){
+     b(ink,i*w*.417,.111,0,.084,.173,d-.045)
+     b(gold,i*w*.417,.082,0,.089,.02,d-.023)
+   }
+ }
  if(t!=='bench'){
  round(fabric,0,.584,-.345,w,.545,.19,0,-.085)
  for(let i of [-1,1]){round(fabric,i*(w/2-.071),.49,0,.142,.32,.82);round(fabric,i*(w-.31)/4,.45,.05,(w-.325)/2,.118,.625)}
- if(!lod)bl(tones[((o.color||0)+2)%6],w*.26,.66,-.114,.397,.38,.185,.12,-.3,-.25)
+ if(!lod&&t==='sofa'){
+   for(const j of [-1,1]){
+     round(fabric,j*.447,.712,-.186,.875,.475,.179,0,-.16)
+     round(tones[((o.color||0)+1)%6],j*.697,.671,.042,.417,.381,.124,j*.22,-.19,j*.27)
+   }
+   b(gold,0,.21,.438,1.973,.013,.012)
+ }else if(!lod)bl(tones[((o.color||0)+2)%6],w*.26,.66,-.114,.397,.38,.185,.12,-.3,-.25)
  }
  }else if(t==='round'){
  cy(ink,0,.034,0,.5,.068,.5);cy(gold,0,.38,0,.1,.76,.1);cy(wood,0,.73,0,1,.06,1)
@@ -135,13 +153,27 @@ export function object(k,o,lod=0){
  cy('#9f7556',0,.424,0,.423,.025,.423)
  cy('#674230',0,.036,0,.381,.066,.381)
  if(lod||t==='tree'){
+   if(!lod)for(let j=0;j<20;j++){
+     const a=j*PI*.1
+     b('#97643d',Math.sin(a)*.207,.229,Math.cos(a)*.207,.023,.34,.018,a)
+   }
    const H=t==='tree'?1.86:1.04
    cy('#594a33',0,H*.5,0,.052,H,.052)
-   const count=lod?6:104
-   for(let i=0;i<count;i++){
-     const r=i*2.39,y=H*(.74+.54*(i%11)/11),q=.09+.36*(i%7)/7
-     if(!lod&&i%3===0)cy('#594a33',Math.sin(r)*q*.5,y-.23,Math.cos(r)*q*.5,.014,.56,.014,r,Math.atan(q/.46))
-     bl(['#456238','#71843c','#364e35','#6a8056'][i%4],Math.sin(r)*q,y,Math.cos(r)*q,lod?.4:.115,lod?.41:.24,lod?.4:.057,r,1.08+Math.sin(i)*.67)
+   const blade=make('l')
+   for(let j=0;j<(lod?6:14);j++){
+     const a=j*2.399,H0=.73+j*.072
+     const width=.27+.17*Math.sin(a*.41)**2
+     const height=.39+.175*Math.sin(a)**2
+     const u=Math.sin(a),v=Math.cos(a)
+     if(lod){bl('#456238',u*.23,1.56+j*.124,v*.23,.49,.59,.42);continue}
+     cy('#594a33',u*width*.5,H0+height*.5,v*width*.5,.02,Math.hypot(width,height),.02,a,Math.atan2(width,height))
+     for(let i=0;i<16;i++){
+       const phase=i*2.4+a,t=.26+.74*i/15
+       const r=.075+.04*Math.cos(i)
+       blade(['#456238','#71843c','#364e35','#6a8056'][(j+i)%4],
+         u*width*t+Math.sin(phase)*r,H0+height*t+.038,v*width*t+Math.cos(phase)*r,
+         .074+.046*Math.sin(phase)**2,.18+.08*Math.cos(i*.47)**2,.097,phase,1.14+.53*Math.cos(i),.31*Math.sin(i))
+     }
    }
  }else{
    // Arc each frond from the shared stem, using the same tagged geometry as the leaves.
@@ -155,7 +187,7 @@ export function object(k,o,lod=0){
        cy('#71843c',u*rad,y,v*rad,.008,reach*.15+.075,.008,a,Math.PI/2-.6*Math.cos(Math.PI*t))
        for(let sign of [-1,1]){
          const len=.21-.12*t+.03*Math.sin(i+j)
-         bl(col,u*(rad+.031)+sign*v*len*.37,y-.046,v*(rad+.031)-sign*u*len*.37,.036,len,.012,a+sign*1.22,2.1-.29*t)
+         make('l')(col,u*(rad+.031)+sign*v*len*.37,y-.046,v*(rad+.031)-sign*u*len*.37,.036,len,.012,a+sign*1.22,2.1-.29*t)
        }
      }
    }
@@ -170,7 +202,7 @@ export function object(k,o,lod=0){
  for(let X of [-.54,.54]){cy(ink,X,.34,0,.66,.065,.66,0,PI/2);cy('#aaa79b',X,.34,0,.56,.07,.56,0,PI/2)}
  b(fabric,0,.56,0,1,.1,.08);b(ink,.5,.71,0,.08,.72,.07);b(ink,.5,1.03,0,.06,.06,.55);b(ink,-.24,.68,0,.08,.56,.07);b(ink,-.24,.95,0,.28,.08,.15)
  }else if(t==='car'){
- b(fabric,0,.54,0,1.93,.62,4.12);b('#313d42',0,1.02,-.16,1.72,.59,2.37)
+ round(fabric,0,.54,0,1.93,.62,4.12);round('#313d42',0,1.02,-.16,1.72,.59,2.37)
  b(fabric,0,1.35,-.21,1.72,.096,2.2)
  for(let i of [-1,1]){b('!#ffe8b5',i*.66,.74,2.06,.46,.126,.03);for(let j of [-1,1])cy(black,i*.89,.33,j*1.35,.648,.22,.648,0,0,PI/2)}
  }else if(t==='art'){

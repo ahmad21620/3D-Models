@@ -9,13 +9,15 @@ import {presets} from './project'
 // Reuse the footprint and room placements on every storey. The active
 // level supplies its own floor, walls and furniture. The other storeys
 // remain in the scene when seen from the grounds or through the windows.
-export function structure(level,book){
+export function structure(level,book,archive=false){
  const shell=new T.Group()
  for(let i=level===0?0:1;i<(level===0?1:rise.length);i++){
+   if(archive&&i!==level)continue
    const part=new T.Group(),k=kit(part,true),points=outline(i)
    const height=(rise[i+1]??(rise[i]+3.78))-rise[i]
    part.position.y=rise[i]-rise[level]
    const top=i===6
+   if(archive)slab(part,points,-.178,.17,'#827c71',i?stairOpenings():[])
    if(i!==level){
      slab(part,points,-.18,.18,'#827c71',stairOpenings())
      if(i>0){

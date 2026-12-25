@@ -22,6 +22,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  Object.assign(sun.shadow.camera,{left:-72,right:72,top:72,bottom:-72,near:.5,far:195})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015
+ env.dayGain={value:[.78,1,.75,.115][time]}
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
@@ -43,11 +44,18 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      renderer.shadowMap.needsUpdate=first
      renderer.autoClear=true
      frame.beforeRender()
-     renderer.setRenderTarget(target)
+     renderer.setRenderTarget(target.canvasPass?null:target)
+     if(target.canvasPass&&target.scissorTest){
+       const ratio=renderer.getPixelRatio()
+       const {x,y,z,w}=target.scissor
+       renderer.setScissor(x/ratio,y/ratio,z/ratio,w/ratio)
+       renderer.setScissorTest(true)
+     }
      renderer.autoClear=!keepDepth
      renderer.render(scene,view)
      first=false
    }finally{
+     if(target.canvasPass)renderer.setScissorTest(false)
      renderer.autoClear=clear
      renderer.setRenderTarget(old)
      renderer.shadowMap.needsUpdate=pending

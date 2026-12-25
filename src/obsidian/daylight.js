@@ -1,3 +1,4 @@
+import {bounce} from './bounce'
 import * as T from 'three'
 
 // Project the actual mullion spacing into room coordinates. This works
@@ -19,19 +20,43 @@ export function daylight(root,q,time,walking=false,lights=[]){
    colors.push(l?new T.Color('#ffb976').lerp(new T.Color('#c9e6ff'),(l.k-2000)/4500):new T.Color())
    aim.push(l?new T.Vector3(Math.tan(l.a*Math.PI/180),-1,Math.tan((l.pitch||0)*Math.PI/180)).normalize():new T.Vector3())
  }
+ let indirect
  root.traverse(mesh=>{
    const mat=mesh.material
    if(!mat?.isMeshStandardMaterial)return
    if(mat.userData.sunHour){
      mat.userData.sunHour.value=time
+     if(!indirect){
+       indirect=mat.userData.transfer
+       indirect.value.dispose()
+       indirect.value=bounce(q,lamps,bulbs,colors,time,hasGlass)
+     }
      return
    }
+   if(!indirect){
+     indirect={value:bounce(q,lamps,bulbs,colors,time,hasGlass)}
+     mat.addEventListener('dispose',()=>indirect.value.dispose())
+   }
    mat.userData.sunHour=daylightHour
+   mat.userData.transfer=indirect
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-   mat.customProgramCacheKey=()=>key+'-daylit'
+   mat.customProgramCacheKey=()=>key+(walking?'-baked':'-daylit')
    mat.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
-     Object.assign(s.uniforms,{bulbs:{value:bulbs},bulbColor:{value:colors},aim:{value:aim},lampCount:{value:lamps.length},roomOrigin:{value:origin},roomTurn:{value:rotation},
+     if(walking){
+       // The enclosed rooms already have aperture and luminaire fields.
+       // Avoid a second full PBR evaluation and PCF sun lookup behind the roof.
+       const start=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
+       const end=s.fragmentShader.indexOf('#include <opaque_fragment>',start)
+       if(start!==-1&&end>start)s.fragmentShader=s.fragmentShader.slice(0,start)+`
+         vec3 facingWorld=inverseTransformDirection(normal,viewMatrix);
+         float skyWeight=.5+.5*facingWorld.y;
+         vec3 indirect=mix(vec3(.19,.137,.097),vec3(.43,.48,.54),skyWeight);
+         float factor=sunHour<.5?1.06:sunHour<1.5?1.32:sunHour<2.5?.96:.32;
+         vec3 outgoingLight=diffuseColor.rgb*indirect*factor*(1.-.52*finishMetal);
+       `+s.fragmentShader.slice(end)
+     }
+     Object.assign(s.uniforms,{irradianceMap:indirect,bulbs:{value:bulbs},bulbColor:{value:colors},aim:{value:aim},lampCount:{value:lamps.length},roomOrigin:{value:origin},roomTurn:{value:rotation},
        roomSpan:{value:span},sunHour:daylightHour,glazed:{value:+hasGlass}})
      s.vertexShader='varying vec3 daylightPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
@@ -45,6 +70,7 @@ export function daylight(root,q,time,walking=false,lights=[]){
        uniform vec4 bulbs[16]; uniform vec3 bulbColor[16],aim[16]; uniform int lampCount;
        uniform vec2 roomOrigin,roomSpan;
        uniform mat2 roomTurn;
+       uniform sampler2D irradianceMap;
        uniform float sunHour,glazed;
      `+s.fragmentShader.replace('#include <opaque_fragment>',`
        vec2 floorPos=roomTurn*(daylightPos.xz-roomOrigin);
@@ -54,7 +80,7 @@ export function daylight(root,q,time,walking=false,lights=[]){
        float height=daylightPos.y+depth*altitude;
        float horizontal=floorPos.x+depth*az+roomSpan.x*.5;
        float grid=roomSpan.x/ceil(roomSpan.x/1.55);
-       float penumbra=.026+.035*depth;
+       float penumbra=.033+.049*depth;
        float line=abs(fract(horizontal/grid+.5)-.5)*grid;
        float light=smoothstep(.03,.055+penumbra,line)*smoothstep(.018,.04+penumbra,abs(height-2.398));
        light*=smoothstep(.4,.46,height)*(1.-smoothstep(2.98,3.08,height));
@@ -67,7 +93,23 @@ export function daylight(root,q,time,walking=false,lights=[]){
        float cove=smoothstep(.88,1.,floorPos.x/(roomSpan.x*.5))*exp(-abs(daylightPos.y-2.93)*3.);
        float perimeter=min(roomSpan.x*.5-abs(floorPos.x),roomSpan.y*.5-abs(floorPos.y));
        float wallContact=exp(-max(0.,perimeter)*5.)*exp(-max(0.,daylightPos.y)*5.);
-       outgoingLight*=1.-.43*wallContact;
+       vec3 transfer=texture2D(irradianceMap,floorPos/roomSpan+.5).rgb;
+       float y=daylightPos.y;
+       float cornice=exp(-abs(3.21-y)*4.8);
+       float edge=exp(-max(0.,perimeter)*3.2);
+       float occlusion=1.-.48*wallContact-.25*edge*cornice;
+       outgoingLight*=.79+.1*day;
+       outgoingLight+=diffuseColor.rgb*transfer*(.53-.42*N.y);
+       // Cove and gallery wall wash. Keep the beam on the actual wall plane.
+       float lateral=max(0.,roomSpan.x*.5+floorPos.x);
+       float wash=exp(-lateral*3.1-abs(y-2.27)*1.48)*(1.-smoothstep(.2,.5,abs(floorPos.y)/roomSpan.y));
+       outgoingLight+=diffuseColor.rgb*vec3(.95,.59,.31)*wash;
+       vec3 reflected=reflect(-normalize(vViewPosition),normal);
+       vec3 R=inverseTransformDirection(reflected,viewMatrix);
+       vec2 Rlocal=roomTurn*R.xz;
+       float sheet=glazed*day*smoothstep(.35,.91,-Rlocal.y)*smoothstep(-.1,.3,R.y);
+       outgoingLight+=vec3(.64,.82,1.)*sheet*(finishMetal*.34+.13*(1.-finishRough));
+       outgoingLight*=occlusion;
        outgoingLight+=diffuseColor.rgb*(beam*light*lambert*day+.64*glazed*day*exp(-depth*.43)*vec3(.48,.75,1.)+cove*vec3(.84,.47,.21));
        for(int l=0;l<lampCount;l++){
          vec3 delta=bulbs[l].xyz-vec3(floorPos.x,daylightPos.y,floorPos.y);
