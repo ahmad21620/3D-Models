@@ -15,6 +15,8 @@ function review(){
      return s.vertexShader.match(/uniform float windClock;[^}]+}/)?.[0]
    })
    if(!common[0]||!common.every(s=>s===common[0]))throw Error('Different wind fields')
+   const blades=scene.getObjectByName('sward')?.material.vertexShader
+   if(!blades||!blades.includes(common[0])||!blades.includes('gust(p,flex,1.)'))throw Error('Ground cover must use the shared rooted gust')
    const lab=new T.Scene()
    const geo=new T.PlaneGeometry(2,2)
    const mat=new T.ShaderMaterial({

@@ -3,7 +3,7 @@ import * as T from 'three'
 // One set of live uniforms per district. The editor vista and water reflection
 // are single-sample, even on a multisampled Walk canvas.
 const districts=new WeakMap()
-function uniforms(env){
+export function uniforms(env){
  if(!districts.has(env))districts.set(env,{
    leafSun:{value:new T.Vector3()},leafBeam:{value:new T.Color()},
    leafSky:{value:new T.Color()},leafEarth:{value:new T.Color()},
@@ -31,7 +31,7 @@ export function foliageLight({scene,renderer,sky,sun},env){
 // Gusts travel across the site. Evaluate the same bend field in district
 // space for wood and sprays on either side of a joint. The second, faster
 // flex only affects the tips. Small grasses flex from UV zero.
-const wind=`
+export const wind=`
  uniform float windClock;
  vec3 gust(vec3 p,float tip,float blade){
    float t=windClock;

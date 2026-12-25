@@ -148,16 +148,8 @@ export function leafyEdges(root,parts,env){
      [Math.cos(a)*radius*2,y*2,Math.sin(a)*radius*2,.72+y*.45+radius*.53]])
   }
  }
- for(const [x,z,len,across] of [[-13,5.75,31,true],[-14,12.25,67,true],[-51,-31,101,true],[-51,-26,101,true],[17,-24,30,false],[18,-24,30,false],[24,-24,30,false],[24,12,25,false],[19,12,25,false],[18,12,25,false],[25,13,24,false],[-22,-24,24,false],[19,-24,30,false]]){
-  for(let t=0;t<len;t+=.123){
-   const X=x+(across?t:rnd()),Z=z+(across?rnd():t)
-   if(Math.abs(X-22)<2.5||Math.abs(X+19)<2.5||Math.abs(Z+28)<2.46||Math.abs(Z-9)<2.92)continue
-   if(Math.abs(X-3)<18.35&&Math.abs(Z+10)<14.4)continue
-   if([[-33,12],[2,24],[37,-3]].some(([u,v])=>Math.abs(X-u)<11.88&&Math.abs(Z-v)<8.88))continue
-   const h=.08+rnd()**2*(.22+.12*Math.sin(X+Z*.85))
-   verge.push([X,h*.43,Z,.63,h,new T.Color(['#74793b','#7b8d44','#939551','#b2a25c'][Math.floor(rnd()*4)]).multiplyScalar(.56+rnd()*.75)])
-  }
- }
+ // Preserve the reed beds below the waterline. The land vegetation has
+ // its own offline distribution independent of the canopy random stream.
  for(const [x,z,dx,dz,len] of [[-48,-3,0,1,28],[-48,25,1,0,32],[-16,25,0,1,13]]){
    for(let i=0;i<len;i+=.062){
      if(dx&&x+i>-36.3&&x+i<-28.7)continue
@@ -166,19 +158,8 @@ export function leafyEdges(root,parts,env){
    }
  }
 
- // Small hummocks, rather than a straight uniform hedge beside the asphalt.
- for(const [x,z,len,across] of [[-47,-30.75,97,true],[19.25,12,24,false],[24.8,13,22,false]]){
-  for(let i=0;i<len;i+=.57){
-   const X=x+(across?i:0),Z=z+(across?0:i)
-   if(Math.abs(X-22)<2.8||Math.abs(X+19)<2.8)continue
-   const c=new T.Color(rnd()<.6?'#5c712e':'#bf9c5e')
-   const h=.096+.2*rnd()
-   for(let j=0;j<4;j++){
-    const t=h*(.68+rnd()*.79)
-    verge.push([X+rnd()*.44-.22,t*.44,Z+rnd()*.44-.22,.34,t,c])
-   }
-  }
- }
+ // Original first branch seed. Keep orientations independent of reed count.
+ seed=836801130
  batch(false,branches)
  batch(true,verge)
 }

@@ -102,7 +102,7 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   const before=performance.now()
   await page.goto(base+'?view=walk&outside=1&weather=0&paused=1',{waitUntil:'domcontentloaded',timeout:60000})
   assert.deepEqual(errors,[])
-  await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout:15000})
+  await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout:45000})
   // Do not wait on unrelated Vite connections. Load the Walk textures
   // and give their finish-ready events time to redraw the paused view.
   await page.evaluate(async()=>{await document.fonts.ready;

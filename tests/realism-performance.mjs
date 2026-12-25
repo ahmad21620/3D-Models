@@ -1,6 +1,7 @@
 // node tests/village-gpu.mjs --dry --output=evidence/realism/02
 // New Chrome profile, no weather, native resolution, no user data.
 // Use --quick to exercise routes and instrumentation before a long run.
+// Add --1080p for a 1920x1080 quick check. A full run always covers both.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {access,mkdir,writeFile} from 'node:fs/promises'
@@ -9,6 +10,7 @@ import {chromium} from 'playwright'
 import {loadWalk,shots} from './realism-camera.mjs'
 
 const quick=process.argv.includes('--quick')
+const quickWidth=quick&&process.argv.includes('--1080p')?1920:1366
 const output=process.argv.find(s=>s.startsWith('--output='))?.slice(9)
 assert.ok(output,'Specify --output=... (use a new folder for each set)')
 const save=(name,data)=>writeFile(join(output,name+'.json'),JSON.stringify(data))
@@ -118,7 +120,7 @@ function benchmark(){
     }
     renderer.renderBufferDirect=function(c,s,g,m,o){
       let label=pass
-      if(pass==='district'&&plants.has(o))label='plant'
+      if(pass==='district'&&plants.has(o))label=metadata.splitGround&&o.name==='sward'?'grass':'plant'
       if(pass==='building')for(let obj=o;obj;obj=obj.parent){
         if(roomGroups.has(obj)){label='room';break}
       }
@@ -128,11 +130,11 @@ function benchmark(){
       return draw.apply(this,arguments)
     }
   }
-  window.frameTest=async({path,seconds,repeat=1,mode='measure',skip,refresh=false})=>{
+  window.frameTest=async({path,seconds,repeat=1,mode='measure',skip,refresh=false,splitGround=false})=>{
     const {points}=path,period=points.at(-1)[0],start=points[0]
     const before=state(),rows=[]
     const oldReset=renderer.info.autoReset
-    metadata={before,discarded:0,mode,seconds,repeat,skip}
+    metadata={before,discarded:0,mode,seconds,repeat,skip,splitGround}
     omit=skip
     profile=mode==='query'&&ext
     if(mode==='query'&&!profile)throw Error('Use A/B instead')
@@ -245,12 +247,12 @@ async function trace(page,params){
 
 assert.ok(!await access(output).then(()=>true,()=>false),'Use a new folder to preserve earlier runs')
 await mkdir(output,{recursive:true})
-const metadata={power:power(),quick,routes,started:new Date()}
+const metadata={power:power(),quick,quickWidth,routes,started:new Date()}
 const browser=await chromium.launch({channel:'chrome',headless:false,args:['--enable-gpu','--window-size=1420,880'],timeout:90000})
 try{
   metadata.chrome=browser.version()
   await save('config',metadata)
-  for(const [width,height] of quick?[[1366,768]]:[[1366,768],[1920,1080]]){
+  for(const [width,height] of quick?[[quickWidth,quickWidth===1920?1080:768]]:[[1366,768],[1920,1080]]){
     const viewport={width,height}
     const {page,errors,loadMs}=await loadWalk(browser,1,viewport,undefined,{
       script:';('+benchmark.toString()+')();',
@@ -309,6 +311,9 @@ try{
         }
       }
     }
+    // Separate diagnostic. Keep the existing aggregate plant replay
+    // comparable to the original route without changing the displayed run.
+    if(cold.before.timer)await record('profile-ground','arrival',{mode:'query',seconds:quick?6:15,splitGround:true})
     // Warm floors reuse their maps. Isolate a forced rebuild, outside
     // presentation measurements, while already on the pier's storey.
     if(cold.before.timer)await record('profile-shadow','pier',{mode:'query',seconds:2,refresh:true})

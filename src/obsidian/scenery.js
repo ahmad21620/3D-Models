@@ -40,7 +40,9 @@ function foliage(root, env, rnd){
   tmp.rotation.set(rnd()*.23-.115,rnd()*6,rnd()*.27-.135)
   tmp.scale.set(w,h,d)
   tmp.updateMatrix()
-  parts.push([tmp.matrix.clone(),new T.Color(tint).multiplyScalar(.82+rnd()*.35)])
+  // The planted layer owns groundcover. Keep the same random stream
+  // for every tree and branch, including rows replaced by real grass.
+  parts.push([tmp.matrix.clone(),new T.Color(tint).multiplyScalar(.82+rnd()*.35),y<.71])
  }
  function finish(){
   // Project the same crowns onto a small static canopy cover map. This

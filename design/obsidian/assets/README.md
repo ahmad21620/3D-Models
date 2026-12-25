@@ -72,3 +72,20 @@ The shader projects direct light through the finite-depth rails and posts of the
 The reference comparison uses `node tests/realism-sun.mjs <folder>`, Blender background mode with `--python design/obsidian/assets/solar_cycles.py -- <folder>`, and then the first command with `--compare`. It isolates direct footprints in a neutral shell from the indirect solution. The full Cycles and WebGL images are for visual review. Run `tests/realism-fixture-light.mjs`, `tests/realism-depth.mjs` and `tests/realism-walls.mjs` for fixture, portal and ray checks.
 
 Methods follow [padded lightmap charts](https://docs.unity3d.com/es/2019.3/Manual/CPUProgressiveLightmapper.html), [movable light probes](https://docs.unity3d.com/es/current/Manual/LightProbes-MovingObjects.html), [spotlight spread](https://threejs.org/docs/pages/SpotLight.html), [Cycles passes](https://docs.blender.org/manual/en/latest/render/cycles/baking.html) and [conservative occlusion](https://developer.nvidia.com/gpugems/gpugems/part-v-performance-and-practicalities/chapter-29-efficient-occlusion-culling).
+
+## Grass and planted verges
+
+Regenerate the layout and the six runtime maps from the repository root with `node design/obsidian/assets/ground.mjs evidence/realism/10`. Rebuild after moving roads, terraces, paths or trunks. The measured site mask is in [soil.js](../../../src/obsidian/soil.js). The terrain uses these [CC0 Poly Haven](https://polyhaven.com/license) and [CC0 ambientCG](https://docs.ambientcg.com/license/) inputs.
+
+| Surface | Author and source | Use |
+| --- | --- | --- |
+| Mown lawn | Lennart Demes, [Grass 005](https://ambientcg.com/view?id=Grass005) | Diffuse, normal and roughness. The two metre repeat is an artistic choice. |
+| Worn ground | Amal Kumar, [Sparse Grass](https://polyhaven.com/a/sparse_grass) | Diffuse, normal and roughness at two metres |
+| Tree litter | Rob Tuytel, [Forest Ground 01](https://polyhaven.com/a/forrest_ground_01) | Diffuse at two metres over grass and soil relief |
+| Tall and low blades | Rico Cilliers, [Grass Medium 02](https://polyhaven.com/a/grass_medium_02) and [Grass Bermuda 01](https://polyhaven.com/a/grass_bermuda_01) | Diffuse and alpha for four composite clusters |
+
+The generator places seed groups on the actual site. It uses distance to canopy, trunk, path and hardscape to vary planting and soil, then bakes local contact darkening. The first RGB pixel of `verge-layout.png` is a little-endian 24-bit record count. Each eight-byte record contains two 16-bit coordinates followed by a species, size, angle and tint with a high bit for dry stems. Decode as lossless RGB without colour edits. Scanned colour tiles use an sRGB array. Relief and roughness share a separate linear array.
+
+The close roadside strip uses individual bent blades. Shorter clumps elsewhere use clipped, intersecting planes. Root colour samples the terrain layers, while a shared wind field moves tips. [Spatial batches](https://threejs.org/docs/pages/InstancedBufferGeometry.html) and [camera frustum tests](https://threejs.org/docs/pages/Frustum.html) skip off-screen patches. Distance never enables planting. See [grass geometry and bending](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass) and [procedural seed spread](https://dev.epicgames.com/documentation/unreal-engine/procedural-foliage-tool-in-unreal-engine).
+
+Run `node tests/realism-verge.mjs evidence/realism/10` after generation. With Vite running, use `tests/realism-field.mjs` to compare frames with culling disabled, `tests/realism-verge-motion.mjs` for the walking clip and `tests/realism-wind.mjs` to sample the GPU wind field.

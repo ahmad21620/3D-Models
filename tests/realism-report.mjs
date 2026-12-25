@@ -80,7 +80,7 @@ for(const name of files){
     cpu:metrics.regularSubmit.p50,build:metrics.build?.p50,drops:dropped.length})
 }
 if(!partial){
-  for(const w of config.quick?[1366]:[1366,1920]){
+  for(const w of config.quick?[config.quickWidth??1366]:[1366,1920]){
     const all=[w+'-cold',w+'-first-office']
     for(const id of ['arrival','office']){
       all.push(w+'-'+id+'-warmup')
@@ -97,6 +97,8 @@ if(!partial){
     for(const key of all)assert.ok(timings[key],key)
     if(Object.keys(estimates).length===0){
       const passes=['arrival','office','pier'].map(id=>profiles[w+'-profile-'+id].passes)
+      const ground=profiles[w+'-profile-ground']
+      if(ground)assert.ok(ground.passes.grass?.active.max>0&&ground.passes.plant?.active.max>0)
       if(profiles[w+'-profile-shadow'])passes.push(profiles[w+'-profile-shadow'].passes)
       for(const type of ['room','plant','shadow','reflection'])assert.ok(passes.some(p=>p[type]?.active.max>0),type)
     }

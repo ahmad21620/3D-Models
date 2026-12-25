@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {datum,districtToFloorGLSL} from './site'
+import {meadowMaterial,retainGround} from './turf'
+import {grow} from './sward'
 import {foliageLight} from './foliage'
 import {reflections} from './water'
 
@@ -27,9 +29,9 @@ function grainMap(){
   return map
 }
 
-function groundMaterial(road,env,mirror){
+function asphalt(env,mirror){
   const mat=new T.MeshStandardMaterial({roughness:.92})
-  mat.customProgramCacheKey=()=>road?'streets':'meadow'
+  mat.customProgramCacheKey=()=> 'streets'
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,env,{mirrorVP:mirror.matrix,reflectTex:mirror.reflect})
     s.vertexShader='varying vec3 groundPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -46,7 +48,7 @@ function groundMaterial(road,env,mirror){
       vec3 n=texture2D(grain,p*.027).rgb;
       vec3 fine=texture2D(grain,p*.129).rgb;
       float shade=texture2D(grain,p*.006+time*.0018).r;
-      ${road?`
+
         vec3 chips=texture2D(grain,p*.57).rgb;
         float crack=(1.-smoothstep(.001,.018,abs(fine.r+.061*chips.g-.53)))*smoothstep(.58,.8,n.g);
         float lane=min(min(abs(p.x+19.),abs(p.x-22.)),min(abs(p.y-9.),abs(p.y+28.)));
@@ -63,14 +65,9 @@ function groundMaterial(road,env,mirror){
         grit*=1.-repair*(.19+.23*smoothstep(.47,.5,max(edgeDist.x,edgeDist.y)));
         float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
         diffuseColor.rgb=vec3(.048,.052,.059)*(.67+.13*fine.g+.34*fine.b+.18*n.r)*grit*(.76+.24*wear)*(1.-puddle*.54);
-      `:`
-        float stripe=sin(dot(p,vec2(.78,.32)))*.028;
-        vec3 lawn=mix(vec3(.065,.106,.022),vec3(.351,.367,.085),n.r*.65+n.g*.3+stripe);
-        diffuseColor.rgb=lawn*(.38+.56*fine.g+.6*fine.b);
-      `}
       diffuseColor.rgb*=.78+.36*shade;
     `)
-    if(road)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=texture2D(reflectTex,uvWet+.008*(fine.rg-.5));
@@ -265,12 +262,14 @@ export function landscape(surface,root,env){
   const mirror=reflections(scene,cam,renderer,env)
   const rain=rainfall(scene,env)
   const releaseFacade=facade(root,env)
-  const roads=groundMaterial(true,env,mirror)
+  let beds=[]
+  const releaseGround=retainGround(root,env,(root,env,data)=>{beds=grow(root,env,data)})
+  const roads=asphalt(env,mirror)
   root.traverse(m=>{
     if(!m.isMesh)return
     if(m.name==='asphalt'||m.name==='meadow'){
       m.material.dispose()
-      m.material=m.name==='asphalt'?roads:groundMaterial(false,env,mirror)
+      m.material=m.name==='asphalt'?roads:meadowMaterial(env)
       m.castShadow=false
     }
     if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays')m.userData.skipMirror=true
@@ -313,6 +312,7 @@ export function landscape(surface,root,env){
       camera.updateMatrixWorld()
       if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
         frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)
         if(r>0||exposedWater.some(box=>frustum.intersectsBox(box)))mirror.capture(camera)
         pose.copy(camera.matrixWorld)
         projection.copy(camera.projectionMatrix)
@@ -320,6 +320,7 @@ export function landscape(surface,root,env){
     }}
   }
   return {prepare,dispose(){
+    releaseGround()
     releaseLeaves()
     releaseFacade()
     mirror.dispose()
