@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {finish,finishes} from './finishLibrary'
 import {plans} from './plans'
 
 // One drawing sheet per monitor style, shared across every desk. Use the actual
@@ -73,30 +74,37 @@ export function workstationScreen(style){
 }
 
 export function glassware(){
+ const {ior,rough}=finishes[finish.glass]
+ const f0=((ior-1)/(ior+1))**2
  return new T.ShaderMaterial({
+   userData:{finishID:finish.glass,ior,rough},
+   uniforms:{f0:{value:f0}},
    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
    vertexShader:`
     varying vec3 eye,n;
     varying float height,water;
     void main(){
       vec4 mv=modelViewMatrix*instanceMatrix*vec4(position,1.);
-      n=normalize(normalMatrix*mat3(instanceMatrix)*normal);
+      mat3 axes=mat3(instanceMatrix);
+    vec3 scale2=vec3(dot(axes[0],axes[0]),dot(axes[1],axes[1]),dot(axes[2],axes[2]));
+    n=normalize(normalMatrix*axes*(normal/scale2));
       eye=-mv.xyz;
       height=position.y+.5;
       water=.42+.31*fract(float(gl_InstanceID)*.617);
       gl_Position=projectionMatrix*mv;
     }`,
    fragmentShader:`
+    uniform float f0;
     varying vec3 eye,n;
     varying float height,water;
     void main(){
       vec3 N=normalize(n),V=normalize(eye);
-      float rim=pow(1.-abs(dot(N,V)),3.);
+      float rim=mix(f0,1.,pow(1.-abs(dot(N,V)),5.));
       float stripe=pow(abs(dot(reflect(-V,N),normalize(vec3(.78,.05,.62)))),10.);
       float surface=1.-smoothstep(.0,.034,abs(height-water));
       float wet=1.-smoothstep(water,water+.01,height);
       vec3 shine=vec3(.39,.61,.69)*(.6+.4*wet)+vec3(.64,.62,.54)*(stripe+rim+surface);
-      gl_FragColor=vec4(shine,.035+.075*wet+.4*rim+.3*stripe+.21*surface);
+      gl_FragColor=vec4(shine,min(.94,.028+.052*wet+.64*rim+.38*stripe+.25*surface));
       #include <colorspace_fragment>
     }`
  })

@@ -1,15 +1,16 @@
+import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
 import {mobile,gardenFrame,corridorPanels} from './gallery'
 import {gold,ink,white,tones} from './objects'
 
-const walnut='#5c3b28', copper='#97643d', stone='#bdad94'
+const walnut=veneer('#5c3b28'), copper=veneer('#97643d'), stone=concrete('#bdad94')
 const lightFor=q=>q.i===2?'!#e8eee8':'!#ffdfa9'
 
 // Keep the 1.72m opening and the existing plaque clear. The reveals sit
 // outside the jambs, so none of the decorative layers projects into the door.
 function portal(k,q){
  const W=q.w/2,D=q.d/2,beam=3.24*.88
- const wood=q.i===2?'#b68559':walnut
+ const wood=q.i===2?veneer('#b68559'):walnut
  const light=lightFor(q)
  const edge=Math.min(.46,W-1.08)
  for(const side of [-1,1]){
@@ -30,13 +31,13 @@ function portal(k,q){
      k.box(light,x,1.59,z+face*.031,.018,2.42,.006)
    }
    // Satin bronze kick plates conceal the ends of the walnut flutes.
-   k.box('#ba9975',side*(.929+edge/2),.12,D,edge+.064,.24,.191)
+   k.box(steel('#ba9975'),side*(.929+edge/2),.12,D,edge+.064,.24,.191)
  }
  for(const face of [-1,1]){
    k.box(ink,0,beam+.028,D+face*.083,1.88,.059,.022)
    k.box(gold,0,beam+.006,D+face*.096,1.81,.011,.006)
  }
- k.box('#b3aa99',0,.0195,D+.0525,1.698,.039,.105)
+ k.box(concrete('#b3aa99'),0,.0195,D+.0525,1.698,.039,.105)
  k.box(gold,0,.03925,D+.0525,1.7,.0005,.015)
 }
 
@@ -97,11 +98,11 @@ function textileStudy(k,q){
  for(const j of [-1,0,1]){
    const z=j*1.1
    k.box(ink,frame,mid,z,.036,height+.046,width+.043)
-   k.box('#614631',frame+.025,mid,z,.015,height+.023,width+.022)
-   k.box('#b2a390',frame+.039,mid,z,.014,height,width)
+   k.box(steel('#614631'),frame+.025,mid,z,.015,height+.023,width+.022)
+   k.box(pile('#b2a390'),frame+.039,mid,z,.014,height,width)
    for(const s of [-1,1]){
-     k.box('#aa7953',frame+.048,mid+s*(height*.5+.011),z,.035,.02,width+.044)
-     k.box('#aa7953',frame+.048,mid,z+s*(width*.5+.012),.035,height+.006,.021)
+     k.box(veneer('#aa7953'),frame+.048,mid+s*(height*.5+.011),z,.035,.02,width+.044)
+     k.box(veneer('#aa7953'),frame+.048,mid,z+s*(width*.5+.012),.035,height+.006,.021)
    }
  }
  const ribbons=[[],[],[],[]]
@@ -123,7 +124,7 @@ function textileStudy(k,q){
    ribbons[row<9?0:row<18?1:row<21?2:3].push(outline)
  }
  const colors=['#395751','#7b8862','#ae5a39','#bca789']
- ribbons.forEach((g,i)=>k.relief('h'+q.key+'-felt-'+i,g,colors[i],frame+.045,mid,0))
+ ribbons.forEach((g,i)=>k.relief('h'+q.key+'-felt-'+i,g,linen(colors[i]),frame+.045,mid,0))
  k.box(walnut,frame+.058,2.573,0,.135,.063,3.407)
  k.box(lightFor(q),frame+.079,2.537,0,.062,.009,3.28)
 }
@@ -136,7 +137,7 @@ function textiles(k,q){
  for(let j=0;j<n;j++){
    const z=(j-(n-1)/2)*unit
    k.box(ink,-W+.154,1.65,z,.04,1.536,unit-.022)
-   k.box(fabric,-W+.181,1.65,z,.046,1.515,unit-.037)
+   k.box(linen(fabric),-W+.181,1.65,z,.046,1.515,unit-.037)
    for(let i=0;i<6;i++){
      const len=.21+.71*(.5+.5*Math.sin((j*6+i)*.272+q.i))+.135*Math.sin(i*.65)
      const offset=z+unit*(i-2.5)/7
@@ -183,7 +184,7 @@ function openZone(k,q,walk){
  const span=q.w-.67
  for(let j=0;j<bars;j++){
    const x=((j+.5)/bars-.5)*span
-   k.box(q.i===2?'#c4966e':walnut,x,3.13,0,.053,.169,q.d-.78)
+   k.box(q.i===2?veneer('#c4966e'):walnut,x,3.13,0,.053,.169,q.d-.78)
  }
  for(const side of [-1,1]){
    const z=side*(D-.41)
@@ -221,10 +222,10 @@ export function joinery(k,q,walk,rear=-q.d/2){
    const end=spanZ-.22,n=Math.round(end/(q.i===2?.085:.113))
    k.box(walnut,W-.145,1.588,midZ,.028,2.71,end)
    for(let j=0;j<n;j++){
-     const color=q.i===2?'#c4966e':j%4===0?'#814f33':copper
+     const color=q.i===2?veneer('#c4966e'):j%4===0?veneer('#814f33'):copper
      k.box(color,W-.173,1.588,midZ+end*((j+.5)/n-.5),.06,2.71,end/n*.73)
    }
-   k.box('#6a533d',W-.19,3.082,midZ,.125,.23,end)
+   k.box(veneer('#6a533d'),W-.19,3.082,midZ,.125,.23,end)
    k.box(lightFor(q),W-.201,2.953,midZ,.13,.025,end)
    if(!walk)k.box(stone,W-.159, .138,midZ,.042,.19,end)
  }

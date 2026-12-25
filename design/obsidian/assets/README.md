@@ -44,3 +44,21 @@ node tests/realism-import.mjs evidence/realism/06/after
 For the initial trial, use the [older tree](trial_maple.py) and [bake](trial_cards.mjs) at revision `d82dca2` with that revision’s two-slot loader. Do not mix the legacy GLB with the active three-slot model.
 
 The last two commands expect the development server on port 4174. Matched cameras compare isolated silhouettes with a neutral background. The normal Walk route tests the composed scene. Use `?models=legacy&view=village` to check the original meshes. A missing, malformed or slow asset at startup keeps the legacy pair for that page lifetime. No saved data is migrated.
+
+
+## Physical finishes
+
+The [finish registry](../../../src/obsidian/finishLibrary.js) owns stable IDs, physical repeat sizes and nominal finish settings. The input colour is a stain or dye. For the scanned materials the source channels are diffuse, OpenGL normal and roughness, all 1K JPEGs, from the Poly Haven API. The download checks each original against the API's published MD5. These textures are [CC0](https://polyhaven.com/license). Study images and site previews are excluded.
+
+| Finish | Author and source | Tile in metres |
+| --- | --- | --- |
+| Veneer | Jenelle van Heerden, [Walnut Veneer](https://polyhaven.com/a/walnut_veneer) | 1.8 × 1.8 |
+| Loop pile | colormass and Rico Cilliers, [Wool Boucle](https://polyhaven.com/a/wool_boucle) | 0.31478 × 0.3901 |
+| Upholstery | colormass and Rico Cilliers, [Rough Linen](https://polyhaven.com/a/rough_linen) | 0.27071 × 0.2713 |
+| Concrete | eye-candy.xyz, [Concrete Floor](https://polyhaven.com/a/concrete_floor) | 2.08 × 2.08 |
+| Soil | Charlotte Baglioni, [Dirt](https://polyhaven.com/a/dirt) | 2 × 2 |
+| Bark | Rob Tuytel, [Tree Bark 03](https://polyhaven.com/a/tree_bark_03) | 1 × 1 |
+
+Run `node design/obsidian/assets/finish_maps.mjs` to rebuild both 512 × 4096 strips. The generator centres the scan around a neutral stain, removes the dominant plaid colour of the loop pile and makes original directional steel and powder-coated surfaces. The WebGL arrays keep each tile's mips separate. Colour is sRGB. A second linear texture contains tangent-space XY and roughness in B. The [surface shader](../../../src/obsidian/surfaces.js) bakes a small binding map and uses the actual rug perimeter. Metal brushing and wood follow the long axis. Table profiles include the radius and rolled edge in geometry. Glass uses IOR 1.51 and a thin-wall shading approximation for the live vessels.
+
+With the server running, `node tests/realism-materials.mjs evidence/realism/08/swatch2` builds an eight-sample GLB, reloads it and renders the comparison. The portable material path reconstructs normal Z and writes roughness into G for glTF. The GLB uses physical transmission. Live effects including the waterline in a glass, carpet stitching, grout, reflected highlights and dynamic lights are separate from the portable texture set.

@@ -1,3 +1,4 @@
+import {finish,veneer,concrete,steel} from './finishLibrary'
 import {partition,rearLimit,outerWalls} from './enclosure'
 export {partition}
 import {supportedLights} from './support'
@@ -17,29 +18,29 @@ export function furnish(k,q,items,lod){
 // All pieces end at the same elevation, including parking paint and borders.
 export function roomFloor(k,q,local=false,selected=false){
  const W=q.w/2,D=q.d/2,rear=rearLimit(q)
- function piece(color,left,right,back,front){
+ function piece(color,left,right,back,front,surface=color.finishID??0){
   if(right-left<1e-6||front-back<1e-6)return
   const u=(left+right)/2,v=(back+front)/2
   const [x,z]=local?[u,v]:world(q,u,v)
-  k.box(color,x,finishedY/2,z,right-left,finishedY,front-back,local?0:q.a)
+  k.box(color,x,finishedY/2,z,right-left,finishedY,front-back,local?0:q.a,0,0,null,surface)
  }
  if(selected)return piece('!#ff7717',-W,W,rear,D)
  if(q.type==='garage'){
   let start=-W
   for(let j=0;j<=Math.floor(q.w/2.8);j++){
    const x=-W+j*2.8
-   piece('#77756d',start,x-.0415,rear,D)
+   piece('#77756d',start,x-.0415,rear,D,finish.concrete)
    piece(white,Math.max(-W,x-.0415),Math.min(x+.0415,W),rear,D)
    start=x+.0415
   }
-  piece('#77756d',start,W,rear,D)
+  piece('#77756d',start,W,rear,D,finish.concrete)
   return
  }
- const plain=q.type==='office'?'#c5ad8f':'#e2c7a6'
+ const plain=q.type==='bike'?concrete('#c5ad8f'):veneer(q.type==='office'?'#c5ad8f':'#e2c7a6')
  if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
  let left=-W,right=W,back=rear,front=D
  if(q.open){
-  for(const [color,w] of [[plain,.104],[q.type==='foyer'||q.type==='forum'?gold:q.type==='garden'?tones[0]:ink,.033],[plain,.038],['#bdad94',.109]]){
+  for(const [color,w] of [[plain,.104],[q.type==='foyer'||q.type==='forum'?gold:q.type==='garden'?tones[0]:ink,.033],[plain,.038],[concrete('#bdad94'),.109]]){
    piece(color,left,right,back,back+w)
    piece(color,left,right,front-w,front)
    piece(color,left,left+w,back+w,front-w)
@@ -48,7 +49,7 @@ export function roomFloor(k,q,local=false,selected=false){
   }
  }
  const rugW=W*.77,rugD=D*.71
- piece(q.type==='office'?'#958571':'#b2a390',-rugW,rugW,Math.max(back,-rugD),rugD)
+ piece(q.type==='office'?'#958571':'#b2a390',-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
  const wood=['#b68559','#c4966e','#cb9f78','#bf9069']
  function boards(a,b,z0,z1){
   for(let z=z0;z<z1;z+=.22){
@@ -57,7 +58,7 @@ export function roomFloor(k,q,local=false,selected=false){
    while(x<b){
     let u=x+1.15+k.rnd()*1.75
     if(u>b-.35)u=b
-    piece(wood[Math.floor(k.rnd()*wood.length)],x,u,z,end)
+    piece(wood[Math.floor(k.rnd()*wood.length)],x,u,z,end,finish.veneer)
     x=u
    }
   }
@@ -81,7 +82,7 @@ export function stairOpenings(){
 }
 export function levelArt(i,detail=false,state={},active=-1){
  const r=new T.Group(),k=kit(r)
- slab(r,outline(i),-.38,.38,'#d7cdbb')
+ slab(r,outline(i),-.38,.38,concrete('#d7cdbb'))
  plans[i].forEach((q,index)=>{
  const items=state[q.key]?.items||furnishing(q)
  partition(k,q,detail?3.2:1.04,false,false,true)
@@ -99,10 +100,10 @@ export function levelArt(i,detail=false,state={},active=-1){
  for(const x of cores){
  for(let s of [-1,1]){
  k.box('#a5917e',x+2.38*s,H*.5,13,.18,H,9.8)
- for(let j=0;j<12;j++)k.box('#a6845f',x+1.16*s,.055+j*H/24,16.9-j*.42,2.1,.105,.425)
+ for(let j=0;j<12;j++)k.box(veneer('#a6845f'),x+1.16*s,.055+j*H/24,16.9-j*.42,2.1,.105,.425)
  k.box(ink,x+s*.1,H*.5,14.4,.05,.077,5.45,0,H*.08)
  }
- k.box('#ba9975',x,H*.24,10.05,4.62,H*.45,3.35)
+ k.box(steel('#ba9975'),x,H*.24,10.05,4.62,H*.45,3.35)
  }
  if(detail){
  k.box('#efe4cf',33,3.31,22,78,.12,54)
@@ -115,7 +116,7 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  const W=q.w/2,D=q.d/2,rear=rearLimit(q)
  partition(k,q,3.24,!walk,true)
  roomFloor(k,q,true)
- if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,'#bea17f')
+ if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,concrete('#bea17f'))
  joinery(k,q,walk,rear)
  k.finish()
  if(items){

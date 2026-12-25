@@ -1,3 +1,4 @@
+import {steel,powder,veneer,linen} from './finishLibrary'
 import * as T from 'three'
 
 // Fabrication coordinates in metres, origin at the centre of the base.
@@ -35,6 +36,12 @@ function cable(){
  return new T.TubeGeometry(path,24,.009,8,false)
 }
 const shapes={
+ // Manufactured tops. Each edge has a 2.5 mm round-over and a 24 mm
+ // corner radius regardless of the aspect ratio of the finished board.
+ D:()=>board(1.64,.8,.058,.024,.0025),
+ T:()=>board(2.8,1.15,.058,.062,.003),
+ B:()=>board(2.2,.72,.058,.026,.0025),
+ C:()=>board(1.1,.62,.058,.035,.0025),
  F:()=>board(.38,.54,.028,.064,.003),
  H:()=>board(.336,.485,.014,.053,.002),
  V:()=>board(.246,.332,.596,.039,.004),
@@ -54,7 +61,7 @@ export const isVessel=key=>key==='G'||key==='K'
 // shade the face while leaving both side views through the window open.
 export function screen(make,lod){
  const round=make('r'),box=make('b'),cyl=make('c')
- const iron='#292a2a',black='#14181a',alloy='#625f59'
+ const iron=powder('#292a2a'),black=powder('#14181a'),alloy=steel('#625f59')
  for(const s of [-1,1]){
    const x=s*.432
    round(iron,x,.023,-.01,.248,.046,.492)
@@ -71,7 +78,7 @@ export function screen(make,lod){
    round(black,x,1.35,-.009,.055,.448,.049)
    for(const y of [1.15,1.55])cyl(alloy,x,y,-.04,.022,.016,.022,0,Math.PI/2)
  }
- round('#364944',0,1.35,-.156,1.531,1.024,.039)
+ round(powder('#364944'),0,1.35,-.156,1.531,1.024,.039)
  round(black,0,1.35,.03,1.484,.844,.055)
  box('#272728',0,1.35,.058,1.457,.828,.0056)
  if(lod){box('!#465660',0,1.35,.061,1.436,.808,.001);return}
@@ -79,7 +86,7 @@ export function screen(make,lod){
  round(iron,0,1.777,.068,1.493,.012,.123)
  round(iron,0,.902,.019,.566,.052,.059)
  round(black,0,.902,.051,.549,.036,.014)
- for(const x of [-.133,0,.133])cyl('#364944',x,.902,.062,.025,.012,.025,0,Math.PI/2)
+ for(const x of [-.133,0,.133])cyl(powder('#364944'),x,.902,.062,.025,.012,.025,0,Math.PI/2)
  box('!#a9d8b8',.707,.936,.058,.011,.003,.004)
  // The captive feed drops down the rear column into the foot.
  cyl(black,-.432,.634,-.135,.011,1.18,.011)
@@ -88,8 +95,8 @@ export function screen(make,lod){
 
 export function meetingTable(make,lod,clear){
  const round=make('r'),box=make('b'),cyl=make('c'),ring=make('t')
- const iron='#292a2a',black='#14181a',brass='#ba9975',bronze='#614631'
- const wood='#97643d',leather='#395751'
+ const iron=powder('#292a2a'),black=powder('#14181a'),brass=steel('#ba9975'),bronze=steel('#614631')
+ const wood=veneer('#97643d'),leather=linen('#395751')
  const h=.76
  if(lod){
    round(wood,0,.733,0,2.8,.054,1.15)
@@ -102,13 +109,13 @@ export function meetingTable(make,lod,clear){
    round(black,0,.696,0,.65,.056,.152)
    // Sockets and brush strip sit below the sliding lid.
    round(iron,0,.73,0,.587,.012,.098)
-   round('#625f59',-.102,.7515,0,.381,.007,.091)
+   round(steel('#625f59'),-.102,.7515,0,.381,.007,.091)
    box(black,-.102,.755,0,.349,.001,.012)
    box(brass,.066,.7558,0,.002,.0016,.076)
    for(const x of [.141,.238]){
      cyl(black,x,.739,0,.072,.006,.072)
      for(const i of [-1,1])cyl('#080806',x+i*.01,.7423,0,.005,.001,.005)
-     ring('#625f59',x,.7428,0,.071,.071,.026,0,Math.PI/2)
+     ring(steel('#625f59'),x,.7428,0,.071,.071,.026,0,Math.PI/2)
    }
    make('W')(black,0,0,0,1,1,1)
  }
@@ -122,24 +129,24 @@ export function meetingTable(make,lod,clear){
      round(iron,x,.334,0,.246,.612,.332)
    }else{
      make('F')(black,x,.014,0,1,1,1)
-     make('H')('#625f59',x,.035,0,1,1,1)
+     make('H')(steel('#625f59'),x,.035,0,1,1,1)
      make('V')(iron,x,.34,0,1,1,1)
      for(const side of [-1,1]){
-       round('#364944',x+.123*side,.327,0,.006,.526,.193)
-       for(let j=-4;j<=4;j++)box(j===0?bronze:'#313d42',x+.1265*side,.327,j*.018,.003,.48,.008)
-       for(const y of [.08,.575])cyl('#625f59',x+.127*side,y,0,.009,.006,.009,0,0,Math.PI/2)
+       round(powder('#364944'),x+.123*side,.327,0,.006,.526,.193)
+       for(let j=-4;j<=4;j++)box(j===0?bronze:powder('#313d42'),x+.1265*side,.327,j*.018,.003,.48,.008)
+       for(const y of [.08,.575])cyl(steel('#625f59'),x+.127*side,y,0,.009,.006,.009,0,0,Math.PI/2)
      }
    }
    round(iron,x,.628,0,.337,.019,.406)
    for(const j of [-1,1]){
      round(iron,x,.666,j*.161,.29,.074,.073)
      if(!lod){
-       box('#625f59',x,.33,j*.167,.119,.473,.004)
+       box(steel('#625f59'),x,.33,j*.167,.119,.473,.004)
        box(black,x,.537,j*.17,.084,.013,.006)
        for(const y of [.113,.51])cyl(brass,x,y,j*.17,.011,.004,.011,0,Math.PI/2)
        for(const k of [-1,1]){
          cyl(black,x+k*.131,.615,j*.161,.018,.009,.018)
-         cyl('#625f59',x+k*.117,.632,j*.18,.022,.011,.022)
+         cyl(steel('#625f59'),x+k*.117,.632,j*.18,.022,.011,.022)
        }
      }
    }
@@ -175,7 +182,7 @@ export function meetingTable(make,lod,clear){
    cyl('#5c3b28',x,h+.002,z,.104,.004,.104)
    make('G')('!#ffffff',x,h+.004+rise*.5,z,.078,rise,.078)
  }
- cyl('#614631',-.709,h+.003,-.105,.157,.006,.157)
+ cyl(steel('#614631'),-.709,h+.003,-.105,.157,.006,.157)
  make('K')('!#ffffff',-.709,h+.006+.143,-.105,.116,.286,.116)
  cyl(wood,-.709,h+.301,-.105,.046,.02,.046)
 }

@@ -28,7 +28,7 @@ for(const name of files){
   const transitions=rows.filter(r=>r.rebuild)
   if(/office|soak/.test(name)){
     assert.ok(rows.some(x=>x.side==='3-0'))
-    assert.ok(transitions.length>=repeat*2&&transitions.every(x=>x.build>0))
+    assert.ok(transitions.length>=repeat*2&&transitions.every(x=>x.reused?x.build===0&&x.submit>0:x.build>0))
   }
   const metrics={viewport:before.buffer,msaa:before.samples,gpu:before.gpu,
     load:run.loadMs,seconds:round(run.duration/1000),
@@ -40,6 +40,7 @@ for(const name of files){
     over100:rows.filter(x=>x.interval>100).length,
     longTask:stats(run.longTasks.map(([,d])=>d)),build:stats(transitions.map(r=>r.build)),
     teardown:stats(transitions.map(r=>r.teardown)),firstDraw:stats(transitions.map(r=>r.drawMs)),regularDraw:stats(rows.filter(r=>!r.rebuild).map(r=>r.drawMs)),
+    cacheHits:transitions.filter(t=>t.reused).length,
     transitions:transitions.map(t=>[round(t.ms),t.floor,round(t.build),round(t.submit)])}
   if(run.mode==='estimate'){
     const key=name.split('-').slice(0,3).join('-')
@@ -96,6 +97,7 @@ if(!partial){
     for(const key of all)assert.ok(timings[key],key)
     if(Object.keys(estimates).length===0){
       const passes=['arrival','office','pier'].map(id=>profiles[w+'-profile-'+id].passes)
+      if(profiles[w+'-profile-shadow'])passes.push(profiles[w+'-profile-shadow'].passes)
       for(const type of ['room','plant','shadow','reflection'])assert.ok(passes.some(p=>p[type]?.active.max>0),type)
     }
   }

@@ -1,3 +1,4 @@
+import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
 import {visibleRooms} from './visibleRooms'
@@ -29,7 +30,7 @@ function shaft(base,lid){
  // The timber lining hangs below the next half landing, never at the
  // height of a floor opening that the viewer must pass through.
  const soffit=2*H+(base===5?3.155:halfStair(base+1)-.2)
- if(lid&&base<5)b('#b7aa93',0,soffit+.1,(stair.landing+stair.rear)/2,2*stair.halfWidth,.2,stair.landing-stair.rear)
+ if(lid&&base<5)b(concrete('#b7aa93'),0,soffit+.1,(stair.landing+stair.rear)/2,2*stair.halfWidth,.2,stair.landing-stair.rear)
  stairDetails(k,H,soffit)
  balusters(b,H)
  const glow=new T.BufferGeometry(),points=[]
@@ -67,6 +68,7 @@ export function hallway(i,scene,book,time,archive=false){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
  if(h?i<6:i>0)s.holes.push(...stairOpenings())
  const floor=new T.Mesh(new T.ShapeGeometry(s).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
+ floor.material.userData.finishID=h?surfaceID.plaster:surfaceID.concrete
  floor.position.y=h;floor.receiveShadow=true;g.add(floor)
  }
  concourse(g,k,i)
@@ -81,10 +83,10 @@ export function hallway(i,scene,book,time,archive=false){
  // and the two side returns continuous across the floor handoff.
  const baseY=i>0&&!archive?-2*halfStair(i-1):0
  const height=cap-baseY,mid=baseY+height/2
- b('#ae9880',x,mid,stair.rear-.145,5.02,height,.29)
- for(const s of [-1,1])b('#a58f78',x+s*(stair.halfWidth+.12),mid,(stair.rear+18.015)/2,.24,height,18.015-stair.rear)
- if(i<6&&!archive)b('#bdad94',x,cap-3.25-.066,18.86,4.54,.128,1.9)
- if(i<6&&!archive)b('#b5a48c',x,cap-1.6,19.93,4.9,3.38,.2)
+ b(concrete('#ae9880'),x,mid,stair.rear-.145,5.02,height,.29)
+ for(const s of [-1,1])b(concrete('#a58f78'),x+s*(stair.halfWidth+.12),mid,(stair.rear+18.015)/2,.24,height,18.015-stair.rear)
+ if(i<6&&!archive)b(concrete('#bdad94'),x,cap-3.25-.066,18.86,4.54,.128,1.9)
+ if(i<6&&!archive)b(concrete('#b5a48c'),x,cap-1.6,19.93,4.9,3.38,.2)
 
 
  if(i===6||i===0)b(ink,x+(i===6?-1.15:1.15),1.6,17.93,2.31,3.29,.1)
@@ -130,7 +132,7 @@ export function Walk({path,go,studio}){
  const lens=makeLens(renderer,true)
  const crop=portalScissor()
  let windowVisible=false,lastRoom,lastStatus,lastSide
- const frustum=new T.Frustum(),vp=new T.Matrix4()
+ const frustum=new T.Frustum(),vp=new T.Matrix4(),exitBounds=new T.Box3()
  renderer.shadowMap.autoUpdate=false
  const ready=()=>{dirty=true}
  const district=makeDistrict(renderer,studio.time,ready,path.weather||0)
@@ -144,15 +146,40 @@ export function Walk({path,go,studio}){
  renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt(2073600/(el.clientWidth*el.clientHeight))))
  camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight,false);dirty=true
  }
+ // Materials, geometry and the static shadow of each storey are immutable
+ // for the Walk session. Reuse the last two complete neighbours. Editing a
+ // project or changing its time of day starts a fresh session.
+ const levelsInUse=new Map()
+ function retire(entry){
+   dispose(entry.world)
+   entry.shadow.dispose()
+ }
+ function switchFloor(i){
+   if(world)scene.remove(world)
+   current=i
+   let entry=levelsInUse.get(i)
+   if(entry){
+     levelsInUse.delete(i)
+     world=entry.world
+     scene.add(world)
+     sun.shadow=entry.shadow
+   }else{
+     if(levelsInUse.size===3){
+       const oldest=levelsInUse.keys().next().value
+       retire(levelsInUse.get(oldest))
+       levelsInUse.delete(oldest)
+     }
+     if(levelsInUse.size)sun.shadow=sun.shadow.clone()
+     world=hallway(current,scene,studio.book,studio.time)
+     light(45,new V(32,0,20))
+     entry={world,shadow:sun.shadow}
+   }
+   levelsInUse.set(i,entry)
+   renderer.shadowMap.needsUpdate=!sun.shadow.map
+ }
  function render(){
  const visibleLevel=pos.flight?pos.flight.base+(pos.x>pos.flight.cx?1:0):pos.i
- if(current!==visibleLevel){
- if(world){scene.remove(world);dispose(world)}
- current=visibleLevel
- world=hallway(current,scene,studio.book,studio.time)
- light(45,new V(32,0,20))
- renderer.shadowMap.needsUpdate=true
- }
+ if(current!==visibleLevel)switchFloor(visibleLevel)
  const q=pos.outside?undefined:atRoom(current,pos.x,pos.z)
  const cx=cores.find(x=>Math.abs(pos.x-x)<2.7&&pos.z>17.9&&pos.z<21)
  let status=pos.outside?'Village':pos.flight?'Stairs · '+levels[pos.flight.base]+' / '+levels[pos.flight.base+1]:cx?(current===6?'Right flight ↓':current===0?'Left flight ↑':'Left flight ↑ · Right flight ↓'):q?.name||'Concourse'
@@ -168,12 +195,19 @@ export function Walk({path,go,studio}){
  frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
  const rooms=world.userData.rooms
  const enclosed=q&&!q.open&&q.type!=='garage'&&!pos.flight&&rooms.find(room=>room.q===q)
- const seesHall=!enclosed||frustum.intersectsBox(enclosed.door)
+ // Both flights and the landing are enclosed except along the front edge.
+ const shaft=pos.flight
+ if(shaft){
+   exitBounds.min.set(shaft.cx-2.55,-10,17.75)
+   exitBounds.max.set(shaft.cx+2.55,12,18.3)
+ }
+ const hiddenExit=shaft&&pos.z<17.7&&!frustum.intersectsBox(exitBounds)
+ const seesHall=!hiddenExit&&(!enclosed||frustum.intersectsBox(enclosed.door))
  windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
  const seesDistrict=seesHall||windowVisible
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.
- const sealed=current>=3&&current<=5&&!pos.flight&&!renderer.shadowMap.needsUpdate
+ const sealed=(hiddenExit||current>=3&&current<=5&&!pos.flight)&&!renderer.shadowMap.needsUpdate
  for(const part of world.userData.shell.children)part.visible=!sealed||part.position.y===0
  visibleRooms(world,pos,frustum,q,enclosed,seesHall,renderer.shadowMap.needsUpdate)
  lens.draw(scene,camera,true,0,target=>{
@@ -225,7 +259,12 @@ export function Walk({path,go,studio}){
  el.onpointerup=el.onpointercancel=()=>drag=null
  const ro=new ResizeObserver(resize);ro.observe(el);resize();render();raf=requestAnimationFrame(tick)
 
- return ()=>{district.dispose();lens.dispose();sun.shadow.dispose();ro.disconnect();cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
+ return ()=>{
+   district.dispose();lens.dispose()
+   if(world)scene.remove(world)
+   for(const entry of levelsInUse.values())retire(entry)
+   levelsInUse.clear()
+   ro.disconnect();cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
  },[])
  useLayoutEffect(()=>ref.syncMarker?.(),[outside])
  const steer=e=>{

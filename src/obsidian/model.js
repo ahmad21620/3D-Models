@@ -16,14 +16,15 @@ export function kit(root,walk=false){
  const bins=new Map(),tmp=new T.Object3D()
  let seed=217, rnd=()=>((seed=seed*16807%2147483647)/2147483647)
  const geo={b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,walk?12:20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
- function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null){
+ function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null,finishID=color.finishID??0){
+  color=color.tint??color
   // Use rolled edges on substantial joinery, with square joints retained
   // on walls, boards and tightly abutting architectural parts.
   if(k==='b'&&tag&&Math.min(w,h,d)>.068&&Math.max(w,h,d)>.38&&color[0]!=='!')k='r'
   let key=k+(color[0]==='!'?'!':'')
   if(!bins.has(key))bins.set(key,[])
   tmp.position.set(x,y,z);tmp.rotation.set(tilt,a,roll,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix()
-  bins.get(key).push([tmp.matrix.clone(),new T.Color(color.replace('!','')),tag])
+  bins.get(key).push([tmp.matrix.clone(),new T.Color(color.replace('!','')),tag,finishID])
  }
  const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v), cyl=(...v)=>put('c',...v)
  function finish(){
@@ -56,6 +57,7 @@ export function kit(root,walk=false){
  if(key[0]==='l')mat.side=T.DoubleSide
  if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
  mesh.userData.ids=items.map(x=>x[2])
+ mesh.userData.finishes=Uint8Array.from(items,x=>mat.userData.finishID??x[3])
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=!glow;mesh.receiveShadow=!glow;root.add(mesh)
  }
@@ -72,10 +74,13 @@ export function kit(root,walk=false){
  return {put,box,ball,cyl,finish,rnd,relief,chair:chairs.chair}
 }
 export function slab(root,pts,y,height,color,holes=[]){
+ const finishID=color.finishID??0
+ color=color.tint??color
  const s=new T.Shape(pts.map(([x,z])=>new T.Vector2(x,-z)))
  s.holes.push(...holes)
  const g=new T.ExtrudeGeometry(s,{depth:height,bevelEnabled:false})
  g.rotateX(-PI/2);const m=new T.Mesh(g,new T.MeshStandardMaterial({color}))
+ m.material.userData.finishID=finishID
  m.position.y=y;m.castShadow=m.receiveShadow=true;root.add(m);return m
 }
 

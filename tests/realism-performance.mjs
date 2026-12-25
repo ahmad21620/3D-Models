@@ -128,7 +128,7 @@ function benchmark(){
       return draw.apply(this,arguments)
     }
   }
-  window.frameTest=async({path,seconds,repeat=1,mode='measure',skip})=>{
+  window.frameTest=async({path,seconds,repeat=1,mode='measure',skip,refresh=false})=>{
     const {points}=path,period=points.at(-1)[0],start=points[0]
     const before=state(),rows=[]
     const oldReset=renderer.info.autoReset
@@ -174,13 +174,15 @@ function benchmark(){
           update:update-begin}
         if(mode!=='measure'){row.count={};row.gpu={}}
         last=begin
+        if(refresh&&!rows.length)renderer.shadowMap.needsUpdate=true
         const prior=current
+        window.floorBuildMs=window.teardownMs=0
         render()
         end()
         row.submit=now()-update
         row.rebuild=prior!==current
         row.drawMs=now()-window.submitStart
-        if(row.rebuild){row.build=window.floorBuildMs;row.teardown=window.teardownMs}
+        if(row.rebuild){row.build=window.floorBuildMs;row.teardown=window.teardownMs;row.reused=window.floorBuildMs===0&&levelsInUse.get(current)?.world===world}
         row.floor=current
         const {calls,triangles}=renderer.info.render
         Object.assign(row,{calls,triangles,...renderer.info.memory})
@@ -254,8 +256,9 @@ try{
       script:';('+benchmark.toString()+')();',
       transform(code){
         const line='world = hallway(current, scene, studio.book, studio.time);'
-        assert.ok(code.includes(line)&&code.includes('dispose(world);')&&code.includes('lens.draw(scene, camera, true,'))
-        return code.replace('dispose(world);','const lastFloor=performance.now();dispose(world);window.teardownMs=performance.now()-lastFloor;')
+        const retire='dispose(entry.world);'
+        assert.ok(code.includes(line)&&code.includes(retire)&&code.includes('lens.draw(scene, camera, true,'))
+        return code.replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')
           .replace('lens.draw(scene, camera, true,','window.submitStart=performance.now();lens.draw(scene, camera, true,')
           .replace(line,'const buildStart=performance.now();'+line+'window.floorBuildMs=performance.now()-buildStart;')
       }
@@ -306,6 +309,9 @@ try{
         }
       }
     }
+    // Warm floors reuse their maps. Isolate a forced rebuild, outside
+    // presentation measurements, while already on the pier's storey.
+    if(cold.before.timer)await record('profile-shadow','pier',{mode:'query',seconds:2,refresh:true})
     if(!quick&&width===1366)await record('soak','office',{seconds:37.5,repeat:8})
     await page.close()
   }

@@ -1,177 +1,202 @@
 import * as T from 'three'
-import {tones,oak,gold,ink,black} from './objects'
+import {mapped,tileSize as n} from './finishLibrary'
 
-// A single linearly sampled relief atlas. Each channel is one measured luminance
-// field, normalized around 50% grey, preserving the editor's chosen dye colors.
-let layers,decoded,atlas,references=0
-async function pack(){
- const canvas=document.createElement('canvas')
- canvas.width=canvas.height=512
- const ctx=canvas.getContext('2d',{willReadFrequently:true})
- const pixels=new Uint8Array(512*512*4)
- const images=await Promise.all(['walnut','wool','linen','stone'].map(async name=>{
-   const image=new Image()
-   image.src='/'+name+'.webp'
-   await image.decode()
-   return image
- }))
- images.forEach((image,channel)=>{
-   ctx.drawImage(image,0,0,512,512)
-   const {data}=ctx.getImageData(0,0,512,512)
-   let mean=0
-   for(let i=0;i<data.length;i+=4)mean+=data[i+1]
-   mean/=512*512
-   const contrast=[2.5,1.9,1.15,3.2][channel]
-   for(let i=0;i<data.length;i+=4)pixels[i+channel]=T.MathUtils.clamp(128+(data[i+1]-mean)*contrast,0,255)
- })
- return pixels
-}
-
-function reliefMap(data){
- const n=data?512:1
- const map=new T.DataTexture(data||new Uint8Array([128,128,128,128]),n,n)
- map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+// Three WebGL2 texture arrays keep adjacent materials out of each other's
+// mip chains. Array layers are registered once per page and shared by every
+// room. The source bytes survive floor and renderer changes.
+const depth=mapped.length
+function layer(data,colour){
+ const w=data?n:1
+ if(!data){
+   data=new Uint8Array(depth*4)
+   for(let i=0;i<depth;i++)data.set(colour?[208,208,208,255]:[128,128,Math.round(255*mapped[i].rough),255],i*4)
+ }
+ const map=new T.DataArrayTexture(data,w,w,depth)
+ map.wrapS=map.wrapT=T.RepeatWrapping
  map.minFilter=T.LinearMipmapLinearFilter
  map.magFilter=T.LinearFilter
  map.generateMipmaps=true
- map.anisotropy=4
+ map.anisotropy=colour?4:1
+ map.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace
  map.needsUpdate=true
  return map
 }
-function retain(material){
- if(!atlas){
-   // A floor change releases the final material mid-frame. Rebind the
-   // already decoded bytes synchronously before drawing its replacement.
-   const map=reliefMap(decoded)
-   atlas={value:map}
-   if(!decoded){
-     layers??=pack().then(data=>{decoded=data;return data}).catch(()=>null)
-     layers.then(data=>{
-       if(!data||atlas?.value!==map)return
-       atlas.value=reliefMap(data)
-       map.dispose()
-       window.dispatchEvent(new Event('vesper:finish-ready'))
-     })
-   }
+const base={value:layer(null,true)},detail={value:layer(null,false)}
+let pending,refs=0
+async function decode(file){
+ const img=new Image()
+ img.src='/finishes/'+file+'.jpg'
+ await img.decode()
+ if(img.naturalWidth!==n||img.naturalHeight!==n*depth)throw Error('Incorrect finish dimensions')
+ const c=document.createElement('canvas')
+ c.width=n;c.height=n*depth
+ const ctx=c.getContext('2d')
+ for(let i=0;i<depth;i++){
+   ctx.setTransform(1,0,0,-1,0,(2*i+1)*n)
+   ctx.drawImage(img,0,i*n,n,n,0,i*n,n,n)
  }
- references++
+ return new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data.buffer)
+}
+export function prepareSurfaces(){
+ if(!pending)pending=Promise.all(['albedo','normal-roughness'].map(decode)).then(([rgb,nr])=>{
+   base.value.dispose();detail.value.dispose()
+   base.value=layer(rgb,true);detail.value=layer(nr,false)
+   window.dispatchEvent(new Event('vesper:finish-ready'))
+   return true
+ }).catch(()=>false)
+ return pending
+}
+export function finishPixels(id){
+ if(!mapped[id-1]||base.value.image.width!==n)throw Error('Missing finish data for ID '+id)
+ const stride=n*n*4
+ const slice=ref=>ref.value.image.data.subarray((id-1)*stride,id*stride)
+ return {rgb:slice(base),nr:slice(detail),n}
+}
+function retain(material){
+ if(typeof Image!=='undefined')prepareSurfaces()
+ refs++
  function release(){
    material.removeEventListener('dispose',release)
-   if(--references===0){atlas.value.dispose();atlas=null}
+   // During a level change the next room is built in this very task.
+   // Defer retirement so that it reuses the full-resolution GPU allocation.
+   if(!--refs)queueMicrotask(()=>{
+     if(!refs){base.value.dispose();detail.value.dispose();stitch.value.dispose()}
+   })
  }
  material.addEventListener('dispose',release)
- return atlas
 }
 
-// Material identity stays attached to each instance when a piece is moved.
-// Three's kit batches many materials of the same shape into one draw call.
-const palette=new Map()
-function register(index,colors){
- for(const color of colors)palette.set(new T.Color(color).getHex(),index)
+// Bake four overlock stitches across a 21 mm length of carpet binding.
+// Red stores yarn value. Green and blue carry the change in height.
+function binding(){
+ const w=64,bytes=new Uint8Array(w*w*4)
+ const profile=(x,y)=>{
+   const u=2*Math.PI*(x*4+.24*Math.sin(y*3))
+   const stitch=Math.pow(.5+.5*Math.cos(u),2)
+   return .32*Math.sin(y*3.1)+.46*stitch*Math.sin(y*3.14)
+ }
+ for(let i=0;i<w*w;i++){
+   const x=(i%w)/w,y=Math.floor(i/w)/w,h=profile(x,y)
+   bytes.set([95+99*h,128+127*(h-profile(x+.025,y)),128+155*(h-profile(x,y+.05)),255],i*4)
+ }
+ const map=new T.DataTexture(bytes,w,w)
+ map.wrapS=T.RepeatWrapping
+ map.generateMipmaps=true
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.magFilter=T.LinearFilter
+ map.needsUpdate=true
+ return map
 }
-register(1,[oak,'#5c3b28','#b68559','#c4966e','#cb9f78','#bf9069','#97643d','#623a24','#a67a52','#a6845f','#814f33','#614631','#aa7953','#48372a','#c5ad8f','#e2c7a6'])
-register(2,['#958571','#b2a390'])
-register(3,tones)
-register(4,[gold,'#ba9975','#dab991'])
-register(5,[ink,black,'#364944','#625f59','#313d42'])
-register(6,['#b7aa93','#b5a48c','#ae9880','#827c71','#bdad94','#d7cdbb','#77756d','#a59176','#b3aa99','#a58f78','#bea17f'])
-register(7,['#456238','#71843c','#364e35','#6a8056'])
-
-const vertex=`
- varying vec3 localSurface;
- varying vec3 localFacing;
- varying vec2 surfaceInfo;
+const stitch={value:binding()}
+const varying=`
+ varying vec4 finishUV;
+ varying vec3 grainAxis;
+ flat varying float surfaceID;
+ flat varying vec2 rugHalf;
+`
+const vertex=varying+`
+ const vec2 density[${depth}]=vec2[](
+   ${mapped.map(f=>'vec2('+(1/f.width).toFixed(6)+','+(1/f.height).toFixed(6)+')').join(',\n   ')}
+ );
  #if defined(USE_INSTANCING) && !defined(SLOT_FINISH)
  attribute float finishIndex;
  #else
  uniform float plainFinish;
  #endif
 `
+// Project in metres before rasterization. A piece keeps the same texture
+// frame and brushing direction when rotated or dragged.
 const project=`
  #include <project_vertex>
- localFacing=normal;
+ mat3 axes=mat3(modelViewMatrix);
+ float phase=0.;
+ vec3 dims=vec3(1.);
  #if defined(USE_INSTANCING) && !defined(SLOT_FINISH)
-   vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-   localSurface=position*size;
-   surfaceInfo=vec2(finishIndex,fract(float(gl_InstanceID)*.618034));
+   dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+   axes*=mat3(instanceMatrix);
+   surfaceID=finishIndex;
+   phase=fract(float(gl_InstanceID)*.618034);
  #else
-   localSurface=position;
-   surfaceInfo=vec2(plainFinish,0.);
+   surfaceID=plainFinish;
+   #ifdef USE_INSTANCING
+     axes*=mat3(instanceMatrix);
+   #endif
  #endif
+ vec3 face=abs(normal);
+ bool top=face.y>max(face.x,face.z);
+ bool end=face.x>face.z;
+ vec3 p=position*dims;
+ vec2 plane=top?p.xz:(end?p.zy:p.xy);
+ vec2 span=top?dims.xz:(end?dims.zy:dims.xy);
+ bool along=(surfaceID==1.||surfaceID==4.)&&span.x>=span.y;
+ vec3 U=top||!end?axes[0]:axes[2];
+ vec3 V=top?axes[2]:axes[1];
+ grainAxis=normalize(along?V:U);
+ float flip=sign(dot(cross(U,V),transformedNormal))*(along?-1.:1.);
+ vec2 repeatScale=density[clamp(int(surfaceID)-1,0,${depth-1})];
+ vec2 uvSurface=(along?plane.yx:plane)*repeatScale+phase*vec2(1.21,.84);
+ if(surfaceID==6.)uvSurface=plane*repeatScale;
+ finishUV=vec4(uvSurface,flip,top?1.:0.);
+ rugHalf=dims.xz*.5;
+ if(surfaceID==2.&&top)finishUV.xy=plane*repeatScale;
 `
-const fragment=`
- varying vec3 localSurface;
- varying vec3 localFacing;
- varying vec2 surfaceInfo;
- uniform sampler2D finishAtlas;
+const fragment=varying+`
+ uniform sampler2D stitch;
+ uniform highp sampler2DArray finishBase;
+ uniform highp sampler2DArray finishDetail;
 `
 const color=`
  #include <color_fragment>
- float kind=floor(surfaceInfo.x+.5);
- vec3 facing=abs(localFacing);
- vec2 plane=facing.y>max(facing.x,facing.z)?localSurface.xz:
-   (facing.x>facing.z?localSurface.zy:localSurface.xy);
- vec2 tile=plane*.53;
- float grainHeight;
- if(kind==1.)tile=facing.y>.7 ? plane.yx*vec2(1.48,.46):plane*vec2(1.24,.47);
- if(kind==2.)tile=plane*1.65;
- if(kind==3.)tile=plane*1.67;
- vec4 detail=texture2D(finishAtlas,tile+surfaceInfo.y*vec2(1.21,.84))-.5;
- float finishRough=.78;
- float finishMetal=0.;
- if(kind==1.){
-   grainHeight=detail.r;
-   diffuseColor.rgb*=vec3(.77,.74,.72)*(1.+grainHeight*.93);
-   finishRough=.46-.16*grainHeight;
- }else if(kind==2.||kind==3.){
-   grainHeight=kind==2.?detail.g*.75:detail.b;
-   vec2 weave=plane*vec2(210.,248.);
-   float fade=1.-smoothstep(.25,.65,max(fwidth(weave.x),fwidth(weave.y)));
-   diffuseColor.rgb*=(1.+grainHeight*.81)*(1.+fade*.12*sin(weave.x*6.28)*sin(weave.y*6.28));
-   finishRough=.91;
- }else if(kind==4.||kind==5.){
-   grainHeight=detail.b*.09;
-   finishMetal=kind==4.?.68:.33;
-   finishRough=kind==4.?.26:.39;
- }else if(kind==6.){
-   grainHeight=detail.a;
-   diffuseColor.rgb*=.79+grainHeight*.67;
-   if(facing.y>.9){
-      vec2 p=plane/vec2(1.2,.6);
+ float kind=surfaceID;
+ float finishRough=.81;
+ float finishMetal=kind==4.?1.:0.;
+ vec2 slope=vec2(0.);
+ if(kind>=1.&&kind<=${depth}.){
+   vec3 uvw=vec3(finishUV.xy,kind-1.);
+   vec3 grain=texture(finishBase,uvw).rgb;
+   vec3 data=texture(finishDetail,uvw).rgb;
+   diffuseColor.rgb*=grain*1.58;
+   finishRough=data.b;
+   slope=data.rg*2.-1.;
+   if(kind==2.&&finishUV.w>.9){
+      vec2 coord=finishUV.xy*vec2(.31478,.3901);
+      vec2 rim=rugHalf-abs(coord);
+      float inset=min(rim.x,rim.y);
+      vec2 edgeUV=vec2(rim.x<rim.y?coord.y:coord.x,inset)/.021;
+      vec3 thread=texture2D(stitch,edgeUV).rgb;
+      float amount=1.-smoothstep(.017,.021,inset);
+      diffuseColor.rgb*=mix(1.,thread.r*1.35,amount);
+      slope+=amount*(thread.gb-.5);
+   }
+   if(kind==6.&&finishUV.w>.9){
+      vec2 p=finishUV.xy*2.08/vec2(1.2,.6);
       vec2 edge=abs(fract(p)-.5);
       float aa=max(.002,max(fwidth(p.x),fwidth(p.y)));
-      float grout=smoothstep(.494-aa*.5,.499+aa*.5,max(edge.x,edge.y))/(1.+aa*10.);
+      float grout=smoothstep(.495-aa*.5,.499+aa*.5,max(edge.x,edge.y))/(1.+aa*10.);
       float slab=fract(dot(floor(p),vec2(.371,.61)));
-      diffuseColor.rgb*=(.87+.2*slab)*(1.-.48*grout);
-      grainHeight-=grout*.45;
+      diffuseColor.rgb*=(.92+.135*slab)*(1.-.4*grout);
+      finishRough+=.12*grout;
    }
-   finishRough=.52;
- }else if(kind==7.){
-   grainHeight=detail.r;
-   diffuseColor.rgb*=.97+.6*detail.r+.27*localFacing.y;
-   finishRough=.51;
- }else{
-   grainHeight=detail.a*.22;
-   diffuseColor.rgb*=1.+grainHeight*.43;
- }
+ }else if(kind==9.)finishRough=.61;
 `
 const bump=`
  #include <normal_fragment_maps>
- // Surface gradients in screen space, filtered by the atlas mip chain.
- vec3 dxSurface=dFdx(-vViewPosition),dySurface=dFdy(-vViewPosition);
- vec3 uGrad=cross(dySurface,normal),vGrad=cross(normal,dxSurface);
- float denom=dot(dxSurface,uGrad);
- vec3 slope=uGrad*dFdx(grainHeight)+vGrad*dFdy(grainHeight);
- float relief=kind==2.?.0019:kind==6.?.00126:.00082;
- normal=normalize(normal-clamp(slope*(sign(denom)*relief/max(abs(denom),1.e-9)),vec3(-.25),vec3(.25)));
+ vec3 across=cross(normal,grainAxis);
+ normal=normalize(normal+slope.x*grainAxis+slope.y*finishUV.z*across);
 `
 const sheen=`
  #include <opaque_fragment>
- float edgeLight=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
- float glint=max(0.,reflect(-normalize(vViewPosition),normal).y);
- float satin=finishMetal*(.05+.28*edgeLight+.18*pow(glint,6.));
- gl_FragColor.rgb+=mix(vec3(.79,.88,1.),diffuseColor.rgb,finishMetal)*satin;
- if(kind==3.)gl_FragColor.rgb+=diffuseColor.rgb*.24*edgeLight;
+ vec3 sight=normalize(vViewPosition);
+ float grazing=1.-clamp(dot(normal,sight),0.,1.);
+ float g2=grazing*grazing;
+ float edgeLight=g2*g2*grazing;
+ vec3 bounceDir=inverseTransformDirection(reflect(-sight,normal),viewMatrix);
+ vec3 f0=mix(vec3(.04),diffuseColor.rgb,finishMetal);
+ vec3 fresnel=mix(f0,vec3(1.),edgeLight);
+ float skyFill=smoothstep(-.4,.74,bounceDir.y);
+ float gloss=1.-finishRough*.72;
+ gl_FragColor.rgb+=fresnel*mix(.09,.45,skyFill)*gloss*gloss;
+ if(kind==2.||kind==3.)gl_FragColor.rgb+=diffuseColor.rgb*.24*sqrt(edgeLight);
 `
 
 const applied=new WeakSet()
@@ -199,18 +224,16 @@ export function texture(root){
    applied.add(m)
    if(m.userData.finishID!=null)m.defines={...m.defines,SLOT_FINISH:1}
    else if(o.isInstancedMesh){
-     const surface=new Float32Array(o.count),c=new T.Color()
-     for(let i=0;i<o.count;i++){
-       if(o.instanceColor)o.getColorAt(i,c);else c.copy(m.color)
-       surface[i]=palette.get(c.getHex())??0
-     }
+     const surface=o.userData.finishes??new Uint8Array(o.count)
      o.geometry.setAttribute('finishIndex',new T.InstancedBufferAttribute(surface,1))
    }
-   const map=retain(m)
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v2'
+   retain(m)
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v3-'+(m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
-     s.uniforms.finishAtlas=map
-     s.uniforms.plainFinish={value:m.userData.finishID??palette.get(m.color.getHex())??0}
+     s.uniforms.stitch=stitch
+     s.uniforms.finishBase=base
+     s.uniforms.finishDetail=detail
+     s.uniforms.plainFinish={value:m.userData.finishID??0}
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',project)
      s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')

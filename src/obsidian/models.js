@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {cutout,mapleMaterial} from './foliage'
+import {finish as surface} from './finishLibrary'
 import {scale} from './site'
 
 // The first furnished room and one street specimen use these imports.
@@ -71,7 +72,7 @@ export function chairBatch(root){
     if(!rows.length)return
     for(const {geometry,material} of assets.get('task-chair')){
       const mat=material.clone()
-      mat.userData.finishID=mat.name==='fabric'?3:mat.name==='satin'?4:5
+      mat.userData.finishID=mat.name==='fabric'?surface.linen:mat.name==='satin'?surface.steel:surface.powder
       const mesh=new T.InstancedMesh(geometry,mat,rows.length)
       mesh.name=geometry.name
       mesh.userData.ids=rows.map(o=>o.id)

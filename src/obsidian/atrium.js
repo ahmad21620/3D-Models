@@ -1,3 +1,4 @@
+import {steel,veneer,powder,concrete} from './finishLibrary'
 import * as T from 'three'
 import {cores} from './spatial'
 import {plans,local,levels,outline} from './plans'
@@ -20,17 +21,17 @@ function clear(i,x,z){
 
 export function concourse(g,k,i){
  const {box:b}=k
- const bronze='#bb8956',walnut='#5c3b28',edge='#292a2a'
+ const bronze=steel('#bb8956'),walnut=veneer('#5c3b28'),edge=powder('#292a2a')
  for(let x=1.5;x<69;x+=3)for(let z=1.5;z<47;z+=3){
    if(!clear(i,x,z))continue
-   b('#c5ad8f',x,3.239,z,2.994,.038,2.994)
+   b(concrete('#c5ad8f'),x,3.239,z,2.994,.038,2.994)
    for(const side of [-1,1]){
      b(edge,x+side*1.436,3.173,z,.116,.099,2.99)
      b(edge,x,3.173,z+side*1.435,2.76,.099,.12)
      b(bronze,x+side*1.382,3.166,z,.015,.037,2.75)
      b('!#ffdfaa',x,3.169,z+side*1.359,2.72,.026,.034)
    }
-   for(let j=-4;j<=4;j++)b('#97643d',x+j*.254,3.203,z,.241,.035,2.69)
+   for(let j=-4;j<=4;j++)b(veneer('#97643d'),x+j*.254,3.203,z,.241,.035,2.69)
    b(edge,x,3.169,z,1.81,.076,.129)
    b('!#fff0c8',x,3.126,z,1.75,.013,.082)
  }
@@ -42,12 +43,12 @@ export function concourse(g,k,i){
      const x=cx+side*2.424
      b(walnut,x,1.48,18.014,.23,2.96,.237)
      b(bronze,x-side*.1,1.48,18.14,.026,2.96,.024)
-     for(let j=0;j<4;j++)b('#97643d',x-.089+j*.059,1.48,18.142,.031,2.96,.035)
-     b('#bdad94',x,.105,18.14,.24,.21,.091)
-     b('#292a2a',cx+side*2.526,.112,13,.057,.224,9.78)
+     for(let j=0;j<4;j++)b(veneer('#97643d'),x-.089+j*.059,1.48,18.142,.031,2.96,.035)
+     b(concrete('#bdad94'),x,.105,18.14,.24,.21,.091)
+     b(powder('#292a2a'),cx+side*2.526,.112,13,.057,.224,9.78)
      for(let n=0;n<11;n++){
        const z=8.5+n*.884
-       b(n%3?'#b3aa99':'#bdad94',cx+side*2.53,1.713,z,.046,2.971,.877)
+       b(n%3?concrete('#b3aa99'):concrete('#bdad94'),cx+side*2.53,1.713,z,.046,2.971,.877)
        b(bronze,cx+side*2.556,1.715,z+.438,.01,2.961,.009)
      }
    }
@@ -56,17 +57,17 @@ export function concourse(g,k,i){
    for(const direction of [-1,1]){
      const x=cx+direction*2.561
      for(const z of [11.05,14.95]){
-       b('#252629',x,1.31,z,.066,2.62,2.22)
+       b(powder('#252629'),x,1.31,z,.066,2.62,2.22)
        for(const side of [-1,1]){
-         b('#967c5a',x+direction*.039,1.252,z+side*.487,.035,2.5,.963)
-         b('#bb8956',x+direction*.067,1.31,z+side*1.081,.067,2.62,.076)
+         b(steel('#967c5a'),x+direction*.039,1.252,z+side*.487,.035,2.5,.963)
+         b(steel('#bb8956'),x+direction*.067,1.31,z+side*1.081,.067,2.62,.076)
          b('!#ffdfaa',x+direction*.069,1.322,z+side*.996,.022,2.53,.022)
-         for(let j=0;j<7;j++)b('#ba9975',x+direction*.061,.274,z+side*(.061+j*.136),.01,.016,.083)
+         for(let j=0;j<7;j++)b(steel('#ba9975'),x+direction*.061,.274,z+side*(.061+j*.136),.01,.016,.083)
        }
-       b('#292a2a',x+direction*.048,2.798,z,.065,.253,.54)
+       b(powder('#292a2a'),x+direction*.048,2.798,z,.065,.253,.54)
        for(const s of [-1,1])b('!#ffdfa9',x+direction*.087,2.792,z+s*.055,.014,.024,.149,0,s*.61)
      }
-     b('#292a2a',x+direction*.041,1.218,13,.064,.529,.195)
+     b(powder('#292a2a'),x+direction*.041,1.218,13,.064,.529,.195)
      for(const h of [1.142,1.287])k.cyl('!#ffdfa9',x+direction*.085,h,13,.062,.025,.062,0,0,Math.PI/2)
    }
    landing(g,cx,i)
@@ -97,19 +98,19 @@ export function stairDetails(k,H,soffit){
    const x=side*2.257
    for(let row=0;row<5;row++)for(let n=0;n<7;n++){
      const y=(row+.5)*(2*H/5),z=8.8+n*1.4
-     b((n+row)%3?'#b3aa99':'#bdad94',x,y,z,.025,2*H/5-.012,1.391)
+     b((n+row)%3?concrete('#b3aa99'):concrete('#bdad94'),x,y,z,.025,2*H/5-.012,1.391)
    }
    const slope=-side*Math.atan(H/6.7)
    const y=.925+H*(side<0?.5:1.5)
-   b('#5c3b28',side*2.124,y,14.55,.082,.068,Math.hypot(H,6.7),0,slope)
-   b('#bb8956',side*2.124,y-.041,14.55,.061,.019,Math.hypot(H,6.7),0,slope)
+   b(veneer('#5c3b28'),side*2.124,y,14.55,.082,.068,Math.hypot(H,6.7),0,slope)
+   b(steel('#bb8956'),side*2.124,y-.041,14.55,.061,.019,Math.hypot(H,6.7),0,slope)
    for(let j=1;j<=12;j+=3){
      const u=j/13,z=17.9-u*6.7,Y=.85+(side<0?u:2-u)*H
-     b('#292a2a',side*2.174,Y,z,.148,.037,.046)
-     b('#bb8956',side*2.124,Y+.032,z,.026,.079,.031)
+     b(powder('#292a2a'),side*2.174,Y,z,.148,.037,.046)
+     b(steel('#bb8956'),side*2.124,Y+.032,z,.026,.079,.031)
    }
  }
  // Timber ceiling slats and concealed light above each half landing.
- for(let j=-9;j<=9;j++)b('#623a24',j*.246,soffit-.0525,9.66,.214,.105,2.69)
+ for(let j=-9;j<=9;j++)b(veneer('#623a24'),j*.246,soffit-.0525,9.66,.214,.105,2.69)
  for(const x of [-1.6,1.6])b('!#ffdfaa',x,soffit-.113,9.66,.047,.016,2.7)
 }
