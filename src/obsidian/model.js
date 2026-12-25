@@ -1,3 +1,4 @@
+import {chairBatch} from './models'
 import {workstationScreen,glassware} from './instruments'
 import {leafBlade} from './leafBlade'
 import {origin,site as towerSite,datum,scale as villageScale} from './site'
@@ -10,6 +11,7 @@ import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 export const V=T.Vector3, PI=Math.PI
 export function kit(root,walk=false){
+ const chairs=chairBatch(root)
  const bins=new Map(),tmp=new T.Object3D()
  let seed=217, rnd=()=>((seed=seed*16807%2147483647)/2147483647)
  const geo={b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,walk?12:20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
@@ -54,6 +56,7 @@ export function kit(root,walk=false){
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
  mesh.castShadow=!glow;mesh.receiveShadow=!glow;root.add(mesh)
  }
+ chairs.finish()
  bins.clear()
  }
  function relief(key,shapes,color,x,y,z){
@@ -63,7 +66,7 @@ export function kit(root,walk=false){
    geo[key]=g
    put(key,color,x,y,z,1,1,1)
  }
- return {put,box,ball,cyl,finish,rnd,relief}
+ return {put,box,ball,cyl,finish,rnd,relief,chair:chairs.chair}
 }
 export function slab(root,pts,y,height,color,holes=[]){
  const s=new T.Shape(pts.map(([x,z])=>new T.Vector2(x,-z)))

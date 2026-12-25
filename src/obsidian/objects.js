@@ -1,3 +1,4 @@
+import {addChair} from './models'
 import {PI,kit,V} from './model'
 import * as T from 'three'
 export const inventory={
@@ -94,6 +95,7 @@ export function object(k,o,lod=0){
  for(let i of [-1,1])b(gold,i*.273,h+.009,0,.052,.003,.021)
  }
  }else if(t==='chair'){
+ if(addChair(k,o,finishedY,fabric))return
  cy(ink,0,.25,0,.067,.34,.067)
  round(fabric,0,.472,0,.49,.108,.48)
  b(ink,0,.43,-.02,.43,.045,.422)

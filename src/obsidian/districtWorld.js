@@ -69,7 +69,8 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    if(onReady)window.removeEventListener('vesper:finish-ready',onReady)
    world.dispose()
    scene.traverse(m=>{
-     m.material?.map?.dispose();m.material?.dispose();m.geometry?.dispose();m.dispose?.()
+     if(!m.geometry?.userData.sharedModel){m.material?.map?.dispose();m.geometry?.dispose()}
+     m.material?.dispose();m.dispose?.()
    })
  }}
 }

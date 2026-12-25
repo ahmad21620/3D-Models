@@ -9,7 +9,8 @@ import './atlas.css'
 import {facade,landscape} from './landscape'
 
 export function dispose(root){
- root?.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose();o.dispose?.()})
+ root?.traverse(o=>{if(!o.geometry?.userData.sharedModel){o.geometry?.dispose();o.material?.map?.dispose()}
+   o.material?.dispose();o.dispose?.()})
 }
 export const reduced=()=>matchMedia('(prefers-reduced-motion:reduce)').matches
 export function point(cam,x,y,z){

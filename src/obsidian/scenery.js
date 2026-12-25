@@ -1,3 +1,4 @@
+import {streetTree} from './models'
 import {leafyEdges} from './sprays'
 import * as T from 'three'
 
@@ -67,7 +68,7 @@ function foliage(root, env, rnd){
   }
   leafyEdges(root,parts,env)
  }
- return {tuft,finish}
+ return {tuft,finish,parts}
 }
 
 const courtyard=[[9.6,-10,.68],[9.6,-5.27,.68],[13,-13,.88],[18.9,-12,.76],[18.9,-3.45,.82],[11,.7,.86]]
@@ -205,6 +206,7 @@ export function landscape(root,env,kit){
  function arch(x,z,dx,dz,h){
   if(root.userData.trees.some(([X,Z])=>Math.hypot(X-x,Z-z)<1.15))return
   root.userData.trees.push([x,z,.21])
+  const limbStart=limbs.length,leafStart=canopy.parts.length
   const base=new T.Vector3(x,-.04,z)
   const fork=new T.Vector3(x+.35*dx,1.84,z+.35*dz)
   const stem=new T.Vector3(x+dx*.79,h*.57,z+dz*.79)
@@ -231,6 +233,11 @@ export function landscape(root,env,kit){
     limb(j===0?twig:tip,shoot,.033)
     tuft(j===1?'#546843':leaves,shoot.x,shoot.y,shoot.z,width,1.05+rnd()*.75,width*.93)
    }
+  }
+  // Consume the same seeds in either path, including every later spray.
+  if(streetTree(root,env,x,z)){
+    limbs.length=limbStart
+    for(let i=leafStart;i<canopy.parts.length;i++)canopy.parts[i][2]=true
   }
   for(let i=0;i<7;i++){
    const a=i*2.4

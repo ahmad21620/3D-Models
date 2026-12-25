@@ -16,6 +16,7 @@ import './instruments.css'
 import './rooms.css'
 
 import {District} from './obsidian/District'
+import {prepareModels} from './obsidian/models'
 function App(){
  const studio=useStudio(),route=useRoute(),{scene,budget}=studio,{open}=route
  const [cam,move]=useState([40,20]),[big,expand]=useState(false),[position,mode]=useState(0),snap=useRef(),[photo,capture]=useState('')
@@ -106,4 +107,6 @@ function App(){
  <Overlay route={route} studio={studio} photo={photo}/>
  </div>
 }
-createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('home')?<App/>:<District/>)
+const app=createRoot(document.getElementById('root'))
+if(new URLSearchParams(location.search).has('home'))app.render(<App/>)
+else prepareModels().then(()=>app.render(<District/>))

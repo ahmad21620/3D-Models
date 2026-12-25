@@ -1,0 +1,119 @@
+import * as T from 'three'
+import {scale} from './site'
+
+// Only these two existing placements participate in the round-trip trial.
+// Geometry is shared for the life of the page. A late download cannot
+// replace a selected object, interrupt an edit or change a saved project.
+export const placement={chair:'3-1f2',tree:'east-verge-03',x:24.86,z:-3.15,radius:.21}
+const assets=new Map()
+const catalog=[
+  ['task-chair',['fabric','polymer','satin','graphite']],
+  ['field-maple',['maple-bark','maple-shoot']]
+]
+export const modelParts=name=>assets.get(name)
+export async function prepareModels(){
+  if(new URLSearchParams(location.search).get('models')==='legacy')return
+  const stop=new AbortController()
+  let timer
+  const cutoff=new Promise(resolve=>{
+    timer=setTimeout(()=>{stop.abort();resolve(null)},2400)
+  })
+  const fetchAll=async()=>{
+    const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js')
+    const loader=new GLTFLoader()
+    return Promise.all(catalog.map(async([key,slots])=>{
+      const response=await fetch('/models/obsidian/'+key+'.glb',{signal:stop.signal})
+      if(!response.ok)throw Error(key+' unavailable')
+      const {scene}=await loader.parseAsync(await response.arrayBuffer(),'')
+      const parts=[]
+      scene.updateMatrixWorld(true)
+      scene.traverse(m=>{
+        if(!m.isMesh)return
+        const {geometry:g,material}=m
+        if(!g.attributes.normal||!g.attributes.uv||!slots.includes(material.name))throw Error(key+' invalid primitive')
+        g.applyMatrix4(m.matrixWorld)
+        g.name=key+'-'+material.name
+        g.userData.sharedModel=true
+        g.computeBoundingBox()
+        g.computeBoundingSphere()
+        parts.push({geometry:g,material})
+      })
+      if(slots.some(s=>!parts.some(m=>m.material.name===s)))throw Error(key+' missing finish')
+      return [key,parts]
+    }))
+  }
+  try{
+    const models=await Promise.race([cutoff,fetchAll()])
+    if(models)for(const [id,parts] of models)assets.set(id,parts)
+  }catch{
+    // Use the built-in pair on timeout, offline launch or invalid data.
+    stop.abort()
+  }finally{clearTimeout(timer)}
+}
+
+// Accept the same object ids used by Room's per-instance hit testing.
+// Matrices in the editable batch are local to the individual piece.
+export function addChair(batch,item,base,tint){
+  if(item.id!==placement.chair||!assets.has('task-chair')||!batch.chair)return false
+  batch.chair(item,base,tint)
+  return true
+}
+export function chairBatch(root){
+  const rows=[]
+  function chair({id,x,z,a=0},base,tint){
+    const pose=new T.Matrix4().makeRotationY(a*Math.PI/180).setPosition(x,base,z)
+    rows.push({pose,id,tint})
+  }
+  function finish(){
+    if(!rows.length)return
+    for(const {geometry,material} of assets.get('task-chair')){
+      const mat=material.clone()
+      mat.userData.finishID=mat.name==='fabric'?3:mat.name==='satin'?4:5
+      const mesh=new T.InstancedMesh(geometry,mat,rows.length)
+      mesh.name=geometry.name
+      mesh.userData.ids=rows.map(o=>o.id)
+      mesh.userData.model='task-chair'
+      rows.forEach(({pose,tint},index)=>{
+        mesh.setMatrixAt(index,pose)
+        mesh.setColorAt(index,mat.name==='fabric'?new T.Color(tint):mat.color)
+      })
+      mat.color.set(0xffffff)
+      mesh.castShadow=mesh.receiveShadow=true
+      root.add(mesh)
+    }
+    rows.length=0
+  }
+  return {chair,finish}
+}
+
+export function streetTree(root,env,x,z){
+  const parts=assets.get('field-maple')
+  if(!parts||x!==placement.x||z!==placement.z)return false
+  const tree=new T.Group()
+  tree.name=placement.tree
+  tree.position.set(x,0,z)
+  tree.scale.setScalar(scale)
+  for(const {geometry,material} of parts){
+    const mat=material.clone()
+    const leaves=mat.name==='maple-shoot'
+    if(leaves){
+      mat.alphaToCoverage=true
+      mat.onBeforeCompile=s=>{
+        s.uniforms.swayTime=env.time
+        s.vertexShader='uniform float swayTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          float tip=smoothstep(.03,.94,fract(1.-uv.y*2.));
+          float phase=position.z*.85+position.x*.28;
+          transformed.x+=tip*.04*(sin(1.52*swayTime+phase)-sin(phase));
+        `)
+      }
+    }
+    const mesh=new T.Mesh(geometry,mat)
+    mesh.castShadow=mesh.receiveShadow=true
+    mesh.userData.vegetation=true
+    mesh.name=geometry.name
+    tree.add(mesh)
+  }
+  root.add(tree)
+  return true
+}

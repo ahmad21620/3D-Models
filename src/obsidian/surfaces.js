@@ -81,7 +81,7 @@ const vertex=`
  varying vec3 localSurface;
  varying vec3 localFacing;
  varying vec2 surfaceInfo;
- #ifdef USE_INSTANCING
+ #if defined(USE_INSTANCING) && !defined(SLOT_FINISH)
  attribute float finishIndex;
  #else
  uniform float plainFinish;
@@ -90,7 +90,7 @@ const vertex=`
 const project=`
  #include <project_vertex>
  localFacing=normal;
- #ifdef USE_INSTANCING
+ #if defined(USE_INSTANCING) && !defined(SLOT_FINISH)
    vec3 size=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    localSurface=position*size;
    surfaceInfo=vec2(finishIndex,fract(float(gl_InstanceID)*.618034));
@@ -197,7 +197,8 @@ export function texture(root){
    }
    if(!m.isMeshStandardMaterial)return
    applied.add(m)
-   if(o.isInstancedMesh){
+   if(m.userData.finishID!=null)m.defines={...m.defines,SLOT_FINISH:1}
+   else if(o.isInstancedMesh){
      const surface=new Float32Array(o.count),c=new T.Color()
      for(let i=0;i<o.count;i++){
        if(o.instanceColor)o.getColorAt(i,c);else c.copy(m.color)
@@ -209,7 +210,7 @@ export function texture(root){
    m.customProgramCacheKey=()=> 'obsidian-surfaces-v2'
    m.onBeforeCompile=s=>{
      s.uniforms.finishAtlas=map
-     s.uniforms.plainFinish={value:palette.get(m.color.getHex())??0}
+     s.uniforms.plainFinish={value:m.userData.finishID??palette.get(m.color.getHex())??0}
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',project)
      s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')

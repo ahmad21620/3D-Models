@@ -121,17 +121,21 @@ export function leafyEdges(root,parts,env){
    p.setZ(1,.125);p.setZ(4,.075)
   }
   for(const cell of plantCells(instances,([x,,z])=>[x,z])){
-  const mesh=new T.InstancedMesh(geometry,mat,cell.length)
+  const count=cell.filter(r=>!r[6]).length
+  const mesh=new T.InstancedMesh(geometry,mat,count)
   mesh.receiveShadow=false
   mesh.castShadow=!grass
-  cell.forEach(([x,y,z,w,h,color],i)=>{
+  let i=0
+  cell.forEach(([x,y,z,w,h,color,omit])=>{
    matrix.position.set(x,y,z)
    matrix.rotation.set(grass?rnd()*.32-.16:rnd()*1.87-.93,rnd()*6.28,grass?rnd()*.46-.23:rnd()*1.5-.75)
+   if(omit)return
    matrix.scale.set(w,h,1)
    matrix.updateMatrix()
    mesh.setMatrixAt(i,matrix.matrix)
-   mesh.setColorAt(i,color)
+   mesh.setColorAt(i++,color)
   })
+  if(!count)continue
   mesh.name=grass?'verge':'sprays'
   mesh.computeBoundingSphere()
   mesh.boundingSphere.radius+=.35
@@ -139,7 +143,7 @@ export function leafyEdges(root,parts,env){
   }
  }
  const branches=[],verge=[]
- for(const [m,color] of parts){
+ for(const [m,color,omit] of parts){
   const p=new T.Vector3().setFromMatrixPosition(m),size=new T.Vector3().setFromMatrixScale(m)
   const count=size.y<.53?6:size.y<1?8:10
   for(let i=0;i<count;i++){
@@ -147,7 +151,7 @@ export function leafyEdges(root,parts,env){
    const y=(i+.5)/count-.5
    const radius=Math.sqrt(.25-y*y)*(.47+rnd()*.37)
    const scale=.72+rnd()*.24
-   branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color.clone().multiplyScalar(1.12+y*.78-.23*Math.cos(a+.93))])
+   branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color.clone().multiplyScalar(1.12+y*.78-.23*Math.cos(a+.93)),omit])
   }
  }
  for(const [x,z,len,across] of [[-13,5.75,31,true],[-14,12.25,67,true],[-51,-31,101,true],[-51,-26,101,true],[17,-24,30,false],[18,-24,30,false],[24,-24,30,false],[24,12,25,false],[19,12,25,false],[18,12,25,false],[25,13,24,false],[-22,-24,24,false],[19,-24,30,false]]){

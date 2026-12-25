@@ -38,6 +38,7 @@ export function District(){
  function commit(){
  if(how==='up'&&history.state?.from===next.page){history.back();return}
  const {page,...rest}=next
+ if(new URLSearchParams(location.search).get('models')==='legacy')rest.models='legacy'
  const url='?'+new URLSearchParams({view:page,...rest})
  const replace=how===true||how==='up'
  if(!replace){
