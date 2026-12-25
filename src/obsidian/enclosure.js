@@ -97,9 +97,17 @@ export const partyWall=(q,s)=>shared.get(sideKey(q,s))
 function rails(beam,a,b,bays,post){
  const {sill,transom}=glazing
  beam('#51483e',a,b,sill/2,sill,.18,.012)
- beam('#4b4239',a,b,sill+.012,.024,.192,.009)
- beam('#282d2e',a,b,transom,.056,.146)
- for(let j=0;j<=bays;j++)post(a+(b-a)*j/bays)
+ // Cut each transom to the clear opening. Uprights remain uninterrupted.
+ const step=(b-a)/bays
+ for(let j=0;j<=bays;j++){
+   const t=a+step*j
+   post(t)
+   if(j<bays&&step>glazing.post){
+     const u=t+glazing.post/2,v=t+step-glazing.post/2
+     beam('#282d2e',u,v,transom,.056,.146)
+     beam('#4b4239',u,v,sill+.012,.024,.192,.009)
+   }
+ }
 }
 function upright(beam,t){
  const {sill,head,post}=glazing,y=(sill+head)/2,h=head-sill

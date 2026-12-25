@@ -1,3 +1,4 @@
+import {approachShadow} from './approachShadow'
 import * as T from 'three'
 import {illuminate} from './solar'
 import {village} from './model'
@@ -30,7 +31,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  skyMesh.visible=true
  skyMesh.material.uniforms.lightLevel.value=light.level
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
- let first=true
+ let first=true,local
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
@@ -40,6 +41,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    sun.color.copy(light.sunlight)
    scene.fog.color.set(weather&&time!==3?0x899eac:light.haze)
    try{
+     if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)
      renderer.shadowMap.needsUpdate=first
      renderer.autoClear=true
      frame.beforeRender()
@@ -71,6 +73,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  }
  return {scene,camera,render,behind,trees:root.userData.trees,dispose(){
    if(onReady)window.removeEventListener('vesper:finish-ready',onReady)
+   local?.dispose()
    world.dispose()
    scene.traverse(m=>{
      if(!m.geometry?.userData.sharedModel){m.material?.map?.dispose();m.geometry?.dispose()}

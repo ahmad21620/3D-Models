@@ -171,8 +171,9 @@ const color=`
    if(kind==6.&&finishUV.w>.9){
       vec2 p=finishUV.xy*2.08/vec2(1.2,.6);
       vec2 edge=abs(fract(p)-.5);
-      float aa=max(.002,max(fwidth(p.x),fwidth(p.y)));
-      float grout=smoothstep(.495-aa*.5,.499+aa*.5,max(edge.x,edge.y))/(1.+aa*10.);
+      vec2 aa=max(vec2(.0001),fwidth(p));
+      vec2 joint=clamp((edge-.5+vec2(.0015,.003))/aa+.5,0.,1.)*min(vec2(1.),vec2(.003,.006)/aa);
+      float grout=max(joint.x,joint.y);
       float slab=fract(dot(floor(p),vec2(.371,.61)));
       diffuseColor.rgb*=(.92+.135*slab)*(1.-.4*grout);
       finishRough+=.12*grout;
@@ -183,6 +184,11 @@ const bump=`
  #include <normal_fragment_maps>
  vec3 across=cross(normal,grainAxis);
  normal=normalize(normal+slope.x*grainAxis+slope.y*finishUV.z*across);
+ // Cap the variance term so a grazing normal cannot flatten the finish.
+ vec3 dxN=dFdx(normal),dyN=dFdy(normal);
+ float variance=min(.13,.25*(dot(dxN,dxN)+dot(dyN,dyN)));
+ finishRough=sqrt(min(1.,finishRough*finishRough+variance));
+ roughnessFactor=finishRough;
 `
 const sheen=`
  #include <opaque_fragment>

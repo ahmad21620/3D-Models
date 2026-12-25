@@ -7,7 +7,7 @@ export function indirectHall(root,level,time){
    const m=mesh.material
    if(!m?.isMeshStandardMaterial)return
    const prior=m.onBeforeCompile,key=m.customProgramCacheKey()
-   m.customProgramCacheKey=()=>key+'-concourse'
+   m.customProgramCacheKey=()=>key+'-concourse'+(level===1?'-entry':'')
    m.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
      s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||3.75]}

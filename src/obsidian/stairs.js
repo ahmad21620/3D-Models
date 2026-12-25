@@ -14,7 +14,9 @@ export function balusters(b,H){
      const f=(j+.5)/stair.treads
      const foot=treadTop(H,s,j)
      const rail=H*(s<0?f:2-f)+.95
-     b(powder('#292a2a'),s*.09,(rail+foot)*.5,stair.front-run*f,.044,rail-foot,.045)
+     const z=stair.front-run*f
+     b(powder('#292a2a'),s*.09,(rail+foot)*.5,z,.044,rail-foot,.045)
+     b(steel('#8d6c48'),s*.09,foot+.014,z,.082,.028,.089)
    }
  }
 }
@@ -28,9 +30,12 @@ export function flightGeometry(b,H){
      const z1=j?front-j*depth:openingEnd,z0=front-(j+1)*depth
      const y=treadTop(H,s,j)
      const x=s*halfWidth/2
-     const h=rise+.07
+     // Adjacent risers meet on the horizontal edge. A thin underside
+     // flange stops short of the adjoining rise instead of overlapping it.
+     const h=rise
      // A rebated nosing replaces the leading strip, so it cannot flicker.
      const edge=s<0?z1-.023:z0+.023
+     b(veneer('#775039'),x,y-h-.035,(z0+z1)/2,halfWidth-.012,.07,z1-z0-.012)
      b(veneer('#a67a52'),x,y-(h+.018)/2,(z0+z1)/2,halfWidth,h-.018,z1-z0)
      b(veneer('#a67a52'),x,y-.009,(z0+z1)/2+s*.023,halfWidth,.018,z1-z0-.046)
      b(steel('#dab991'),x,y-.009,edge,halfWidth,.018,.046)

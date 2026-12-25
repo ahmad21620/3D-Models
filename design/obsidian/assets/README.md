@@ -105,3 +105,9 @@ Rebuild the three packed WebP maps with `node design/obsidian/assets/street_maps
 | Precast paving | Charlotte Baglioni, [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) | 1.8 m |
 
 The road blends two fixed projections, rotating tangent directions back into the same space. This is a lower sample count experiment inspired by [texture tiling research](https://jcgt.org/published/0011/03/05/). Run `node tests/realism-streets.mjs <output-folder>` with Vite for a 20 m dry walk and nine fixed views.
+
+## Edges and contact
+
+Use `node tests/realism-edges.mjs evidence/realism/13/after` with the local Vite server running. Diagnostic passes 1 and 2 retain the opaque geometry, depth test and leaf cutouts while isolating the silhouette and depth. Pass 0 checks the full surface. All three compare the moving and stationary canvas at each of nine angles per view with wind frozen. The separate `realism-coverage.mjs` test compares canopy area and subpixel shifts with a supersampled reference.
+
+Walk bakes a fixed 24-unit site shadow around the entrance once per daylight session. It reuses the site's original shadow outside this footprint. The building mass in this pass follows the floor outlines, canopy and columns, without drawing a second facade. Paving contact uses each planter's recessed foot. Mullions run through cut-to-length rails, with interrupts at each clear span. In the finish shader, each grout axis has its own screen footprint and variation in the normal limits narrow glints.

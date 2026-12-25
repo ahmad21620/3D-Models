@@ -7,6 +7,9 @@ import {foliageLight} from './foliage'
 import {reflections} from './water'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
+import {courtyard} from './scenery'
+// Evaluate the nearest recessed foot, including the side courts.
+const feet=courtyard.map(([x,z,r])=>'pot=min(pot,length(sitePos.xz-vec2('+x.toFixed(3)+','+z.toFixed(3)+'))-'+(r*.84).toFixed(4)+');').join('\n')
 function grainMap(){
   const N=256, bytes=new Uint8Array(N*N*4)
   let seed=942
@@ -193,8 +196,9 @@ function finishes(material,env){
             float shade=smoothstep(-1.,4.,eave);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.54,.61),shade)*(1.-.52*exp(-abs(wall)*1.32));
             vec2 entry=sitePos.xz-vec2(9.6,-7.635);
-            float pot=length(vec2(entry.x,abs(entry.y)-2.365))-.68;
-            diffuseColor.rgb*=1.-.62*exp(-abs(pot)*5.);
+            float pot=100.;
+            ${feet}
+            diffuseColor.rgb*=1.-.69*exp(-max(0.,pot)*5.8);
             float path=abs(entry.y);
             diffuseColor.rgb*=1.-.6*smoothstep(1.1,1.12,path)*(1.-smoothstep(1.17,1.19,path));
             diffuseColor.rgb+=vec3(.073,.043,.015)*exp(-abs(path-.94)*2.-abs(entry.x+1.62));
