@@ -7,7 +7,7 @@ export function uniforms(env){
  if(!districts.has(env))districts.set(env,{
    leafSun:{value:new T.Vector3()},leafBeam:{value:new T.Color()},
    leafSky:{value:new T.Color()},leafEarth:{value:new T.Color()},
-   leafMSAA:{value:false},windClock:env.time
+   crownFocal:{value:0},leafMSAA:{value:false},windClock:env.time
  })
  return districts.get(env)
 }
@@ -149,13 +149,21 @@ export function sprayMaterial(mat,env,grass){
  mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,uniforms(env))
    coverage(s,false)
-   s.vertexShader=wind+shared+(grass?'':'attribute vec4 crown;\n')+s.vertexShader.replace('#include <project_vertex>',`
+   s.vertexShader=wind+shared+(grass?'':'attribute vec4 crown; attribute float thinning; uniform float crownFocal;\n')+s.vertexShader.replace('#include <project_vertex>',`
      vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
      ${grass?`
      vec3 n=normalize(vec3(instanceMatrix[2].x,.87+uv.y,instanceMatrix[2].z));
      float access=.22+.78*uv.y;
      p+=gust(p,uv.y,1.);
      `:`
+     // Shrink selected inner sprays and compensate on the retained shell.
+     // Each tuft always keeps its lower, centre and outer silhouette.
+     vec3 origin=instanceMatrix[3].xyz;
+     float depth=-(modelViewMatrix*vec4(origin,1.)).z;
+     float pixels=crownFocal*max(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))/max(depth,.05);
+     float keep=smoothstep(9.,42.,pixels);
+     float scale=thinning>.5?keep:1.+.153*(1.-keep);
+     p=mix(origin,p,scale);
      vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(uv.x-.5)*.81;
      vec3 n=normalize(radial+vec3(.0,(uv.y-.32)*.85,.0));
      float access=crown.w*(.53+.47*uv.y);

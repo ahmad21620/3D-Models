@@ -3,7 +3,7 @@ import {streetMaps,hardscape} from './streets'
 import {datum,districtToFloorGLSL} from './site'
 import {meadowMaterial,retainGround} from './turf'
 import {grow} from './sward'
-import {foliageLight} from './foliage'
+import {foliageLight,uniforms} from './foliage'
 import {reflections} from './water'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
@@ -103,7 +103,7 @@ function asphalt(env,mirror){
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
-      vec4 wet=texture2D(reflectTex,uvWet+.008*(fine.rg-.5));
+      vec4 wet=rain>0.?texture2D(reflectTex,uvWet+.008*(fine.rg-.5)):vec4(0.);
       float skySheen=pow(1.-clamp(normalize(cameraPosition-groundPos).y,0.,1.),4.);
       outgoingLight+=vec3(.012,.019,.027)*skySheen*(.4+fine.g)*(1.-canopy*.74);
       outgoingLight=mix(outgoingLight,wet.rgb+vec3(.31,.41,.5)*(1.-wet.a),puddle*.32);
@@ -189,6 +189,18 @@ function finishes(material,env){
           vec2 joint=clamp((seam-.4985)/aa+.5,0.,1.)*min(vec2(1.),.003/aa);
           diffuseColor.rgb*=(.75+.25*variation)*(.19+1.47*mineral.r);
           diffuseColor.rgb*=1.-.47*max(joint.x,joint.y);
+          if(abs(sitePos.y-.22)<.002){
+            // Weathering at the boundary of each residential terrace,
+            // a saw-cut border and contact along the two staggered wings.
+            vec2 yard=sitePos.xz-(sitePos.x< -16.?vec2(-33.,12.):sitePos.x>22.?vec2(37.,-3.):vec2(2.,24.));
+            vec2 border=vec2(11.5,8.5)-abs(yard);
+            float edge=min(border.x,border.y);
+            vec2 wing=abs(yard+(yard.x<0.?vec2(4.,2.):vec2(-4.,-1.)))-vec2(4.,4.5);
+            diffuseColor.rgb*=1.-.44*exp(-max(0.,max(wing.x,wing.y))*3.8);
+            diffuseColor.rgb*=.79+.21*smoothstep(.04,.44,edge+.042*fleck.g);
+            float px=max(fwidth(edge),.0001);
+            diffuseColor.rgb*=1.-.54*clamp((.004-abs(edge-.257))/px+.5,0.,1.)*min(1.,.008/px);
+          }
           if(abs(sitePos.y-${datum})<.002){
             vec2 floorXZ=${districtToFloorGLSL};
             float eave=min(min(floorXZ.y,47.-floorXZ.x*.471-floorXZ.y),69.-floorXZ.x);
@@ -346,6 +358,18 @@ export function landscape(surface,root,env){
     lastCamera=camera
     return {ratio,beforeRender(){
       camera.updateMatrixWorld()
+      // Perspective density is measured in drawing-buffer pixels. A complete
+      // cell suffix can be skipped only when every affected card has shrunk
+      // to zero. Static shadow maps are always built from full geometry.
+      const focal=camera.isPerspectiveCamera&&!env.crowns?.[0]?.userData.forceFull?h*.5*camera.projectionMatrix.elements[5]:1e6
+      uniforms(env).crownFocal.value=focal
+      for(const m of env.crowns||[]){
+        const {full,count,size}=m.userData.crown
+        const {center,radius}=m.boundingSphere
+        const v=camera.matrixWorldInverse.elements
+        const near=-(v[2]*center.x+v[6]*center.y+v[10]*center.z+v[14])-radius
+        m.count=!renderer.shadowMap.needsUpdate&&near>size*focal/9?full:count
+      }
       if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
         frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)

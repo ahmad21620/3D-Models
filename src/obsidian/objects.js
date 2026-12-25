@@ -134,7 +134,8 @@ export function object(k,o,lod=0,clearTop=false){
  for(let i of [-1,1])b(gold,i*.273,h+.009,0,.052,.003,.021)
  }
  }else if(t==='chair'){
- if(addChair(k,o,finishedY,dye))return
+ // Other storeys already use compact furniture through the glazing.
+ if(!lod&&addChair(k,o,finishedY,dye))return
  cy(ink,0,.25,0,.067,.34,.067)
  round(fabric,0,.472,0,.49,.108,.48)
  b(ink,0,.43,-.02,.43,.045,.422)

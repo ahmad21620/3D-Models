@@ -98,26 +98,47 @@ export function landscape(root,env,kit){
    new T.Vector3(radius,axis.length()*1.04,radius))
   limbs.push(matrix)
  }
+ const habitat=root.userData.habitat=[]
  function tree(x,z,h){
   if(onPlot(x,z,h*.47))return
   if(x>7&&x<17&&z> -8.7&&z< -6.6)return
   root.userData.trees.push([x,z,h*.0225])
   const narrow=rnd()<.26
-  const leaf=narrow?pick(['#42634b','#4a6138','#59774f']):pick(woods)
+  const seedColor=narrow?pick(['#42634b','#4a6138','#59774f']):pick(woods)
+  // Keep the survey seed stream and every trunk centre. Allocate a
+  // crown envelope from the nearest mature neighbour after surveying.
+  const shore=x< -43&&z> -8||z>23&&x< -12
+  const yard=sites.slice(1).some(([u,v,w,d])=>Math.abs(u-x)<w+5&&Math.abs(v-z)<d+5)
+  const species=shore?'willow':yard?'fruit':narrow?'poplar':'oak'
+  const palette=shore?['#778d57','#788857','#82905e']:yard?['#6f803d','#658244','#517245']:null
+  const leaf=palette?palette[Math.floor(Math.abs(x+z)*1.76)%3]:seedColor
+  const firstLimb=limbs.length,firstLeaf=canopy.parts.length
   const foot=new T.Vector3(x,-.025,z)
-  const fork=new T.Vector3(x,h*.34,z)
+  const fork=new T.Vector3(x+Math.sin(z)*h*.021,h*(yard?.294:.34),z+Math.cos(x)*h*.019)
   const crown=new T.Vector3(x+.032*h*Math.cos(x),h*.81,z+.033*h*Math.sin(z))
   limb(foot,fork,h*.0225)
+  for(let j=0;j<4;j++){
+    const a=1.57*j+x
+    limb(foot.clone().lerp(fork,.29),new T.Vector3(x+Math.cos(a)*h*.049,-.021,z+Math.sin(a)*h*.049),h*.013)
+  }
   limb(fork,crown,h*.016)
   const count=narrow?6:9
   for(let i=0;i<count;i++){
    const a=i*2.4+rnd()*.55,t=i/count
-   const spread=h*(narrow?.078:.248)*(1-t*.52)
+   const spread=h*(shore?.207:yard?.234:narrow?.082:.236)*(1-t*.52)
    const size=h*(narrow?.27-.07*t:.274+rnd()*.123)
    const tip=new T.Vector3(x+Math.cos(a)*spread,h*(narrow?.39+t*.6:.56+t*.34),z+Math.sin(a)*spread)
-   limb(fork.clone().lerp(crown,t*.79),tip,h*(.011-.005*t))
-   tuft(leaf,tip.x,tip.y,tip.z,size,size*(narrow?1.34:.82),size)
+   const joint=fork.clone().lerp(crown,t*.79),elbow=joint.clone().lerp(tip,.57)
+   elbow.y+=h*(shore?.106:.033*Math.sin(a))
+   elbow.x+=.13*Math.sin(a+z)
+   limb(joint,elbow,h*(.014-.007*t))
+   limb(elbow,tip,h*(.009-.005*t))
+   const width=shore?h*.254:yard?h*.283:size
+   if(shore)tip.y-=h*.088
+   tuft(leaf,tip.x,tip.y,tip.z,width,shore?h*(.536-.15*t):width*(yard?.89:narrow?1.36:.84),width)
+   canopy.parts.at(-1)[3]=species
   }
+  habitat.push({x,z,h,species,firstLimb,lastLimb:limbs.length,firstLeaf,lastLeaf:canopy.parts.length})
  }
  for(let x of [-11,-4,4,11,16,29,34,41,46]){
   tree(x,13.2,4.6)
@@ -173,6 +194,16 @@ export function landscape(root,env,kit){
  for(const [x,z] of [[-40,1],[-34,1],[-28,1],[-5,35],[1,35],[7,35],[30,-15],[36,-15],[42,-15]]){
   tree(x,z,4.2+rnd()*.8)
  }
+ // Half the neighbour spacing is available for each canopy. Preserve
+ // trunk height and root position while reducing lateral competition.
+ for(const t of habitat){
+   const nearest=Math.min(...habitat.filter(u=>t!==u).map(u=>Math.hypot(u.x-t.x,u.z-t.z)))
+   const scale=Math.min(1,nearest/(t.h*(t.species==='poplar'?.61:.957)))
+   const shape=new T.Matrix4().makeScale(scale,1,scale).setPosition(t.x*(1-scale),0,t.z*(1-scale))
+   for(let j=t.firstLimb;j<t.lastLimb;j++)limbs[j].premultiply(shape)
+   for(let j=t.firstLeaf;j<t.lastLeaf;j++)canopy.parts[j][0].premultiply(shape)
+   t.radius=t.h*scale*(t.species==='poplar'?.305:.4785)
+ }
  // Woodlot branches terminate inside the crown. Leave their hidden caps
  // open and keep their collars aligned along the main stem.
  const timber=branchMaterial()
@@ -215,6 +246,7 @@ export function landscape(root,env,kit){
     tuft(j===1?'#546843':leaves,shoot.x,shoot.y,shoot.z,width,1.05+rnd()*.75,width*.93)
    }
   }
+  for(let j=leafStart;j<canopy.parts.length;j++)canopy.parts[j][3]='avenue'
   // Consume the same seeds in either path, including every later spray.
   const imported=streetTree(root,env,x,z)
   if(imported){
@@ -281,7 +313,9 @@ export function landscape(root,env,kit){
     limb(side,lateral,.009)
     const olive=index===3?['#854830','#985737']:['#536644','#607256','#848960','#405635']
     tuft(pick(olive),end.x,end.y,end.z,.64,.51,.55)
+    canopy.parts.at(-1)[3]='olive'
     tuft(pick(olive),lateral.x,lateral.y,lateral.z,.34,.29,.37)
+    canopy.parts.at(-1)[3]='olive'
    }
   }
  }

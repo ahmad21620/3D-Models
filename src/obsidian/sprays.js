@@ -2,7 +2,7 @@ import {cutout,sprayMaterial} from './foliage'
 import * as T from 'three'
 
 // Generate a branch silhouette once. The same cutout is shared by the tree crowns.
-function sprite(grass,rand){
+function sprite(grass,rand,family){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=256
  const ctx=canvas.getContext('2d')
@@ -27,7 +27,11 @@ function sprite(grass,rand){
   function leaf(x,y,angle,length,width,tint){
    ctx.save()
    ctx.translate(x,y)
-   ctx.rotate(angle)
+   const narrow=family==='willow'||family==='olive'
+   ctx.rotate(narrow?angle*.66:angle)
+   if(narrow){length*=1.24;width*=.57}
+   else if(family==='fruit'){length*=.94;width*=1.39}
+   else if(family==='oak')width*=1.23
    ctx.beginPath()
    ctx.moveTo(0,0)
    ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
@@ -94,8 +98,10 @@ export function leafyEdges(root,parts,env){
  let seed=547
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
  const matrix=new T.Object3D()
- function batch(grass,instances){
-  const mat=new T.MeshBasicMaterial({map:sprite(grass,rnd),side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true})
+ function batch(grass,instances,family){
+  let state=547
+  const plantRandom=()=> (state=state*16807%2147483647)/2147483647
+  const mat=new T.MeshBasicMaterial({map:sprite(grass,plantRandom,family),side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true})
   sprayMaterial(mat,env,grass)
   // Bend the twig through shallow folds, so an oblique view never
   // collapses every leaf on a stem to a single edge.
@@ -112,16 +118,22 @@ export function leafyEdges(root,parts,env){
   const count=cell.filter(r=>!r[6]).length
   const local=grass?geometry:geometry.clone()
   const crown=grass?null:new T.InstancedBufferAttribute(new Float32Array(count*4),4)
-  if(crown)local.setAttribute('crown',crown)
+  const thin=new T.InstancedBufferAttribute(new Float32Array(count),1)
+  if(crown){local.setAttribute('crown',crown);local.setAttribute('thinning',thin)}
   const mesh=new T.InstancedMesh(local,mat,count)
   cutout(mesh)
   mesh.receiveShadow=false
   mesh.castShadow=!grass
   let i=0
-  cell.forEach(([x,y,z,w,h,color,omit,slope])=>{
+  let full=0
+  cell.sort((a,b)=>(a[8]||0)-(b[8]||0))
+  cell.forEach(([x,y,z,w,h,color,omit,slope,remove])=>{
    matrix.position.set(x,y,z)
    matrix.rotation.set(grass?rnd()*.32-.16:rnd()*1.87-.93,rnd()*6.28,grass?rnd()*.46-.23:rnd()*1.5-.75)
    if(omit)return
+   if(family==='willow')matrix.rotation.set(Math.PI+rnd()*.66-.33,rnd()*6.28,rnd()*.47-.235)
+   if(!remove)full++
+   if(crown)thin.setX(i,remove)
    matrix.scale.set(w,h,grass?1:w)
    matrix.updateMatrix()
    mesh.setMatrixAt(i,matrix.matrix)
@@ -131,12 +143,20 @@ export function leafyEdges(root,parts,env){
   if(!count)continue
   mesh.name=grass?'verge':'sprays'
   mesh.computeBoundingSphere()
-  mesh.boundingSphere.radius+=.35
+  mesh.boundingSphere.radius+=.78
+  if(!grass){
+    mesh.userData.crown={family,full,count,size:Math.max(...cell.map(r=>Math.max(r[3],r[4])))}
+    env.crowns.push(mesh)
+  }
   root.add(mesh)
   }
  }
- const branches=[],verge=[]
- for(const [m,color,omit] of parts){
+ env.crowns=[]
+ const families=new Map(),verge=[]
+ for(const [m,color,omit,family='grove'] of parts){
+  if(omit)continue
+  if(!families.has(family))families.set(family,[])
+  const branches=families.get(family)
   const p=new T.Vector3().setFromMatrixPosition(m),size=new T.Vector3().setFromMatrixScale(m)
   const count=size.y<.53?6:size.y<1?8:10
   for(let i=0;i<count;i++){
@@ -145,7 +165,7 @@ export function leafyEdges(root,parts,env){
    const radius=Math.sqrt(.25-y*y)*(.47+rnd()*.37)
    const scale=.72+rnd()*.24
    branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color,omit,
-     [Math.cos(a)*radius*2,y*2,Math.sin(a)*radius*2,.72+y*.45+radius*.53]])
+     [Math.cos(a)*radius*2,y*2,Math.sin(a)*radius*2,.72+y*.45+radius*.53],+(i%3===1)])
   }
  }
  // Preserve the reed beds below the waterline. The land vegetation has
@@ -160,6 +180,6 @@ export function leafyEdges(root,parts,env){
 
  // Original first branch seed. Keep orientations independent of reed count.
  seed=836801130
- batch(false,branches)
+ for(const [family,branches] of families)batch(false,branches,family)
  batch(true,verge)
 }

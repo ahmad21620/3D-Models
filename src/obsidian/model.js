@@ -160,10 +160,16 @@ export const plots=[towerSite,[-33,12],[2,24],[37,-3]]
 export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  const r=new T.Group(),batch=kit(r),{box,cyl,ball,finish}=batch,sites=[]
  const wood='#a46a42',trim='#e7d8bd',dark='#303434',grass='#a7af7e'
- box('#918270',0,-2.52,0,108,3.32,76)
- box('#6e6154',0,-3.84,0,108.06,.21,76.06)
+ // Opaque foundation courses are behind the entire island. Draw them
+ // after the roads and turf, so covered fragments fail early depth.
+ const base=new T.Group(),foundation=kit(base)
+ foundation.box('#918270',0,-2.52,0,108,3.32,76)
+ foundation.box('#6e6154',0,-3.84,0,108.06,.21,76.06)
+ foundation.finish()
+ for(const m of base.children){m.renderOrder=6;m.userData.skipMirror=true}
+ r.add(base)
  const land=[[-54,-38],[54,-38],[54,38],[-16,38],[-16,25],[-48,25],[-48,-3],[-54,-3]]
- slab(r,land,-.86,.78,'#dfd0b1');slab(r,land,-.08,.08,grass).name='meadow'
+ slab(r,land,-.86,.78,'#dfd0b1').renderOrder=5;slab(r,land,-.08,.08,grass).name='meadow'
  const garden=landscape(r,env,batch)
  const pave='#ddd0b6'
  r.userData.lamps=[]

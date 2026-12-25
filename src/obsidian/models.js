@@ -21,10 +21,12 @@ export async function prepareModels(){
     timer=setTimeout(()=>{stop.abort();resolve(null)},2400)
   })
   const fetchAll=async()=>{
-    const {GLTFLoader}=await import('three/examples/jsm/loaders/GLTFLoader.js')
-    const loader=new GLTFLoader()
+    const modules=import('three/examples/jsm/loaders/GLTFLoader.js')
     return Promise.all(catalog.map(async([key,slots])=>{
-      const response=await fetch('/models/obsidian/'+key+'.glb',{signal:stop.signal})
+      const [response,{GLTFLoader}]=await Promise.all([
+        fetch('/models/obsidian/'+key+'.glb',{signal:stop.signal}),modules
+      ])
+      const loader=new GLTFLoader()
       if(!response.ok)throw Error(key+' unavailable')
       const {scene}=await loader.parseAsync(await response.arrayBuffer(),'')
       const parts=[]

@@ -1,4 +1,4 @@
-import {rise} from './plans'
+import {rise} from './plans.js'
 
 // All new models and eye positions use metres, Y up. Only the landscape
 // scene keeps the original miniature coordinates. Do this conversion once.

@@ -29,6 +29,7 @@ try{
    elapsed=0
    function draw(test){
      window.unrestricted=test
+     world.getObjectByName('solid-wall-depth').visible=!test
      renderer.info.autoReset=false
      renderer.info.reset()
      render()

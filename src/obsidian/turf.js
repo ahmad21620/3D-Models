@@ -129,7 +129,7 @@ export function meadowMaterial(env){
     float canopy=texture2D(cover,district).r;
     vec3 scatter=texture2D(grain,p*.057).rgb;
     float soil=clamp(channel.r+.16*(scatter.b-.5),0.,1.);
-    float duff=channel.g*(1.-soil);
+    float duff=max(channel.g,.38*canopy*smoothstep(.2,.72,scatter.g))*(1.-soil);
     vec3 a=vec3(p/1.02,0.);
     vec3 b=vec3(mat2(.8,-.6,.6,.8)*p/1.02,1.);
     vec3 c=vec3(p.y,-p.x,2.);
