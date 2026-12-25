@@ -1,0 +1,2 @@
+.villageInset svg path:last-child{transform-box:view-box}
+.villageInset g:last-child>path:only-of-type{transform-origin:0 0}

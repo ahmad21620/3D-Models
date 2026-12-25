@@ -8,7 +8,13 @@ function read(){
  const s=new URLSearchParams(location.search),page=s.get('view')
  const level=plans[+s.get('level')]&&s.has('level')?+s.get('level'):3
  const area=s.has('area')&&plans[level][+s.get('area')]?+s.get('area'):undefined
- return {page:['tower','plan','walk','studio'].includes(page)?page==='studio'&&area===undefined?'plan':page:'village',level,area}
+ const walk={}
+ if(page==='walk'){
+  if(s.get('outside')==='1'){walk.outside=1;walk.level=1}
+  if(s.has('weather')&&['0','1','2'].includes(s.get('weather')))walk.weather=Number(s.get('weather'))
+  if(s.has('paused'))walk.paused=Number(s.get('paused')==='1')
+ }
+ return {page:['tower','plan','walk','studio'].includes(page)?page==='studio'&&area===undefined?'plan':page:'village',level,area,...walk}
 }
 export function District(){
  const [path,set]=useState(read),wrap=useRef(),last=useRef(path.page)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {homeVista} from './obsidian/homeVista'
 import {factory,buildRoom} from './interiors'
 import {products,unit} from './model'
 const V=T.Vector3
@@ -94,6 +95,7 @@ export function createRenderer(canvas,drawLabels){
  render.setRenderTarget(null);s.overrideMaterial=null
  lamps.forEach(item=>item.g.visible=true)
  }
+ const vista=homeVista(render,refresh)
  const F=factory(s,refresh),U=F.shared
  function refresh(){if(!raf&&!dead)raf=requestAnimationFrame(()=>{raf=null;if(config)draw()})}
  function project(x,y,z){
@@ -129,6 +131,7 @@ export function createRenderer(canvas,drawLabels){
  const size=Math.max((breadth+.25)/w,(depth*Math.sin(el)+3.06*Math.cos(el)+.23)/h)
  camera.left=-size*w*.5;camera.right=-camera.left;camera.top=size*h*.5;camera.bottom=-camera.top
  camera.updateProjectionMatrix();camera.updateMatrixWorld()
+ F.mat('#ffffff','',1,1,0,2).uniforms.tex.value=vista.draw(room,az,el,1/size)
  render.render(s,camera)
  const points=config.lights.map(l=>[l.id,...project(l.p===4?l.x-.066:l.x,unit(l),l.z)])
  let target
@@ -188,5 +191,5 @@ export function createRenderer(canvas,drawLabels){
  })
  draw()
  }
- return {update,unproject,aimAt,destroy(){dead=true;cancelAnimationFrame(transition?.id);cancelAnimationFrame(raf);lamps.forEach(l=>l.destroy());shadows.forEach(t=>t.dispose());depthMaterial.dispose();F.dispose(s);F.free();render.dispose()}}
+ return {update,unproject,aimAt,destroy(){dead=true;cancelAnimationFrame(transition?.id);cancelAnimationFrame(raf);lamps.forEach(l=>l.destroy());shadows.forEach(t=>t.dispose());depthMaterial.dispose();vista.dispose();F.dispose(s);F.free();render.dispose()}}
 }

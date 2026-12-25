@@ -17,7 +17,13 @@ export function object(k,o,lod=0){
  if(lod)return
  b('!#233241',X-.132*S,Y+.34*S,Z+.026,.375*S,.35*S,.006)
  for(let i=0;i<8;i++)b(i%3?'!#88b7b2':'!#ebad73',X-.18*S,Y+(.46-i*.033)*S,Z+.03,(.12+.043*(i%4))*S,.009*S,.006)
- b('!#e1d3b9',X+.186*S,Y+.34*S,Z+.03,.224*S,.235*S,.008)
+ b('!#d4d7cf',X+.186*S,Y+.34*S,Z+.03,.224*S,.235*S,.008)
+ for(let i=0;i<7;i++){
+   const h=(.038+.094*(.5+.5*Math.sin(i*1.35))+.006*i)*S
+   b(i===5?'!#c36e41':'!#40716e',X+(.102+i*.028)*S,Y+.255*S+h*.5,Z+.036,.018*S,h,.002)
+ }
+ b('!#345151',X+.148*S,Y+.437*S,Z+.036,.108*S,.008*S,.002)
+ b('!#638082',X+.184*S,Y+.244*S,Z+.036,.188*S,.004*S,.002)
  }
  if(t==='desk'||t==='table'||t==='bar'||t==='coffee'){
  round(wood,0,h-.042,0,w,.08,d);b(ink,0,h-.103,0,w-.12,.048,d-.16)
@@ -39,12 +45,20 @@ export function object(k,o,lod=0){
  b(ink,j*.87+.089,.797,i*.344,.009,.008,.148)
  b(gold,j*.87+.089,.797,i*.344+.047,.011,.01,.025)
  cy('#859b99',j*.87+.25,.83,i*.33,.064,.14,.064)
+ cy('#bccfcc',j*.87+.25,.9,i*.33,.066,.004,.066)
+ cy('#374845',j*.87+.25,.903,i*.33,.054,.003,.054)
+ for(let row=0;row<4;row++)b('#bcb7aa',j*.87-.016,.7925,i*.344-.035+row*.023,.138,.001,.002)
+ b('#5d564b',j*.87-.032,.7925,i*.344-.075,.105,.001,.008)
  }
  b(black,0,.768,0,.68,.02,.09)
  }
  }else if(t==='chair'){
  cy(ink,0,.25,0,.068,.39,.068)
  round(fabric,0,.472,0,.49,.108,.48)
+ if(!lod){
+   round(ink,0,.441,0,.492,.014,.481)
+   for(let i of [-1,1])b('#625f59',i*.226,.75,-.237,.012,.39,.036,0,-.12)
+ }
  b(ink,0,.43,-.02,.43,.045,.422)
  round(ink,0,.756,-.235,.47,.51,.061,0,-.12)
  round(fabric,0,.77,-.204,.435,.461,.062,0,-.12)
@@ -67,11 +81,33 @@ export function object(k,o,lod=0){
  cy(ink,0,.034,0,.5,.068,.5);cy(gold,0,.38,0,.1,.76,.1);cy(wood,0,.73,0,1,.06,1)
  }else if(t==='tree'||t==='palm'){
  cy('#b59171',0,.22,0,.407,.44,.407);cy('#403429',0,.446,0,.385,.012,.385)
- const H=t==='tree'?1.86:1.04
- cy('#594a33',0,H*.5,0,.052,H,.052)
- for(let i=0;i<(lod?6:34);i++){
- const r=i*2.39,y=H*(.74+.54*(i%11)/11),q=.1+.29*(i%5)/5
- bl(['#456238','#71843c','#364e35','#6a8056'][i%4],Math.sin(r)*q,y,Math.cos(r)*q,lod?.4:.145,t==='tree'?.41:.66,lod?.4:.239,r,.8)
+ cy('#9f7556',0,.424,0,.423,.025,.423)
+ cy('#674230',0,.036,0,.381,.066,.381)
+ if(lod||t==='tree'){
+   const H=t==='tree'?1.86:1.04
+   cy('#594a33',0,H*.5,0,.052,H,.052)
+   const count=lod?6:104
+   for(let i=0;i<count;i++){
+     const r=i*2.39,y=H*(.74+.54*(i%11)/11),q=.09+.36*(i%7)/7
+     if(!lod&&i%3===0)cy('#594a33',Math.sin(r)*q*.5,y-.23,Math.cos(r)*q*.5,.014,.56,.014,r,Math.atan(q/.46))
+     bl(['#456238','#71843c','#364e35','#6a8056'][i%4],Math.sin(r)*q,y,Math.cos(r)*q,lod?.4:.115,lod?.41:.24,lod?.4:.057,r,1.08+Math.sin(i)*.67)
+   }
+ }else{
+   // Arc each frond from the shared stem, using the same tagged geometry as the leaves.
+   for(let i=0;i<10;i++){
+     const a=i*2.39996,u=Math.sin(a),v=Math.cos(a),height=.68+.083*i
+     const reach=.53-i*.034,col=['#456238','#71843c','#364e35','#6a8056'][i%4]
+     cy('#456238',u*reach*.17,.44+height*.5,v*reach*.17,.014,Math.hypot(height,reach*.34),.014,a,Math.atan(reach*.34/height))
+     for(let j=0;j<7;j++){
+       const t=j/6,rad=reach*(.34+.64*t),rise=.105*Math.sin(Math.PI*t)-.084*t
+       const y=.44+height+rise
+       cy('#71843c',u*rad,y,v*rad,.008,reach*.15+.075,.008,a,Math.PI/2-.6*Math.cos(Math.PI*t))
+       for(let sign of [-1,1]){
+         const len=.21-.12*t+.03*Math.sin(i+j)
+         bl(col,u*(rad+.031)+sign*v*len*.37,y-.046,v*(rad+.031)-sign*u*len*.37,.036,len,.012,a+sign*1.22,2.1-.29*t)
+       }
+     }
+   }
  }
  }else if(t==='display'){
  for(let i of [-1,1]){b(ink,i*.46,.68,0,.05,1.3,.05);b(ink,i*.46,.055,0,.074,.11,.5)}
@@ -111,9 +147,13 @@ export function fixture(k,l){
  const b=(...args)=>k.put('b',...args,0,0,0,l.id)
  const c=(X,H,Z,d,h,color)=>k.put('c',color,X,H,Z,d,h,d,0,0,0,l.id)
  const lens=(d,h)=>k.put('s',C,x,Y,z,d,h,d,0,0,0,l.id)
- if(p<3){c(x,(3.25+Y)/2,z,.018,3.25-Y,ink);c(x,Y+.115,z,.091,.206,gold)
+ if(p<3){c(x,3.206,z,.158,.054,ink);c(x,3.17,z,.056,.025,gold);c(x,(3.25+Y)/2,z,.018,3.25-Y,ink);c(x,Y+.115,z,.091,.206,gold)
  if(p===2){k.put('p',ink,x,Y+.066,z,.44,.408,.44,0,0,0,l.id);c(x,Y-.132,z,.39,.03,C)}
- else lens(p?.8:.6,p?.285:.24)
+ else {
+   c(x,Y+.113,z,.175,.038,gold)
+   c(x,Y+.155,z,.115,.014,ink)
+   lens(p?.8:.6,p?.285:.24)
+ }
  }else if(p===3){c(x-.27,.033,z,.36,.065,ink);c(x-.27,Y/2,z,.03,Y,ink);b(gold,x-.135,Y,z,.28,.034,.033);c(x,Y,z,.373,.21,ink);c(x,Y-.105,z,.356,.025,C)}
  else if(p===4){c(x,Y,z,.16,.43,gold);for(let i of [-1,1])c(x,Y+i*.22,z,.147,.05,C)}
  else {c(x,y+.11,z,.091,.22,gold);lens(.35,.176)}

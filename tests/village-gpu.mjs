@@ -81,6 +81,35 @@ try{
   await page.waitForTimeout(500)
   assert.equal(await count(),frozen)
   assert.equal(await page.locator('.villages button').count(),4)
+  await page.emulateMedia({reducedMotion:'no-preference'})
+  const viewpoints=page.getByLabel('Viewpoint')
+  await viewpoints.selectOption('1')
+  await page.locator('.viewport').press('ArrowUp')
+  await page.locator('.viewport').press('ArrowDown')
+  await sample('Avenue rain')
+  await page.mouse.move(110,360)
+  await page.mouse.down()
+  await sample('Avenue rain pan',true)
+  await page.mouse.up()
+  await viewpoints.selectOption('2')
+  await page.getByLabel('Weather').selectOption('0')
+  await sample('Lakeside')
+  await viewpoints.selectOption('0')
+  const base=process.env.VESPER_URL||'http://127.0.0.1:4174/'
+  for(const [name,path] of [['Outdoor','walk&level=1&outside=1'],['Conference walk','walk&level=3&area=1'],['Stairwell','walk&level=3']]){
+    await page.goto(base+'?view='+path,{waitUntil:'networkidle'})
+    if(name==='Outdoor'){
+      for(const [key,label] of [['w','Ground floor'],['s','Village']]){
+        await page.keyboard.down(key)
+        try{await page.getByRole('status').filter({hasText:label}).waitFor({timeout:30000})}
+        finally{await page.keyboard.up(key)}
+      }
+    }
+    await page.keyboard.down('ArrowLeft')
+    await sample(name)
+    await page.keyboard.up('ArrowLeft')
+  }
+  for(const sample of results)assert.ok(sample.draws>0,sample.name)
   assert.deepEqual(errors,[])
   fs.mkdirSync('evidence',{recursive:true})
   fs.writeFileSync(fullHD?'evidence/village-1080.json':'evidence/village-performance.json',JSON.stringify({gl,results},null,2))

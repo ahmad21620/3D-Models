@@ -1,18 +1,24 @@
+import {makeDistrict} from './districtWorld'
+import {structure} from './structure'
+import {VillageInset} from './VillageInset'
+import {makeLens} from './lens'
+import {daylight} from './daylight'
 import React,{useEffect,useRef,useState,useLayoutEffect} from 'react'
 import * as T from 'three'
 import {setup,V,kit,PI} from './model'
 import {dispose} from './Atlas'
-import {plans,levels,outline,world,local} from './plans'
-import {cores,sample,viewWindow,partition,lightsArt,spots} from './spatial'
-import {object,ink,white,gold} from './objects'
-import {spawn,step,atRoom,halfStair} from './travel'
+import {plans,levels,outline} from './plans'
+import {cores,sample,lightsArt,stairOpenings} from './spatial'
+import {ink,gold} from './objects'
+import {spawn,step,atRoom,halfStair,outdoorSpawn} from './travel'
 import {presets} from './project'
-import {plaque} from './finish'
+import {plaque,texture} from './finish'
 import {clamp} from '../model'
 
 function shaft(base){
  const r=new T.Group(),k=kit(r),H=halfStair(base)
  const b=k.box
+ const glow=new T.BufferGeometry(),points=[]
  b('#b7aa93',0,H-.1,9.66,4.76,.2,3.14)
  b('#a59176',0,H+1,8.14,4.76,2*H+3,.22)
 
@@ -24,27 +30,40 @@ function shaft(base){
  b('#dab991',s*1.14,y,z+.23,2.25,.03,.052)
  b(ink,s*.09,y+.46,z,.044,.94,.045)
  b(gold,s*.09,y+.95,z,.088,.07,.55,0,-s*Math.atan(H/6.7))
- if(j%3===0)b('!#ffde9b',s*2.255,y+.46,z,.044,.09,.43)
+ if(j%3===0){
+   b('#493c2d',s*2.257,y+.46,z,.05,.128,.49)
+   b('!#ffde9b',s*2.228,y+.46,z,.028,.074,.405)
+   points.push(s*2.204,y+.41,z)
+ }
  }
  }
  plaque(r,'<  '+levels[base]+'     /     '+levels[base+1]+'  >',0,H+1.57,8.29,2.52)
+ glow.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ const wash=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   vertexShader:`
+    void main(){
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      gl_PointSize=580./max(.7,gl_Position.w);
+    }`,
+   fragmentShader:`
+    void main(){
+      vec2 p=gl_PointCoord-.5;
+      float falloff=max(.0,1.-length(p*vec2(2.5,2.85)));
+      gl_FragColor=vec4(1.,.52,.17,falloff*falloff*.46);
+    }`
+ })
+ r.add(new T.Points(glow,wash))
  k.finish();return r
 }
-function hallway(i,scene,book){
+function hallway(i,scene,book,time){
  const g=new T.Group(),k=kit(g),b=k.box,points=outline(i)
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
- for(let cx of cores){
- const hole=new T.Path();hole.moveTo(cx-2.32,-8.16);hole.lineTo(cx+2.32,-8.16);hole.lineTo(cx+2.32,-17.91);hole.lineTo(cx-2.32,-17.91);hole.closePath();s.holes.push(hole)
- }
+ s.holes.push(...stairOpenings())
  const floor=new T.Mesh(new T.ShapeGeometry(s).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
  floor.position.y=h;floor.receiveShadow=true;g.add(floor)
  }
- points.forEach(([x,z],j)=>{
- const [u,v]=points[(j+1)%points.length],w=Math.hypot(u-x,v-z)
- b('#635b50',(x+u)/2,.26,(z+v)/2,w,.52,.11,Math.atan2(z-v,u-x))
- b('#b1bdbc',(x+u)/2,1.75,(z+v)/2,w,3.1,.07,Math.atan2(z-v,u-x))
- })
  for(let x=2;x<(i===1||i===2?42:69);x+=4)for(let z=2;z<47-.471*x;z+=4)if(!(z>=8&&z<=18&&cores.some(cx=>Math.abs(cx-x)<3)))b('!#fff0c8',x,3.22,z,2.38,.043,.144)
  for(const x of cores){
  for(let j of [i-1,i]){
@@ -62,76 +81,112 @@ function hallway(i,scene,book){
  if(i===6||i===0)b(ink,x+(i===6?-1.15:1.15),1.6,17.93,2.31,3.29,.1)
  }
  k.finish();scene.add(g)
- const rooms=plans[i].map(q=>{
- const data=book[q.key]||presets[q.key],group=new T.Group()
- group.position.set(q.x,0,q.z);group.rotation.y=q.a
- const low=new T.Group(),k=kit(low)
- partition(k,{...q,x:0,z:0,a:0},3.24)
- for(const item of data.items)object(k,item,1)
- if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
- k.finish();group.add(low,lightsArt(data.lights));g.add(group)
- return {q,group,low,data}
- })
- return {g,rooms}
+ texture(g)
+ g.userData.rooms=[]
+ for(const q of plans[i]){
+   const data=book[q.key]||presets[q.key],group=new T.Group()
+   group.position.set(q.x,0,q.z)
+   group.rotation.y=q.a
+   const room=sample(q,data.items,true)
+   daylight(room,q,time,true,data.lights)
+   if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
+   group.add(room,lightsArt(data.lights))
+   g.add(group)
+   const bounds=new T.Box3().setFromObject(group)
+   const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
+   g.userData.rooms.push({q,group,bounds,door:aperture(1,q.d/2),window:aperture(q.w/2,-q.d/2)})
+ }
+ const shell=structure(i,book)
+ g.userData.shell=shell
+ g.add(shell)
+ return g
 }
 export function Walk({path,go,studio}){
- const ref=useRef(),stick=useRef([0,0]),p=useRef(spawn(path.level,path.area,studio.book)),[error,fail]=useState(false)
+ const ref=useRef(),stick=useRef([0,0]),p=useRef(null),[error,fail]=useState(false)
+ if(!p.current)p.current=path.outside?outdoorSpawn():spawn(path.level,path.area,studio.book)
+ const fromVillage=useRef(!!path.outside)
+ const [outside,setOutside]=useState(!!path.outside)
  const [where,report]=useState(''),[inside,setInside]=useState()
  const dial=useRef()
  const startLevel=useRef(path.level)
- const exit=()=>p.current.i!==startLevel.current?go({page:'plan',level:p.current.i},true):go({page:path.area!==undefined?'studio':'plan',level:path.level,...path.area!==undefined?{area:path.area}:{}},'up')
+ const exit=()=>fromVillage.current?go({page:'village'},'up'):p.current.i!==startLevel.current?go({page:'plan',level:p.current.i},true):go({page:path.area!==undefined?'studio':'plan',level:path.level,...path.area!==undefined?{area:path.area}:{}},'up')
  useLayoutEffect(()=>{
  const el=ref.current
  let surface
  try{surface=setup(el)}catch{fail(true);return}
  const {scene,renderer,sky,sun,light}=surface
- const camera=new T.PerspectiveCamera(73,1,.045,110),keys=new Set(),pos=p.current
- let current=-1,world,near,group,raf,drag,prev=0,dirty=true
- renderer.setPixelRatio(Math.min(1.35,devicePixelRatio))
+ const camera=new T.PerspectiveCamera(73,1,.055,1000),keys=new Set(),pos=p.current
+ let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
+ const lens=makeLens(renderer,true)
+ let moving=false,lastMove=0,windowVisible=false
+ const frustum=new T.Frustum(),vp=new T.Matrix4()
  renderer.shadowMap.autoUpdate=false
- scene.background=new T.Color('#b5c3c6');scene.fog=new T.FogExp2('#cec7b6',.018)
- sky.intensity=[1.28,1.83,1.24,.42][studio.time];sun.intensity=.48
+ const ready=()=>{dirty=true}
+ const district=makeDistrict(renderer,studio.time,ready,path.weather||0)
+ pos.trees=district.trees
+ scene.fog=new T.FogExp2('#c8c0ae',.008)
+ sky.intensity=[1.32,1.78,1.23,.49][studio.time];sun.intensity=[.78,.98,.63,.1][studio.time]
+ sky.color.set(['#e9efff','#f4f8ff','#d3e2ff','#98abdf'][studio.time])
+ sky.groundColor.set('#c7a582')
  function resize(){
+ if(!el.clientWidth||!el.clientHeight)return
+ renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt((moving?530000:1160000)/(el.clientWidth*el.clientHeight))))
  camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight,false);dirty=true
  }
  function render(){
  const visibleLevel=pos.flight?pos.flight.base+(pos.x>pos.flight.cx?1:0):pos.i
  if(current!==visibleLevel){
- if(world){scene.remove(world.g);dispose(world.g)}
- current=visibleLevel;near=null
- world=hallway(current,scene,studio.book)
- }
- const q=atRoom(current,pos.x,pos.z)
- const cx=cores.find(x=>Math.abs(pos.x-x)<2.7&&pos.z>17.9&&pos.z<21)
- let status=pos.flight?'Stairs · '+levels[pos.flight.base]+' / '+levels[pos.flight.base+1]:cx?(current===6?'Right flight ↓':current===0?'Left flight ↑':'Left flight ↑ · Right flight ↓'):q?.name||'Concourse'
- report(status);setInside(q)
- let nearest=world.rooms.find(d=>d.q===q)
- if(!nearest)nearest=world.rooms.find(({q})=>{const [u,v]=local(q,pos.x,pos.z);return Math.abs(u)<1.5&&Math.abs(v-q.d/2)<1.5})
- if(nearest!==near||dirty){
- if(group){scene.remove(group);dispose(group);group=null}
- if(near?.low)near.low.visible=true
- near=nearest
- if(near){
- const {group:base,q,data}=near
- near.low.visible=false
- group=new T.Group();group.position.copy(base.position);group.rotation.y=q.a
- const room=sample(q,data.items,true)
- if(!['gallery','foyer','forum','garage'].includes(q.type))viewWindow(room,q,studio.time===3)
- group.add(room);spots(group,data.lights);scene.add(group)
- }
- light(15,new V(pos.x,0,pos.z))
+ if(world){scene.remove(world);dispose(world)}
+ current=visibleLevel
+ world=hallway(current,scene,studio.book,studio.time)
+ light(45,new V(32,0,20))
  renderer.shadowMap.needsUpdate=true
- dirty=false
  }
+ const q=pos.outside?undefined:atRoom(current,pos.x,pos.z)
+ const cx=cores.find(x=>Math.abs(pos.x-x)<2.7&&pos.z>17.9&&pos.z<21)
+ let status=pos.outside?'Village':pos.flight?'Stairs · '+levels[pos.flight.base]+' / '+levels[pos.flight.base+1]:cx?(current===6?'Right flight ↓':current===0?'Left flight ↑':'Left flight ↑ · Right flight ↓'):q?.name||'Concourse'
+ report(status);setInside(q)
+ setOutside(!!pos.outside)
+ dirty=false
  camera.position.set(pos.x,1.62+(pos.y||0)+(pos.i-current)*(pos.flight?halfStair(pos.flight.base)*2:0),pos.z)
  camera.rotation.set(pos.pitch,pos.a,0,'YXZ')
- renderer.render(scene,camera)
+ // Bounds include furniture and lights. Keep off-camera shadow casters for
+ // the cached shadow pass and draw the occupied room first for early depth rejection.
+ camera.updateMatrixWorld()
+ frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+ const rooms=world.userData.rooms
+ const enclosed=q&&!q.open&&q.type!=='garage'&&!pos.flight&&rooms.find(room=>room.q===q)
+ const seesHall=!enclosed||frustum.intersectsBox(enclosed.door)
+ windowVisible=current>0&&enclosed&&frustum.intersectsBox(enclosed.window)
+ const seesDistrict=seesHall||windowVisible
+ // The middle floors share the widest convex outline. Their floor and ceiling
+ // occlude all other storeys except at a stair opening, which has its own shaft.
+ const sealed=current>=3&&current<=5&&!pos.flight&&!renderer.shadowMap.needsUpdate
+ for(const part of world.userData.shell.children)part.visible=!sealed||part.position.y===0
+ for(const room of rooms){
+   room.group.visible=renderer.shadowMap.needsUpdate||room.q===q||seesHall&&frustum.intersectsBox(room.bounds)
+   room.group.children[0].renderOrder=room.q===q?-1:0
+ }
+ lens.draw(scene,camera,true,0,target=>{
+   if(current>0&&seesDistrict)district.behind(camera,current,target,elapsed)
+ })
  ref.currentMap?.setAttribute('transform','translate('+pos.x+' '+pos.z+')');if(dial.current)dial.current.style.transform='rotate('+(-pos.a)+'rad)'
  }
+ {
+   // Initial placement also runs after the indoor/outdoor map switches.
+   ref.syncMarker=()=>{
+     ref.currentMap?.setAttribute('transform','translate('+pos.x+' '+pos.z+')')
+     if(dial.current)dial.current.style.transform='rotate('+(-pos.a)+'rad)'
+   }
+ }
  const has=(...names)=>names.some(key=>keys.has(key))?1:0
+ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+ let lastOutside=0
  function tick(time){
  const dt=Math.min(.055,(time-prev)/1000);prev=time
  const forward=has('w','arrowup')-has('s','arrowdown')-stick.current[1],side=has('d')-has('a')+stick.current[0],turn=has('arrowleft')-has('arrowright')
+ const tilt=has('pageup')-has('pagedown')
+ if(tilt)pos.pitch=clamp(pos.pitch+tilt*dt*1.25,-1.17,1.05)
  if(turn)pos.a+=turn*dt*1.76
  if(side||forward){
  const len=Math.max(1,Math.hypot(forward,side)),speed=(has('shift')?5:3.3)*dt/len
@@ -140,18 +195,27 @@ export function Walk({path,go,studio}){
  for(let j=0;j<3;j++)step(pos,dx/3,dz/3,studio.book)
  if(old!==pos.i)go({page:'walk',level:pos.i},true)
  }
- if(side||forward||turn||dirty)render()
+ if(side||forward||turn||tilt||drag)lastMove=time
+ const active=lastMove>0&&time-lastMove<240
+ if(active!==moving){moving=active;resize()}
+ const animate=!path.paused&&!reduced.matches&&!document.hidden
+ if(animate)elapsed+=dt
+ if(side||forward||turn||tilt||dirty||animate&&(pos.outside||windowVisible)&&time-lastOutside>48){
+   render();lastOutside=time
+ }
  raf=requestAnimationFrame(tick)
  }
- function down(e){if(e.key==='Escape'){exit();return}if(e.key.startsWith('Arrow'))e.preventDefault();keys.add(e.key.toLowerCase())}
+ function down(e){if(e.key==='Escape'){exit();return}if(e.key.startsWith('Arrow')||e.key==='PageUp'||e.key==='PageDown')e.preventDefault();keys.add(e.key.toLowerCase())}
  const up=e=>keys.delete(e.key.toLowerCase()),blur=()=>{keys.clear();stick.current=[0,0];drag=null}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  el.onpointerdown=e=>{drag=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)}
- el.onpointermove=e=>{if(!drag)return;pos.a-=(e.clientX-drag[0])*.005;pos.pitch=clamp(pos.pitch-(e.clientY-drag[1])*.004,-1.17,1.05);drag=[e.clientX,e.clientY];render()}
+ el.onpointermove=e=>{if(!drag)return;pos.a-=(e.clientX-drag[0])*.005;pos.pitch=clamp(pos.pitch-(e.clientY-drag[1])*.004,-1.17,1.05);drag=[e.clientX,e.clientY];dirty=true}
  el.onpointerup=el.onpointercancel=()=>drag=null
  const ro=new ResizeObserver(resize);ro.observe(el);resize();render();raf=requestAnimationFrame(tick)
- return ()=>{ro.disconnect();cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
+
+ return ()=>{district.dispose();lens.dispose();sun.shadow.dispose();ro.disconnect();cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
  },[])
+ useLayoutEffect(()=>ref.syncMarker?.(),[outside])
  const steer=e=>{
  if(!e.currentTarget.hasPointerCapture(e.pointerId))return
  const r=e.currentTarget.getBoundingClientRect()
@@ -159,12 +223,12 @@ export function Walk({path,go,studio}){
  stick.current=[x/f,y/f];e.currentTarget.firstChild.style.translate=x/f*30+'px '+y/f*30+'px'
  }
  return <div className="walking">
- <div className="viewport" role="img" ref={ref} aria-label="Walk through Obsidian"/>
- <div className="walkTop"><button onClick={exit}>← Exit walk</button><b>{levels[p.current.i]} / {where}</b>
+ <div className="viewport" role="img" ref={ref} aria-label={outside?'Walk through the village':'Walk through Obsidian'}/>
+ <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{outside?where:levels[p.current.i]+' / '+where}</b>
  {inside&&<button className="editHere" onClick={()=>go({page:'studio',level:inside.i,area:plans[inside.i].indexOf(inside)},true)}>Edit area ↗</button>}</div>
  <div className="pad" aria-label="Drag to move" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}} onPointerMove={steer} onLostPointerCapture={e=>{stick.current=[0,0];e.currentTarget.firstChild.style.translate='0px 0px'}}><span>✥</span></div>
  <div className="walkTip">{error?'WebGL unavailable. Return to the floor plan.':<><span>WASD to move · Arrows to turn · </span>Drag to look</>}</div>
- <div className="mapInset"><svg viewBox="-2 -2 73 51"><polygon fill="#c6bdab" points={outline(p.current.i).map(v=>v.join(',')).join(' ')}/>{plans[p.current.i].map(q=><rect key={q.key} width={q.w} height={q.d} x={-q.w/2} y={-q.d/2} fill={q===inside?'#ff8b38':'#80766a'} transform={'translate('+q.x+' '+q.z+') rotate('+(-q.a*180/PI)+')'}/>)}{cores.map(x=><text key={x} x={x-2} y="14" fontSize="5">⇅</text>)}<g ref={el=>{ref.currentMap=el}}><circle r="2" fill="#ff6200" stroke="white" strokeWidth=".6"/><path ref={dial} d="M0 -5L-1.6 -2H1.6Z" fill="#24201b"/></g></svg></div>
+ {outside?<VillageInset mapRef={ref} dial={dial}/>:<div className="mapInset"><svg role="img" aria-label="Floor map" viewBox="-2 -2 73 51"><polygon fill="#c6bdab" points={outline(p.current.i).map(v=>v.join(',')).join(' ')}/>{plans[p.current.i].map(q=><rect key={q.key} width={q.w} height={q.d} x={-q.w/2} y={-q.d/2} fill={q===inside?'#ff8b38':'#80766a'} transform={'translate('+q.x+' '+q.z+') rotate('+(-q.a*180/PI)+')'}/>)}{cores.map(x=><text key={x} x={x-2} y="14" fontSize="5">⇅</text>)}<g ref={el=>{ref.currentMap=el}}><circle r="2" fill="#ff6200" stroke="white" strokeWidth=".6"/><path ref={dial} d="M0 -5L-1.6 -2H1.6Z" fill="#24201b"/></g></svg></div>}
  </div>
 }
 import './walk.css'

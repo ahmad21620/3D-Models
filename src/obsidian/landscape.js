@@ -45,8 +45,16 @@ function groundMaterial(road,env,mirror){
       vec3 fine=texture2D(grain,p*.129).rgb;
       float shade=texture2D(grain,p*.006+time*.0018).r;
       ${road?`
+        vec3 chips=texture2D(grain,p*.57).rgb;
+        float crack=(1.-smoothstep(.001,.018,abs(fine.r+.061*chips.g-.53)))*smoothstep(.58,.8,n.g);
+        float lane=min(min(abs(p.x+19.),abs(p.x-22.)),min(abs(p.y-9.),abs(p.y+28.)));
+        float wear=smoothstep(.04,.23,abs(abs(lane-.76)-.45)+.06*chips.r);
+        float grit=.39+.56*chips.b+.52*chips.g-.29*crack;
+        float canopyMask=texture2D(grain,p*.014).g;
+        float dapples=smoothstep(.22,.62,canopyMask*.68+n.g*.22+fine.r*.10);
+        grit*=mix(.48,1.,dapples);
         float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
-        diffuseColor.rgb=vec3(.081,.079,.075)*(.42+.47*fine.g+.63*fine.b+.24*n.r)*(1.-puddle*.54);
+        diffuseColor.rgb=vec3(.048,.052,.059)*(.67+.13*fine.g+.34*fine.b+.18*n.r)*grit*(.76+.24*wear)*(1.-puddle*.54);
       `:`
         float stripe=sin(dot(p,vec2(.78,.32)))*.028;
         vec3 lawn=mix(vec3(.065,.106,.022),vec3(.351,.367,.085),n.r*.65+n.g*.3+stripe);
@@ -55,7 +63,8 @@ function groundMaterial(road,env,mirror){
       diffuseColor.rgb*=.78+.36*shade;
     `)
     if(road)s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec2 uvWet=(mirrorVP*vec4(p.x,-groundPos.y,p.y,1.)).xy*.5+.5;
+      vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
+      vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=texture2D(reflectTex,uvWet+.008*(fine.rg-.5));
       outgoingLight=mix(outgoingLight,wet.rgb+vec3(.31,.41,.5)*(1.-wet.a),puddle*.32);
       #include <opaque_fragment>`)
@@ -98,23 +107,48 @@ function finishes(material,env){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain; uniform float cloud,rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon; uniform float cloud,rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
       vec3 fleck=texture2D(grain,uvSite*.133).rgb;
       float glaze=step(diffuseColor.r+.012,diffuseColor.b);
+      if(abs(sitePos.y-.10)<.005 && diffuseColor.r>.75){
+        vec3 wear=texture2D(grain,sitePos.xz*.61).rgb;
+        diffuseColor.rgb*=.32+.59*smoothstep(.22,.62,wear.b*fleck.g+.14)-rain*.21;
+      }
       if(glaze>.5){
-        float band=smoothstep(.22,.68,texture2D(grain,uvSite*.009).r);
+        vec3 eyeDir=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-sitePos);
+        vec3 reflected=reflect(-eyeDir,siteNormal);
+        float band=smoothstep(.05,.46,reflected.y+.07*fleck.r);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.31,.39),band*.63);
-        diffuseColor.rgb+=vec3(.075,.064,.038)*pow(max(0.,dot(normalize(vViewPosition),vec3(.1,.0,.995))),18.)*(1.-cloud);
+        vec3 skyColor=mix(vec3(.82,.59,.36),vec3(.11,.34,.58),band);
+        float sunSpot=pow(max(0.,dot(reflected,normalize(vec3(-37.,34.,-74.)))),128.);
+        vec2 skyUv=vec2(.26+.72*abs(fract(atan(reflected.z,reflected.x)*.31831+.56)*2.-1.),clamp(.337+reflected.y*.91,.06,.85));
+        vec3 landscape=texture2D(horizon,skyUv).rgb;
+        float reflectance=.34+.6*pow(1.-abs(dot(eyeDir,siteNormal)),3.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(landscape,skyColor,.16+.25*cloud),reflectance);
+        diffuseColor.rgb+=landscape*.14;
+        diffuseColor.rgb+=vec3(1.,.79,.52)*sunSpot*(1.-cloud);
       }else{
         diffuseColor.rgb*=.78+.18*fleck.g+.24*fleck.b;
+        if(diffuseColor.r>diffuseColor.g*1.35){
+          vec3 grainWood=texture2D(grain,uvSite*vec2(.86,.053)).rgb;
+          diffuseColor.rgb*=.33+grainWood.g*.78+.51*grainWood.b;
+        }
         if(abs(siteNormal.y)>.95 && sitePos.y<.3 && diffuseColor.r>.49){
           vec2 seam=abs(fract(sitePos.xz*.78)-.5);
+          if(abs(sitePos.y-.265)<.002){
+            vec2 floorXZ=(sitePos.xz-vec2(3.,-10.))/.51+vec2(34.,18.);
+            float eave=min(min(floorXZ.y,47.-floorXZ.x*.471-floorXZ.y),69.-floorXZ.x);
+            float wall=max(floorXZ.x-42.,max(-floorXZ.y,floorXZ.y+.471*floorXZ.x-47.));
+            diffuseColor.rgb*=1.-.52*smoothstep(-1.,4.,eave)-.23*exp(-abs(wall)*1.32);
+          }
           diffuseColor.rgb*=.87-.2*smoothstep(.41,.5,max(seam.x,seam.y))-.23*rain;
         }
-      }`)
+      }` ).replace('#include <opaque_fragment>',`
+        if(glaze>.5)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.48);
+        #include <opaque_fragment>`)
   }
 }
 
@@ -130,13 +164,13 @@ function lamps(scene,positions,env){
         vec4 p=viewMatrix*vec4(position,1.);
         p.z+=.45;
         gl_Position=projectionMatrix*p;
-        gl_PointSize=2.2*projectionMatrix[0][0]*bufferWidth;
+        gl_PointSize=1.33*projectionMatrix[0][0]*bufferWidth/max(1.,gl_Position.w);
       }`,
     fragmentShader:`
       uniform float rain;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
-        float halo=pow(max(0.,1.-r),3.)*(.54+.43*rain);
+        float halo=pow(max(0.,1.-r),3.)*(.29+.29*rain);
         gl_FragColor=vec4(1.,.61,.21,halo);
       }`
   })
@@ -145,18 +179,61 @@ function lamps(scene,positions,env){
   scene.add(glow)
 }
 
+export function facade(root,env){
+  env.grain??={value:grainMap()}
+  const rooms=new T.TextureLoader().load('/living.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
+  rooms.colorSpace=T.SRGBColorSpace
+  rooms.anisotropy=4
+  env.horizon={value:new T.TextureLoader().load('/lake.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
+  env.horizon.value.colorSpace=T.SRGBColorSpace
+  root.traverse(m=>{
+    if(!m.isMesh)return
+    if(m.isInstancedMesh&&m.material.isMeshStandardMaterial&&m.name!=='canopy')finishes(m.material,env)
+    if(m.isInstancedMesh&&m.material.isMeshBasicMaterial&&m.geometry.type==='BoxGeometry'){
+      m.material.onBeforeCompile=s=>{
+        s.uniforms.interiors={value:rooms}
+        s.vertexShader='varying vec3 pane; varying vec2 glazing; varying float bay;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\npane=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;glazing=uv;bay=fract(float(gl_InstanceID)*.61803+modelMatrix[3].y*.711);')
+        s.fragmentShader='varying vec3 pane; varying vec2 glazing; varying float bay; uniform sampler2D interiors;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 facing=normalize(cross(dFdx(pane),dFdy(pane)));
+          vec3 observer=normalize(cameraPosition-pane);
+          float angle=clamp(dot(observer,facing),.0,1.);
+          vec2 offset=vec2(dot(observer,cross(vec3(0.,1.,0.),facing)),observer.y);
+          vec2 sampleUv=glazing*vec2(.65,.78)+vec2(.04+.25*bay,.11)-offset*.16;
+          vec3 interior=texture2D(interiors,clamp(sampleUv,.02,.98)).rgb;
+          float blind=smoothstep(.72,.74,glazing.y+bay*.29);
+          vec3 drape=vec3(.52,.35,.21)*(.8+.18*cos(glazing.y*175.));
+          vec3 windowColor=mix(.065+interior*1.41,drape,blind)*(.38+.68*bay);
+          vec3 reflected=mix(vec3(.084,.12,.15),vec3(.43,.58,.68),smoothstep(.0,.45,-observer.y));
+          diffuseColor.rgb=mix(windowColor,reflected,.115+.55*pow(1.-angle,3.));
+        `)
+      }
+    }
+  })
+  return ()=>{
+    rooms.dispose()
+    env.horizon.value.dispose()
+    env.grain.value.dispose()
+  }
+}
+
 export function landscape(surface,root,env){
   const {scene,cam,renderer,sun,sky}=surface
   env.grain={value:grainMap()}
   env.bufferWidth={value:0}
   scene.fog=new T.Fog(0xffdfac,258,446)
   lamps(scene,root.userData.lamps,env)
+  // Only the two exposed shoreline strips and the pool need a dry-weather
+  // reflection. In rain the streets also use the mirror across the district.
+  const frustum=new T.Frustum(),vp=new T.Matrix4()
+  const exposedWater=[[-54,-3,-48,38],[-48,25,-16,38],[29,2.5,45,5.5]]
+    .map(([x,z,u,v])=>new T.Box3(new T.Vector3(x,-.75,z),new T.Vector3(u,.61,v)))
   const mirror=reflections(scene,cam,renderer,env)
   const rain=rainfall(scene,env)
+  const releaseFacade=facade(root,env)
   const roads=groundMaterial(true,env,mirror)
   root.traverse(m=>{
     if(!m.isMesh)return
-    if(m.isInstancedMesh&&m.material.isMeshStandardMaterial&&m.name!=='canopy')finishes(m.material,env)
     if(m.name==='asphalt'||m.name==='meadow'){
       m.material.dispose()
       m.material=m.name==='asphalt'?roads:groundMaterial(false,env,mirror)
@@ -166,7 +243,7 @@ export function landscape(surface,root,env){
   })
   // Only the static village casts into this cached directional shadow map.
   renderer.shadowMap.autoUpdate=false
-  sun.position.set(-58,48,35)
+  sun.position.set(-37,34,-74)
   sun.shadow.camera.near=.5
   sun.shadow.camera.far=195
   sun.shadow.normalBias=.08
@@ -175,7 +252,9 @@ export function landscape(surface,root,env){
   sky.groundColor.set('#b59b84')
   const maxRatio=(w,h)=>Math.min(devicePixelRatio,1.7,Math.sqrt(1550000/(w*h)))
   let lastCloud=-1,lastRain=-1,lastAngle,ratio=1,lastSize='',frames=0,total=0
-  function prepare(angle,w,h,dt){
+  let lastCamera
+  const pose=new T.Matrix4(),projection=new T.Matrix4()
+  function prepare(angle,w,h,dt,camera=cam){
     const dpr=maxRatio(w,h)
     if(lastSize!==w+'x'+h){ratio=dpr;frames=total=0}
     if(dt>0&&dt<280){
@@ -188,14 +267,14 @@ export function landscape(surface,root,env){
     }
     const c=env.cloud.value,r=env.rain.value
     env.bufferWidth.value=w*ratio
-    const dirty=c!==lastCloud||r!==lastRain
+    const dirty=c!==lastCloud||r!==lastRain||lastCamera!==camera
     if(dirty){
-      scene.fog.color.set(0xffdfac).lerp(cool,c)
-      scene.fog.near=258-43*r
-      scene.fog.far=446-51*r
+      scene.fog.color.set(camera.isPerspectiveCamera?0xf2cab0:0xffdfac).lerp(new T.Color(0x899eac),c)
+      scene.fog.near=camera.isPerspectiveCamera?9-6*r:258-43*r
+      scene.fog.far=camera.isPerspectiveCamera?204-68*r:446-51*r
       sun.color.copy(warm).lerp(cool,c)
-      sun.intensity=3.45-2.67*c-.38*r
-      sky.intensity=1.53+.25*c-.49*r
+      sun.intensity=3.04-2.19*c-.38*r
+      sky.intensity=1.34+.31*c-.45*r
       if(lastCloud<0)renderer.shadowMap.needsUpdate=true
       lastCloud=c;lastRain=r
     }
@@ -203,11 +282,20 @@ export function landscape(surface,root,env){
     const size=w+'x'+h
     const capture=dirty||angle!==lastAngle||lastSize!==size
     lastAngle=angle;lastSize=size
-    return {ratio,beforeRender:capture?mirror.capture:null}
+    lastCamera=camera
+    return {ratio,beforeRender(){
+      camera.updateMatrixWorld()
+      if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
+        frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+        if(r>0||exposedWater.some(box=>frustum.intersectsBox(box)))mirror.capture(camera)
+        pose.copy(camera.matrixWorld)
+        projection.copy(camera.projectionMatrix)
+      }
+    }}
   }
   return {prepare,dispose(){
+    releaseFacade()
     mirror.dispose()
-    env.grain.value.dispose()
     sun.shadow.dispose()
     renderer.shadowMap.autoUpdate=true
   }}

@@ -1,7 +1,9 @@
+import {daylight} from './daylight'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import * as T from 'three'
 import {setup,V,PI,kit} from './model'
-import {sample,viewWindow,spots} from './spatial'
+import {editorVista} from './editorVista'
+import {sample,spots} from './spatial'
 import {texture,contact} from './finish'
 import {dispose,point,ray} from './Atlas'
 import {object,fixture,inventory} from './objects'
@@ -27,7 +29,7 @@ function editable(scene,build){
  build(k,{...o,x:0,z:0,a:0})
  }
  k.finish()
- if(build===object)texture(group)
+ texture(group)
  for(const mesh of group.children)mesh.userData.ids.forEach((id,i)=>{
  const base=new T.Matrix4()
  mesh.getMatrixAt(i,base)
@@ -85,12 +87,10 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  shade(data.items)
  }
  if(current?.time!==data.time){
- if(view){scene.remove(view);dispose(view)}
- view=new T.Group()
- if(!['gallery','foyer','forum','garage'].includes(q.type))viewWindow(view,q,data.time===3)
- scene.add(view)
- sky.intensity=[1.09,1.96,1.13,.37][data.time];sun.intensity=[1.18,2.1,.78,.08][data.time]
- sky.color.set(['#ffc69b','#fff7eb','#ffd6b8','#8194ce'][data.time])
+ view?.dispose()
+ view=editorVista(scene,env.renderer,q,data.time,update)
+ sky.intensity=[1.32,1.8,1.28,.39][data.time];sun.intensity=q.i===0?0:[.94,1.45,.68,.08][data.time]
+ sky.color.set(['#dfebff','#f2f7ff','#d6e5ff','#8194ce'][data.time])
  }
  if(current?.lights!==data.lights){
  if(illumination){scene.remove(illumination);dispose(illumination)}
@@ -98,12 +98,19 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  illumination=new T.Group();spots(illumination,data.lights)
  scene.add(illumination)
  }
+ if(q.i!==0&&(current?.time!==data.time||current?.items!==data.items)){
+   daylight(room,q,data.time)
+   daylight(contents,q,data.time)
+ }
  current=data
  if(camera!==undefined)a=-camera*PI/180
  const ratio=el.clientWidth/el.clientHeight
  const w=q.w*Math.cos(a)-q.d*Math.sin(a),d=q.d*Math.cos(a)-q.w*Math.sin(a)
  const h=d*Math.sin(tilt)+3.6*Math.cos(tilt)+.38
- frame(Math.max((w+.9)*1.08,h*ratio),a,tilt,new V(0,1.38,0))
+ const span=Math.max((w+.9)*1.08,h*ratio)
+ frame(span,a,tilt,new V(0,1.38,0),0,{beforeRender(){
+   view?.render(a,tilt,env.renderer.domElement.width/span)
+ }})
  const dots=box.current.querySelectorAll('[data-object]')
  for(const dot of dots){
  const o=[...data.lights,...data.items].find(o=>o.id===dot.dataset.object)
@@ -192,7 +199,8 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  api.current={update,start,move,finish}
  if(resetRef)resetRef.current=()=>{a=-.61;tilt=.54;update()}
  const ro=new ResizeObserver(update);ro.observe(el);draw()
- return ()=>{window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);dispose(scene);env.release()}
+ window.addEventListener('vesper:finish-ready',update)
+ return ()=>{window.removeEventListener('vesper:finish-ready',update);window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);view?.dispose();dispose(scene);env.release()}
  },[q.key])
  useLayoutEffect(()=>api.current?.update(),[items,lights,furniture,item,mode,camera,time,selected])
  const bind=(id,aim)=>({onPointerDown:e=>api.current?.start(e,id,aim),onPointerMove:e=>api.current?.move(e),onPointerUp:e=>api.current?.finish(e),onLostPointerCapture:e=>api.current?.finish(e),onPointerCancel:e=>api.current?.finish(e)})

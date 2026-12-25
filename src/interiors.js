@@ -18,7 +18,7 @@ export function factory(scene,refresh){
  const key=[tint,tex,u,v,metal,kind,glow].join('-')
  if(cache[key])return cache[key]
  if(tex&&!textures[tex]){
- const tx=new T.DataTexture(new Uint8Array(tex==='lake'?[70,93,123,255]:[186,166,145,255]),1,1)
+ const tx=new T.DataTexture(new Uint8Array([186,166,145,255]),1,1)
  tx.needsUpdate=true
  const actual=loader.load('/'+tex+'.webp',()=>{
  for(const item of Object.values(cache))if(item.uniforms.tex.value===tx)item.uniforms.tex.value=actual
@@ -109,7 +109,7 @@ export function buildRoom(F,room){
  box(root,plaster,1.98,1.41,-2.035,.85,2.82,.065)
  box(root,outer,-2.476,1.42,-2.025,.128,2.84,.31)
  box(root,outer,-.44,2.765,-1.99,4.12,.15,.25)
- const sky=mat('#ffffff','lake',1,1,0,2)
+ const sky=mat('#ffffff','',1,1,0,2)
  mesh(root,new T.PlaneGeometry(4.09,2.69),sky,-.43,1.355,-2.019)
  for(let i=0;i<5;i++)box(root,dark,-2.4+i*.99,1.36,-1.996,.033,2.71,.045)
  box(root,dark,-.43,.04,-1.981,4,.075,.07)

@@ -41,6 +41,17 @@ export function partition(k,q,H=3.2,cut=false){
  }
 }
 export const cores=[9.7,39.4]
+export function stairOpenings(){
+ return cores.map(cx=>{
+   const hole=new T.Path()
+   hole.moveTo(cx-2.32,-8.16)
+   hole.lineTo(cx+2.32,-8.16)
+   hole.lineTo(cx+2.32,-17.91)
+   hole.lineTo(cx-2.32,-17.91)
+   hole.closePath()
+   return hole
+ })
+}
 export function levelArt(i,detail=false,state={},active=-1){
  const r=new T.Group(),k=kit(r)
  slab(r,outline(i),-.38,.38,'#d7cdbb')
@@ -74,10 +85,10 @@ export function levelArt(i,detail=false,state={},active=-1){
  k.box('#efe4cf',33,3.31,22,78,.12,54)
  for(let x=2;x<69;x+=5)for(let z=2;z<47-.471*x;z+=5)k.box('!#fff4d1',x,3.226,z,2.4,.04,.13)
  }
- k.finish();return r
+ k.finish();texture(r);return r
 }
 export function sample(q=plans[3][0],items=furnishing(q),walk=false){
- const r=new T.Group(), k=kit(r),s={...q,x:0,z:0,a:0}
+ const r=new T.Group(), k=kit(r,walk),s={...q,x:0,z:0,a:0}
  const W=q.w/2,D=q.d/2
  partition(k,s,3.24,!walk)
  slab(r,[[-W,-D],[W,-D],[W,D],[-W,D]],-.22,.22,'#bea17f')
@@ -90,37 +101,30 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false){
  }
  if(q.type!=='garage'&&q.type!=='bike'){
  k.box(q.type==='office'?'#958571':'#b2a390',0,.045,0,q.w*.77,.023,q.d*.71)
- for(let j=0;j<58;j++)k.box('#928573',0,.059,(j/58-.5)*q.d*.69,q.w*.76,.003,.008)
  for(let j=0;j<Math.floor(q.d/.116);j++)k.box(j%2?'#97643d':'#623a24',W-.155,1.64,j*.116-D+.06,.07,3.22,.094)
  }
  items?.forEach(o=>object(k,o))
- if(walk)k.box('#e2d9bf',0,3.3,0,q.w,.11,q.d)
+ if(walk){
+   k.box('#e2d9bf',0,3.3,0,q.w,.11,q.d)
+   for(let x=-W+.75;x<W;x+=1.5)k.box('#ad9b81',x,3.24,0,.012,.014,q.d)
+   for(let z=-D+.75;z<D;z+=1.5)k.box('#ad9b81',0,3.24,z,q.w,.014,.012)
+   for(let z=-D+1;z<D-.25;z+=1.65){
+     k.box('#58463a',-W+.146,1.65,z,.019,3.12,.025)
+     k.box('#b29767',-W+.157,1.65,z,.009,3.12,.008)
+   }
+ }
  if(!q.open&&q.type!=='garage'&&q.type!=='bike'){
  k.box('#6a533d',W-.19,3.065,0,.125,.23,q.d)
  k.box('!#ffdfaa',W-.201,2.95,0,.13,.025,q.d)
  }
- k.finish();texture(r);if(items)contact(r,q,items)
+ k.finish();texture(r);if(items)contact(r,q,items,walk)
  return r
 }
-export function viewWindow(r,q,night=false){
- const c=document.createElement('canvas');c.width=1024;c.height=512
- const ctx=c.getContext('2d'),g=ctx.createLinearGradient(0,0,0,512)
- const cols=night?['#1b243e','#534671','#d18061']:['#7f9abd','#e9d8bd','#ffaa68']
- cols.forEach((v,i)=>g.addColorStop(i/2,v));ctx.fillStyle=g;ctx.fillRect(0,0,1024,512)
- let seed=5;function rand(){seed=seed*16807%2147483647;return seed/2147483647}
- for(let i=0;i<3;i++)for(let x=0;x<1024;){
- const w=20+rand()*65,y=135+i*90+rand()*180
- ctx.fillStyle=['#98999d','#666a71','#393e44'][i];ctx.fillRect(x,y,w,512)
- for(let X=x+3;X<x+w-5;X+=7)for(let Y=y+5;Y<512;Y+=11){ctx.fillStyle=rand()<.17?'#ffe6b1':'#4b5560';ctx.fillRect(X,Y,4,6)}
- x+=w+rand()*7}
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
- const window=new T.Mesh(new T.PlaneGeometry(q.w,3.1),new T.MeshBasicMaterial({map:tex}))
- window.position.set(0,1.57,-q.d/2+.043);r.add(window)
-}
+
 export function spots(scene,lights){
  for(let l of lights){
  if(!l.on||!l.b)continue
- let t=new T.SpotLight(new T.Color('#ff9f4b').lerp(new T.Color('#c9e6ff'),(l.k-2000)/4500),l.b*.29,8,.99,.67,1.75)
+ let t=new T.SpotLight(new T.Color('#ffb976').lerp(new T.Color('#c9e6ff'),(l.k-2000)/4500),l.b*.19,8,.99,.67,1.75)
  const y=l.y+(l.p===5?.23:0)
  t.position.set(l.x,y-.1,l.z)
  if(l.p===4){
@@ -138,5 +142,5 @@ export function spots(scene,lights){
 }
 export const pendants=[{id:'one',p:0,x:0,z:0,y:2.12,b:75,k:2700,a:0,on:true}]
 export function lightsArt(ls){
- const r=new T.Group(),k=kit(r);for(let l of ls)fixture(k,l);k.finish();return r
+ const r=new T.Group(),k=kit(r);for(let l of ls)fixture(k,l);k.finish();texture(r);return r
 }

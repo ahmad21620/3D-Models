@@ -1,4 +1,5 @@
-import {PI,footprint} from './model'
+const PI=Math.PI
+export const footprint=[ [0,0],[69,0],[69,14.5],[0,47] ]
 export const levels=['Parking','Ground floor','Mezzanine','Level 02','Level 03','Level 04','Level 05']
 export const names=['Obsidian','Lake House','Casa Terra','Villa Rosa']
 export const rise=[-3.6,0,4.5,7.8,11.55,15.3,19.05]

@@ -62,7 +62,7 @@ void main(){
  if(!gl_FrontFacing)n=-n;
  vec3 albedo=tint;
  float grit=grain(gl_FragCoord.xy);
- if(kind==2.){gl_FragColor=vec4(exterior(texture2D(tex,U).rgb),1.);return;}
+ if(kind==2.){gl_FragColor=vec4(exterior(pow(texture2D(tex,U).rgb,vec3(.45455))),1.);return;}
  if(kind==3.){gl_FragColor=vec4(tint,1.);return;}
  if(kind==4.){
   float facing=sat(dot(v,n));

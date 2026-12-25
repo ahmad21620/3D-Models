@@ -1,10 +1,58 @@
+import {plots} from './model'
 import {plans,outline,world,local,rise} from './plans'
 import {cores} from './spatial'
 import {presets,size} from './project'
 import {clamp} from '../model'
+// The player always stays in floor coordinates, even beyond the entrance.
+const scale=.51, clearance=.205, edge=clearance*scale
+const door=z=>Math.abs(z-22.6)<=1.6-clearance
+export const villagePosition=(x,z)=>[3+(x-34)*scale,-10+(z-18)*scale]
+export const outdoorSpawn=()=>({i:1,x:58,z:22.6,y:0,a:Math.PI/2,pitch:-.08,outside:true})
+const ground=outline(1)
+const homes=plots.slice(1)
+const pier=(x,z)=>x>=-35.7&&x<=-29.3&&z>=24.7&&z<=32-edge
+export function outdoorWalkable(x,z,trees=[]){
+ // Use the smaller ground footprint, leaving the plaza under the cantilever open.
+ if(!(x>=42&&door(z))&&ground.every(([a,b],j)=>{
+  const [u,v]=ground[(j+1)%ground.length]
+  return (u-a)*(z-b)-(v-b)*(x-a)>-clearance*Math.hypot(u-a,v-b)
+ }))return false
+ const [X,Z]=villagePosition(x,z)
+ if(Math.abs(X)>54-edge||Math.abs(Z)>38-edge)return false
+ if(!pier(X,Z)&&((X< -48+edge&&Z> -3-edge)||(X< -16+edge&&Z>25-edge)))return false
+ for(const [u,v] of homes){
+  // The two wings are staggered. Keep the terraces and rear paths accessible.
+  if(Math.abs(X-u+4)<4.3&&Math.abs(Z-v+2)<4.9)return false
+  if(Math.abs(X-u-4)<4.3&&Math.abs(Z-v-1)<4.9)return false
+ }
+ if(Math.abs(X-37)<8.6&&Math.abs(Z-4)<1.99)return false
+ if([3,11,16].some(pillar=>Math.hypot(x-63,z-pillar)<.38+clearance))return false
+ for(const [u,v,r] of trees)if((X-u)**2+(Z-v)**2<(r+edge)**2)return false
+ return true
+}
+function elevation(x,z){
+ const [X,Z]=villagePosition(x,z)
+ if(Math.abs(X-3)<17.95&&Math.abs(Z+10)<14)return 0
+ const yard=homes.some(([u,v])=>Math.abs(X-u)<11.5&&Math.abs(Z-v)<8.5)
+ const road=(X>=-21&&Math.abs(Z-9)<2)||Math.abs(Z+28)<1.5||
+  Math.abs(X-22)<1.5||(Z<25&&Math.abs(X+19)<1.5)
+ const height=pier(X,Z)?-.065:yard?.22:road?.1:0
+ return (height-.27)/scale
+}
+function moveGround(p,x,z,book){
+ // Crossing the east plane is the only way to switch sides. Walking around
+ // the north, south or west face must never teleport the player indoors.
+ let outside=!!p.outside
+ if((p.x>=42)!==(x>=42)&&door(z))outside=x>=42
+ if(outside){
+  if(!outdoorWalkable(x,z,p.trees))return
+ }else if(!walkable(1,x,z,book))return
+ p.x=x;p.z=z;p.outside=outside;p.y=outside?elevation(x,z):0
+}
 export const atRoom=(i,x,z)=>plans[i].find(q=>{const [u,v]=local(q,x,z);return Math.abs(u)<=q.w/2&&Math.abs(v)<=q.d/2})
 export function walkable(i,x,z,book){
- const R=.205
+ const R=clearance
+ if(i===1&&x>=42-R&&x<42&&door(z))return true
  const points=outline(i)
  for(let j=0;j<points.length;j++){
  const [X,Z]=points[j],[a,b]=points[(j+1)%points.length]
@@ -63,8 +111,17 @@ export function step(p,dx,dz,book){
  }
  return
  }
+ if(i===1){
+  const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.1))
+  for(let k=0;k<n;k++){
+   if(dx)moveGround(p,p.x+dx/n,p.z,book)
+   if(dz)moveGround(p,p.x,p.z+dz/n,book)
+  }
+  if(p.outside)return
+ }else{
  if(walkable(i,p.x+dx,p.z,book))p.x+=dx
  if(walkable(i,p.x,p.z+dz,book))p.z+=dz
+ }
  for(const cx of cores)if(Math.abs(p.x-cx)<2.1&&p.z>=8.3&&p.z<18.1){
  const base=p.x<cx?i:i-1
  if(base>=0&&base<6)p.flight={cx,base}

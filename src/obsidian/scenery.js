@@ -1,3 +1,4 @@
+import {leafyEdges} from './sprays'
 import * as T from 'three'
 
 // One geometry for foliage, from small groundcover to the tips of the cypresses.
@@ -28,7 +29,7 @@ function foliage(root, env, rnd){
     vec3 canopy=texture2D(leafNoise,(leafPos.xz+leafPos.y*vec2(.34,-.81))*.044).rgb;
     float stipple=texture2D(leafNoise,(leafPos.xy+leafPos.z*vec2(-.8,.28))*.13).g;
     float detail=.53*canopy.b+.28*stipple+.19*canopy.g;
-    if(detail<.29)discard;
+    if(detail<.435)discard;
     float scatter=smoothstep(.33,.75,detail);
     diffuseColor.rgb*=mix(vec3(.29,.41,.38),vec3(1.95,1.67,1.26),scatter);
    `)
@@ -50,27 +51,33 @@ function foliage(root, env, rnd){
  }
  function finish(){
   const leaves=new T.InstancedMesh(geometry,material,parts.length)
-  parts.forEach(([matrix,c],i)=>{leaves.setMatrixAt(i,matrix);leaves.setColorAt(i,c)})
+  parts.forEach(([matrix,c],i)=>{leaves.setMatrixAt(i,matrix.clone().scale(new T.Vector3(.58,.65,.58)));leaves.setColorAt(i,c.clone().multiplyScalar(.46))})
   leaves.name='canopy'
   leaves.receiveShadow=leaves.castShadow=true
   root.add(leaves)
+  leafyEdges(root,parts,env)
  }
  return {tuft,finish}
 }
 
+const courtyard=[[9.6,-10,.68],[9.6,-5.27,.68],[13,-13,.88],[18.9,-12,.76],[18.9,-3.45,.82],[11,.7,.86]]
+
 export function landscape(root,env,kit){
  const {box,cyl,ball,rnd}=kit
+ root.userData.trees=[]
  const canopy=foliage(root,env,rnd)
  const {tuft}=canopy
  const pick=arr=>arr[Math.floor(rnd()*arr.length)]
- const woods=['#77923e','#8b9b42','#3d6c40','#5a8036','#a4a345','#b66b2b']
- const stone=['#998673','#817970','#b9ac92','#665e52']
+ const woods=['#77923e','#8b9b42','#3d6c40','#5a8036','#a4a345','#996436']
+ const stone=['#62594e','#6d6960','#7e735f','#4b4a47']
  const wood='#a87645'
  // Keep crown radii clear of the tower slab, house roofs and pavilions.
  const sites=[[3,-10,17.95,14],[-33,12,11.5,8.5],[2,24,11.5,8.5],[37,-3,11.5,8.5]]
  const onPlot=(x,z,gap)=>sites.some(([u,v,w,d])=>Math.abs(x-u)<w+gap && Math.abs(z-v)<d+gap)
  function tree(x,z,h){
   if(onPlot(x,z,h*.47))return
+  if(x>7&&x<17&&z> -8.7&&z< -6.6)return
+  root.userData.trees.push([x,z,h*.0225])
   const narrow=rnd()<.42
   const leaf=narrow?pick(['#285239','#364d2a','#42683d']):pick(woods)
   cyl('#5a422f',x,h*.28,z,h*.045,h*.56,h*.045)
@@ -82,6 +89,9 @@ export function landscape(root,env,kit){
    tuft(leaf,x+Math.cos(a)*spread,h*(narrow?.285+t*.72:.52+t*.37),z+Math.sin(a)*spread,size,size*(narrow?1.82:.92),size)
   }
   if(!narrow)for(let k of [-1,1])cyl('#574033',x+k*h*.062,h*.41,z,.12,h*.31,.12,0,0,-k*.53)
+ }
+ for(let x of [-11,-4,4,11,16,29,34,41,46]){
+  tree(x,13.2,4.6)
  }
  const trees=[]
  for(let i=0;i<390;i++){
@@ -102,7 +112,7 @@ export function landscape(root,env,kit){
   road.rotation.y=across?0:-Math.PI/2
   road.receiveShadow=true
   root.add(road)
-  const tile=(c,s,t,l,w,y=.114,h=.018)=>across?box(c,s,y,at+t,l,h,w):box(c,at+t,y,s,w,h,l)
+  const tile=(c,s,t,l,w,y=across?.102:.097,h=.002)=>across?box(c,s,y,at+t,l,h,w):box(c,at+t,y,s,w,h,l)
   for(let s=lo+1;s<hi-1;s+=2){
    if(crossings.some(v=>Math.abs(s-v)<3))continue
    if(crossings.every(v=>Math.abs(s-v)>5))tile('#eee3bf',s,0,1.05,.105)
@@ -126,12 +136,16 @@ export function landscape(root,env,kit){
   for(let k=.3;k<n;k+=.58){
    const x=x0+k*dx,z=z0+k*dz
    if(x>-37&&x<-28&&z===25)continue
-   const w=.56+rnd()*1.08
-   ball(pick(stone),x,-.48,z,w,.73+rnd()*.94,w*.87,k,.12,rnd()*.8)
-   ball(pick(stone),x-dz,-.8,z+dx,.65,.56,.63,k)
+   const w=.47+rnd()*.76
+   ball(pick(stone),x,-.48,z,w,.69+rnd()*.74,w*.95,k,.12,rnd()*.8)
+   ball(pick(stone),x-dz,-.8,z+dx,.51,.44,.47,k)
+   for(let j=0;j<4;j++){
+    const u=Math.sin(j*2.38+k*73),v=Math.cos(j*2.38+k*73)
+    ball(stone[j],x+u*.44-dz*.74,-.62+u*.15,z+v*.44+dx*.74,.23+v*.09,.24+u*.16,.31,j,k)
+   }
    if(rnd()<.45||x< -53||Math.abs(z-9)<2.8||Math.abs(x+19)<2.4)continue
    tuft(pick(woods),x+dz*.42,.23,z-dx*.42,1,.75,.9)
-   for(let i=0;i<4;i++)box('#8e9143',x-dz*.54+rnd()*.45,-.17,z+dx*.6+rnd()*.45,.072,.9+rnd()*.63,.075,k,rnd()*.5)
+   for(let i=0;i<4;i++)box('#767737',x-dz*.54+rnd()*.45,-.17,z+dx*.6+rnd()*.45,.013,.83+rnd()*.63,.014,k,(rnd()-.5)*.8)
   }
  }
  for(let i=0;i<24;i++)box(pick([wood,'#986538','#b98b59']),-32.5,-.17,22.2+i*.42,7,.21,.39)
@@ -147,6 +161,25 @@ export function landscape(root,env,kit){
  // Deliberate vertical accents outside the three rear terraces.
  for(const [x,z] of [[-40,1],[-34,1],[-28,1],[-5,35],[1,35],[7,35],[30,-15],[36,-15],[42,-15]]){
   tree(x,z,4.2+rnd()*.8)
+ }
+ // Low planting below the cantilever. Keep a clear axis to the east door.
+ for(const [x,z,r] of courtyard){
+   root.userData.trees.push([x,z,r])
+   cyl('#423b34',x,.31,z,r*1.72,.1,r*1.72)
+   cyl('#aa9c88',x,.49,z,r*2,.32,r*2)
+   cyl('#6c5034',x,.66,z,r*1.83,.03,r*1.83)
+   for(let j=0;j<13;j++){
+     const a=j*2.4,s=r*(.45+rnd()*.31)
+     tuft(pick(woods),x+Math.cos(a)*s,.78,z+Math.sin(a)*s,.45,.28+rnd()*.26,.4)
+   }
+   for(let j=-1;j<=1;j++){
+     const h=1.5+r*.94+j*.18
+     cyl('#574332',x+j*.16,.67+h*.5,z,.063,h,.063,0,0,-j*.15)
+     for(let i=0;i<7;i++){
+       const a=i*2.4+j,s=r*(.24+rnd()*.55)
+       tuft(pick(['#748537','#7f903a','#a7a952','#4e6529']),x+j*.29+Math.cos(a)*s,h+.24+rnd()*.7,z+Math.sin(a)*s,.81,.9,.76)
+     }
+   }
  }
  return {tree,finish:canopy.finish}
 }
