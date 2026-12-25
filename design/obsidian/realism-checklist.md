@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 14.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 15.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -114,7 +114,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when railings, reveals, mullions and twigs keep continuous silhouettes at normal viewing size during a pan. Capture still and moving frames at the same pose. Verify actual sample counts and constant drawing-buffer dimensions. No motion-triggered blur. [Depth precision](https://learn.microsoft.com/en-us/windows/uwp/graphics-concepts/depth-buffers) · [Three.js alpha-to-coverage](https://threejs.org/docs/pages/Material.html) · [Texture filtering](https://threejs.org/docs/pages/Texture.html) · [Filament shading](https://google.github.io/filament/main/filament.html)
 
-- [ ] **14 · Review the two finished scenes before multiplying them.** Compare current, replacement and offline reference at matched framing, exposure and output size. Review anonymous pairs in daylight and sunset, then the recorded walk. Judge botanical structure, contact, material scale, room use, believable light, edge stability and visibility separately.
+- [x] **14 · Review the two finished scenes before multiplying them.** Compare current, replacement and offline reference at matched framing, exposure and output size. Review anonymous pairs in daylight and sunset, then the recorded walk. Judge botanical structure, contact, material scale, room use, believable light, edge stability and visibility separately.
+
+  **Verified** · `6deb249` · `evidence/realism/14/` · `final/` contains the 14 anonymous daylight and sunset pairs and the approach movie. `review/` contains four matched Cycles lighting studies. Both stairwells passed 240 pixel comparisons plus 26 visibility views. `isolated/summary.json` records the full HD 630 test with one active walkthrough, fixed native buffer and 4x MSAA. At 1366x768, arrival reached 41.35-41.52 FPS and office reached 54.50-55.03 with p95 at most 33.60 ms. The 300 s walk averaged 54.74 FPS, with 16 crossings, zero floor rebuilds and no gaps over 100 ms. Cold load took 10.43 s, including 4.93 s to prepare floors. Secondary 1080p measured 26.75-26.99 / 37.63-37.99 FPS, still below target outdoors. `verified.json` retains the earlier run with a competing live preview and the control, import, placement and motion checks.
 
   **Pass** when both scenes improve visibly, keep their functions and meet the performance test below. If the offline render is weak, return to 05, 06 or 08. If only real-time shading fails, isolate its most expensive pass. Consider a different renderer only after an equivalent small prototype with the same assets, camera, features and hardware demonstrates a measurable advantage. Keep the original working route until then.
 
