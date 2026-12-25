@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 02.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 03.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -38,7 +38,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the current build can reproduce the same views twice. Pair each priority shot with a real photograph at similar height and lens. For Obsidian, start with the operator's project gallery and panorama links. Separate built photographs from marketing renders. Keep the existing seven-level interpretation. [Business Club's Obsidian project](https://bncb.ru/realized-projects/business-center-obsidian)
 
-- [ ] **02 · Measure time spent per frame.** Extend [the hardware test](../../tests/village-gpu.mjs) with dry walks through planting, glazing, a full office and a stair transition. Log CPU update time, draw calls, triangles, buffer size, sample count, frame intervals and long pauses. Time plant, room, shadow and reflection work separately with asynchronous GPU queries when supported. Discard disjoint samples. Otherwise use matched runs with one subsystem disabled and label those estimates. Check visible presentation in Chrome.
+- [x] **02 · Measure time spent per frame.** Extend [the hardware test](../../tests/village-gpu.mjs) with dry walks through planting, glazing, a full office and a stair transition. Log CPU update time, draw calls, triangles, buffer size, sample count, frame intervals and long pauses. Time plant, room, shadow and reflection work separately with asynchronous GPU queries when supported. Discard disjoint samples. Otherwise use matched runs with one subsystem disabled and label those estimates. Check visible presentation in Chrome.
+
+  **Verified** · `44405d3` · `evidence/realism/02/` · Measurement passed. Performance target missed. See `native/intervals.png`, `native/summary.json`, `transitions/` and `checks.json`. Chrome on the HD 630, 4x MSAA, three warm runs per route and resolution, cold entries, five-minute soak and separate asynchronous GPU timings. Warm arrival / office at 1366 reached 24.76-26.16 / 18.05-19.43 presented FPS. At 1920 they reached 14.45-15.55 / 11.62-11.71. The worst warm gap was 2049 ms on the stairs. The first draw after each floor change lost finish detail for a frame. Travel, portal, input and repeated camera checks passed.
 
   **Pass** when a baseline distinguishes CPU stalls, GPU work and dropped frames. The current test counts main framebuffer clears. It cannot prove how many frames reached the display. [Khronos WebGL 2 timing](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/) · [Chrome frame statistics](https://developer.chrome.com/docs/devtools/rendering/performance/)
 
