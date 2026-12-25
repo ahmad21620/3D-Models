@@ -48,6 +48,20 @@ export function roomFloor(k,q,local=false,selected=false){
    left+=w;right-=w;back+=w;front-=w
   }
  }
+ if(q.key==='1-13'){
+   // Limestone circulation strip, edge-to-edge textile inlays under each group.
+   let start=left
+   const tile=concrete('#d6cdbd')
+   for(const [a,b,z] of [[-6.75,-1.7,-.02],[2.13,6.17,-.46]]){
+     piece(tile,start,a,back,front)
+     piece(tile,a,b,back,z)
+     piece(a<0?'#aaa397':'#b6ae9e',a,b,z,3.32,finish.pile)
+     piece(tile,a,b,3.32,front)
+     start=b
+   }
+   piece(tile,start,right,back,front)
+   return
+ }
  const rugW=W*.77,rugD=D*.71
  piece(q.type==='office'?'#958571':'#b2a390',-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
  const wood=['#b68559','#c4966e','#cb9f78','#bf9069']

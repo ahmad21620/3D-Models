@@ -17,6 +17,21 @@ export function object(k,o,lod=0,clearTop=false){
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
  const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
+ if(!lod&&t==='arm'&&id?.startsWith('1-13')){
+   const leg=steel('#8d8377')
+   for(const s of [-1,1])for(const v of [-1,1]){
+     cy(leg,.286*s,.158,.269*v,.029,.306,.029,0,-v*.245,s*.245)
+     cy(ink,.322*s,.012,.305*v,.035,.024,.035)
+     cy(leg,.25*s,.287,.231*v,.069,.021,.069)
+   }
+   round(veneer('#593725'),0,.296,.007,.749,.055,.688)
+   make('E')(veneer('#936646'),0,0,0,1,1,1)
+   round(fabric,0,.382,.063,.713,.136,.66,0,-.037)
+   round(fabric,0,.616,-.232,.605,.431,.135,0,-.193)
+   round(linen('#b6a794'),-.038,.505,-.072,.452,.154,.156,.06,-.18,.042)
+   for(const s of [-1,1])cy(leg,s*.399,.37,.025,.026,.025,.026,0,0,PI/2)
+   return
+ }
  const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
  const monitor=(X=0,Y=.76,Z=-.2,S=1)=>{
  b(ink,X,Y+.011,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z-.035,.054,.32*S,.038)

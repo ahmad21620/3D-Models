@@ -1,3 +1,5 @@
+import {veneer,steel,pile,powder} from './finishLibrary'
+import {texture} from './surfaces'
 import * as T from 'three'
 
 // A shared canopy and individually raised metal letters. Local +Z faces the street.
@@ -79,25 +81,52 @@ export function portico(parent,kit,x,z){
  const g=new T.Group()
  g.rotation.y=Math.PI/2
  g.position.set(x,0,z)
- const {box,finish}=kit(g)
- const bronze='#bb8956',metal='#252629'
- box(metal,0,3.33,1.78,6.46,.75,3.73)
- box('#181a1b',0,3.335,3.676,6.38,.658,.063)
- for(const h of [2.979,3.685])box(bronze,0,h,1.8,6.52,.038,3.85)
- for(let i=-19;i<=19;i++)box('#805536',i*.16,2.921,1.83,.133,.067,3.58)
- for(const sign of [-1,1]){
-   const u=sign*1.67
-   box(metal,u,1.49,.14,.164,2.98,.44)
-   box(bronze,u,1.49,.38,.081,2.98,.05)
-   for(let j=0;j<7;j++)box('#855737',sign*(1.843+j*.111),1.48,.175,.078,2.96,.28)
-   box('!#ffdfaa',sign*2.15,1.51,.328,.04,1.14,.026)
-   box('!#ffdfa2',sign*1.36,2.883,1.83,.035,.02,3.51)
-   for(const y of [.96,1.81])box(bronze,sign*1.795,y,.4,.06,.044,.18)
-   box(bronze,sign*1.795,1.385,.492,.043,.93,.046)
+ const {box:b,cyl,finish}=kit(g)
+ const bronze=steel('#c19b6b'),metal=powder('#303334'),black=powder('#151a1c'),oak=veneer('#a16940')
+ // Folded returns conceal a recessed backpan, drip and ventilated shadow gap.
+ b(metal,0,3.33,1.78,6.46,.75,3.73)
+ b(black,0,3.335,3.656,6.44,.68,.022)
+ b(powder('#333536'),0,3.335,3.682,6.36,.598,.034)
+ for(const h of [2.979,3.685])b(bronze,0,h,1.8,6.52,.038,3.85)
+ b(bronze,0,2.935,3.705,6.52,.066,.028)
+ b(black,0,2.95,3.64,6.46,.021,.065)
+ for(let i=-19;i<=19;i++){
+   const t=i*.16
+   b(i%3?oak:veneer('#8d563a'),t,2.92,1.83,.143,.07,3.58)
+   if(i%3===0)for(const d of [.28,3.37])cyl(bronze,t,2.881,d,.026,.01,.026)
  }
- box('#363435',0,.014,1.04,3.15,.027,1.94)
- for(let i=-11;i<=11;i++)box('#736b5b',i*.133,.029,1.04,.022,.007,1.9)
+ for(const s of [-1,1]){
+   b(bronze,s*3.217,2.93,1.82,.064,.125,3.73)
+   b(black,s*1.36,2.894,1.83,.079,.082,3.51)
+   b('!#fff3d4',s*1.36,2.855,1.83,.046,.019,3.442)
+   for(const x of [.89,2.1])cyl(bronze,s*x,3.335,3.716,.04,.05,.04,0,Math.PI/2)
+   // Pocketed doors in their open position with gaskets and stand-off hardware.
+   const u=s*1.67
+   b(metal,u,1.49,.14,.164,2.98,.44)
+   for(const d of [.124,.292])b(black,s*1.581,1.426,d,.016,2.846,.033)
+   b(bronze,u,1.49,.38,.081,2.98,.05)
+   for(let j=0;j<7;j++)b(j%3?oak:veneer('#8e5e3b'),s*(1.843+j*.111),1.48,.175,.078,2.96,.28)
+   b(black,s*2.173,1.57,.333,.097,1.59,.05)
+   b('!#ffe5ba',s*2.173,1.57,.363,.045,1.49,.021)
+   b(bronze,s*2.09,.092,.331,.81,.184,.076)
+   for(const y of [.96,1.81]){
+     cyl(bronze,s*1.795,y,.4,.042,.18,.042,0,Math.PI/2)
+     cyl(metal,s*1.795,y,.351,.089,.056,.089,0,Math.PI/2)
+   }
+   cyl(bronze,s*1.795,1.385,.492,.043,.93,.043)
+   for(const y of [1.01,1.76])cyl(black,s*1.795,y,.492,.045,.009,.045)
+   for(const x of [1.62,2.493])b(black,s*x,1.56,.199,.026,2.85,.268)
+ }
+ b(metal,0,2.839,.144,3.201,.11,.428)
+ b('!#fff0c9',0,2.785,.268,3.103,.018,.052)
+ b(steel('#bda783'),0,.011,.04,3.16,.022,.21)
+ for(const d of [-.017,.041,.096])b(black,0,.0225,d,3.14,.003,.012)
+ b(steel('#927f67'),0,.009,1.115,3.156,.018,1.932)
+ b(pile('#4f5049'),0,.019,1.115,3.107,.011,1.878)
+ for(let i=-15;i<=15;i++)b(steel('#958772'),i*.101,.024,1.115,.012,.008,1.863)
+ for(const d of [.165,2.065])b(bronze,0,.018,d,3.149,.013,.028)
  finish()
+ if(x===42&&typeof document!=='undefined')texture(g)
  g.add(inscription())
  parent.add(g)
 }

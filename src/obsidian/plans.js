@@ -110,6 +110,18 @@ export function furnishing(q,original=false){
  }else if(t==='forum'){
  add('display',0,-D+.54)
  for(let s of [-1,1])for(let j=0;j<6;j++)for(let r=0;r<4;r++)add('chair',s*(1.3+j*.99),-1.38+r*1.18,180,3)
+ }else if(q.key==='1-13'&&!original){
+ // Keep an open walking axis across the southern side and between groupings.
+ add('sofa',-4.1,2.52,180,5)
+ add('coffee',-4.1,1.34,0,3)
+ add('arm',-5.67,1.12,236,1)
+ add('tree',-6.02,2.72)
+ add('arm',-2.56,1.02,122,2)
+ add('round',3.94,1.66)
+ add('arm',2.64,2.39,135,0)
+ add('arm',4.98,1.6,270,5)
+ add('bench',4.09,.22,0,2)
+ add('palm',5.49,2.86)
  }else if(t==='foyer'){
  for(let j=-1;j<2;j++)add('bench',j*2,0,0,2)
  for(let s of [-1,1])add('tree',s*(W-.53),0)

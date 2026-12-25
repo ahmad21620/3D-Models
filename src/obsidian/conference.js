@@ -35,7 +35,32 @@ function cable(){
  ].map(p=>new T.Vector3(...p)))
  return new T.TubeGeometry(path,24,.009,8,false)
 }
+// A curved plywood cradle wraps the cushion. The continuous rolled top
+// descends from the shoulder to the arm rest and returns to a closed end.
+function cradle(){
+ const positions=[],indices=[],uv=[]
+ for(let j=0;j<=32;j++){
+   const a=(j-16)*.119,u=Math.sin(a),v=-Math.cos(a)
+   const top=.54+.325*(1-Math.pow(Math.abs(j-16)/16,1.58))
+   const end=Math.pow(Math.abs(j-16)/16,12)
+   for(const [r,h] of [[-.015,.286],[.005,.308],[.035,top-.074],[.031,top-.02],[.019,top],[-.006,top-.007],[-.018,top-.038],[-.038,.311]]){
+     positions.push((.398+r)*u,h-.024*end,(.383+r)*v)
+     uv.push(j/32,h)
+   }
+ }
+ for(let j=0;j<32;j++)for(let k=0;k<8;k++){
+   const a=j*8+k,b=j*8+(k+1)%8
+   indices.push(a,b,a+8,a+8,b,b+8)
+ }
+ for(let i=1;i<7;i++)indices.push(0,i+1,i,256,256+i,257+i)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(indices);g.computeVertexNormals()
+ return g
+}
 const shapes={
+ E:cradle,
  // Manufactured tops. Each edge has a 2.5 mm round-over and a 24 mm
  // corner radius regardless of the aspect ratio of the finished board.
  D:()=>board(1.64,.8,.058,.024,.0025),

@@ -260,7 +260,13 @@ export function landscape(root,env,kit){
  for(const [index,[x,z,r]] of courtyard.entries()){
   root.userData.trees.push([x,z,r])
   const bronze=index<2?'#605047':'#ac947a'
+  // Set the tub off the paving on a recessed drainage foot with radial weeps.
   cyl('#342d26',x,.305,z,r*1.68,.09,r*1.68)
+  cyl('#615347',x,.344,z,r*1.91,.023,r*1.91)
+  for(let n=0;n<12;n++){
+    const a=n*Math.PI/6
+    box('#292722',x+r*.976*Math.cos(a),.363,z+r*.976*Math.sin(a),.012,.013,.046,-a)
+  }
   cyl(bronze,x,.485,z,r*1.94,.29,r*1.94)
   cyl('#c6ab83',x,.637,z,r*2,.039,r*2)
   cyl('#3b2c21',x,.665,z,r*1.85,.024,r*1.85)

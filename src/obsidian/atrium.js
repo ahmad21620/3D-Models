@@ -1,3 +1,4 @@
+import {arrival} from './arrival'
 import {steel,veneer,powder,concrete} from './finishLibrary'
 import * as T from 'three'
 import {cores} from './spatial'
@@ -21,6 +22,7 @@ function clear(i,x,z){
 
 export function concourse(g,k,i){
  const {box:b}=k
+ if(i===1)arrival(g,k)
  const bronze=steel('#bb8956'),walnut=veneer('#5c3b28'),edge=powder('#292a2a')
  for(let x=1.5;x<69;x+=3)for(let z=1.5;z<47;z+=3){
    if(!clear(i,x,z))continue

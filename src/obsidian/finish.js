@@ -52,6 +52,12 @@ export function contact(root,q,items,walk=false,lights=[]){
      }
    }
  }else if(['sofa','arm','desk','bench','bar'].includes(o.t)){
+   if(o.t==='arm'&&o.id?.startsWith('1-13')){
+     pool(0,0,.54,.49,.59)
+     for(const i of [-1,1])for(const j of [-1,1])pool(i*.322,j*.305,.084,.093,.88)
+     ctx.restore()
+     continue
+   }
      if(o.t!=='desk')for(const side of [-1,1])pool(side*w*.24,0,w*.45,d*.72,.57)
    for(let i of [-1,1])for(let j of [-1,1])pool(i*w*.417,j*d*.39,.115,.115,.74)
  }else if(o.t==='bike'||o.t==='car'){

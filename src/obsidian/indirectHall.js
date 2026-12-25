@@ -42,6 +42,11 @@ export function indirectHall(root,level,time){
          tint+=vec3(.28,.44,.69)*hallDay*exp(-windowDist*.31);
          float lintel=exp(-abs(site.y-3.1)*2.1);
          tint+=warm*.26*lintel;
+         ${level===1?`vec2 pier=vec2(site.x-41.8,abs(z-22.6)-1.77);
+         tint+=vec3(.86,.64,.41)*exp(-dot(pier,pier)*.57);
+         float lift=abs(abs(z-13.)-1.95);
+         tint+=vec3(.66,.53,.38)*exp(-abs(a-2.72)*2.1-.79*lift*lift);
+         tint+=vec3(.24,.27,.29)*exp(-abs(z-15.35)*.48);`:``}
        }
        outgoingLight=outgoingLight*.78+diffuseColor.rgb*tint;
        #include <opaque_fragment>`)

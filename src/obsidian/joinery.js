@@ -1,3 +1,4 @@
+import {liftCeiling} from './arrival'
 import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
 import {mobile,gardenFrame,corridorPanels} from './gallery'
@@ -178,6 +179,7 @@ function ceiling(k,q){
 function openZone(k,q,walk){
  const D=q.d/2
  if(!walk)return
+ if(q.key==='1-13')return liftCeiling(k)
  if(q.type==='foyer')mobile(k,q)
  if(q.type==='garden')gardenFrame(k,q)
  const bars=Math.min(52,Math.ceil(q.w/.245))
