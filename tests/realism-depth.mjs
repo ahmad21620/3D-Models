@@ -1,0 +1,53 @@
+import {chromium} from 'playwright'
+import {loadWalk,shots,approach} from './realism-camera.mjs'
+import {mkdir,writeFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+import sharp from 'sharp'
+const out=process.argv[2]
+await mkdir(out,{recursive:true})
+const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+try{
+ const {page,errors}=await loadWalk(b,1,undefined,async p=>{
+   await p.route(/\/src\/obsidian\/visibleRooms\.js(?:\?.*)?$/,async r=>{
+     const response=await r.fetch(),src=await response.text()
+     const body=src.replace(/const clip\s*=/,'const clip = !globalThis.noClip && ')
+     assert.notEqual(body,src)
+     await r.fulfill({response,body})
+   })
+ },{
+ script:`
+ window.occlusion=(pose,depth)=>{
+   window.shotCamera({pose,seconds:0})
+   const wall=world.getObjectByName('solid-wall-depth')
+   wall.visible=depth
+   window.noClip=!depth
+   const info=window.shotCamera({pose,seconds:0})
+   return {count:world.userData.rooms.reduce((n,r)=>n+(r.group.visible?r.contents.filter(m=>m.visible).length:0),0),png:renderer.domElement.toDataURL().split(',')[1],info}
+ }`})
+ const stats=[]
+ const poses=[...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots)]
+ for(const pose of poses){
+   const counts=[]
+   const render=async d=>{
+     const {count,png}=await page.evaluate(([p,d])=>window.occlusion(p,d),[pose,d])
+     counts.push(count)
+     return Buffer.from(png,'base64')
+   }
+   const plain=await render(false),depth=await render(true)
+   const png=out+'/'+stats.length
+   let delta=0,peak=0
+   if(!plain.equals(depth)){
+     const pixels=buf=>sharp(buf).raw().toBuffer()
+     const a=await pixels(plain),b=await pixels(depth)
+     for(let i=0;i<a.length;i++)if(a[i]!==b[i]){delta++;peak=Math.max(peak,Math.abs(a[i]-b[i]))}
+     await writeFile(png+'-before.png',plain)
+     await writeFile(png+'-after.png',depth)
+   }
+   stats.push({pose,delta,peak,counts})
+ }
+ await writeFile(out+'/checks.json',JSON.stringify(stats,null,2))
+ console.log(stats.length,stats.map(x=>[x.delta,...x.counts]))
+ assert.deepEqual(errors,[])
+ assert.ok(stats.some(s=>s.counts[0]>s.counts[1]),'Both sides of the comparison used the same visibility path')
+ assert.ok(stats.every(s=>s.delta===0))
+}finally{await b.close()}

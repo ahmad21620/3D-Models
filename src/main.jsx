@@ -16,6 +16,7 @@ import './instruments.css'
 import './rooms.css'
 
 import {District} from './obsidian/District'
+import {prepareTransport} from './obsidian/daylight'
 import {prepareSurfaces} from './obsidian/surfaces'
 import {prepareModels} from './obsidian/models'
 function App(){
@@ -112,5 +113,5 @@ const app=createRoot(document.getElementById('root'))
 if(new URLSearchParams(location.search).has('home'))app.render(<App/>)
 else Promise.all([
  prepareModels(),
- Promise.race([prepareSurfaces(),new Promise(resolve=>setTimeout(resolve,2400))])
+ Promise.race([Promise.all([prepareSurfaces(),prepareTransport()]),new Promise(resolve=>setTimeout(resolve,2400))])
 ]).then(()=>app.render(<District/>))

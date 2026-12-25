@@ -18,6 +18,58 @@ export function throughDoor(eye,q,box){
  return front&&left&&right
 }
 
+// Clip a target segment against the shadow wedge cast by each solid wall.
+// The camera and portal are both contained in the wall height. Reject only
+// when the union covers the full edge, including both endpoints.
+export function covered(walls,eye,x,z,X,Z){
+ const ax=x-eye.x,az=z-eye.z,bx=X-eye.x,bz=Z-eye.z
+ const spans=[]
+ let until=0
+ for(const wall of walls){
+   let u=wall[0]-eye.x,v=wall[1]-eye.z,p=wall[2]-eye.x,r=wall[3]-eye.z
+   let c=u*r-v*p
+   // Leave the near clip plane and viewers standing in a jamb alone.
+   if(c*c<.09*((u-p)**2+(v-r)**2))continue
+   if(c<0){const t=u,h=v;u=p;v=r;p=t;r=h;c=-c}
+   let low=0,high=1
+   // Three half-spaces. Shrink the region slightly to keep tangent rays.
+   for(let j=0;j<3;j++){
+     const nx=j===0?-v:j===1?r:r-v,nz=j===0?u:j===1?-p:u-p,k=(j===2?c:0)+.0001
+     const a=ax*nx+az*nz-k,b=bx*nx+bz*nz-k
+     if(a<0&&b<0){high=-1;break}
+     if(a<0)low=Math.max(low,a/(a-b))
+     if(b<0)high=Math.min(high,a/(a-b))
+   }
+   if(high<=low)continue
+   if(low<=until)until=Math.max(until,high)
+   else spans.push([low,high])
+   if(until>=1)return true
+ }
+ if(!until)return false
+ spans.sort((a,b)=>a[0]-b[0])
+ for(const [lo,hi] of spans){
+   if(lo>until)break
+   until=Math.max(until,hi)
+ }
+ return until>=1
+}
+
+function hidden(walls,eye,{min,max}){
+ const x=eye.x<min.x?min.x:eye.x>max.x?max.x:null
+ const z=eye.z<min.z?min.z:eye.z>max.z?max.z:null
+ return (x!==null||z!==null)&&
+   (x===null||covered(walls,eye,x,min.z,x,max.z))&&
+   (z===null||covered(walls,eye,min.x,z,max.x,z))
+}
+
+function canSee(walls,eye,q,door,window){
+ const [x,z]=local(q,eye.x,eye.z)
+ const d=q.d/2
+ if(z<-d+.33)return !hidden(walls,eye,window)
+ if(z<d-.18)return Math.abs(x)<q.w*.5+.2
+ return !hidden(walls,eye,door)
+}
+
 export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow){
  for(const entry of world.userData.rooms){
    const {q,group,bounds,door,window,contents}=entry
@@ -33,6 +85,8 @@ export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow){
    // rear windows. Inside the building we see them through their door.
    const show=all||(frustum.intersectsBox(door)&&(!room||throughDoor(eye,occupied,door)))||
      (frustum.intersectsBox(window)&&local(q,eye.x,eye.z)[1]<-q.d*.5)
-   for(const mesh of contents)mesh.visible=!!show
+   const clip=world.userData.walls&&!shadow&&!own&&!q.open&&q.type!=='garage'&&!eye.flight&&Math.abs(eye.y||0)<1.36
+   const draw=!!show&&(!clip||canSee(world.userData.walls,eye,q,door,window))
+   for(const mesh of contents)mesh.visible=draw
  }
 }

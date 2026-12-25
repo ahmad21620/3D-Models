@@ -132,25 +132,6 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  return r
 }
 
-export function spots(scene,lights){
- for(let l of lights){
- if(!l.on||!l.b)continue
- let t=new T.SpotLight(new T.Color('#ffb976').lerp(new T.Color('#c9e6ff'),(l.k-2000)/4500),l.b*.19,8,.99,.67,1.75)
- const y=l.y+(l.p===5?.23:0)
- t.position.set(l.x,y-.1,l.z)
- if(l.p===4){
- t.intensity*=.24
- for(const sign of [-1,1]){
- const beam=sign===1?t:t.clone()
- beam.position.y=y+sign*.22;beam.angle=.71
- beam.target.position.set(l.x+.08,y+sign*1.1,l.z+sign*1.1*Math.tan(l.a*PI/180))
- if(sign===-1)scene.add(beam,beam.target)
- }
- }else t.target.position.set(l.x+Math.tan(l.a*PI/180)*y,finishedY,l.z+Math.tan((l.pitch||0)*PI/180)*y)
- if(l.p===5)t.intensity*=.045
- scene.add(t,t.target)
- }
-}
 export const pendants=[{id:'one',p:0,x:0,z:0,y:2.12,b:75,k:2700,a:0,on:true}]
 export function lightsArt(ls,q,items){
  const r=new T.Group(),k=kit(r);for(let l of supportedLights(ls,items))fixture(k,l);k.finish();texture(r);return r

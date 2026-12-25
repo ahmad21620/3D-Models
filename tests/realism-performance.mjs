@@ -255,7 +255,7 @@ try{
     const {page,errors,loadMs}=await loadWalk(browser,1,viewport,undefined,{
       script:';('+benchmark.toString()+')();',
       transform(code){
-        const line='world = hallway(current, scene, studio.book, studio.time);'
+        const line='world = hallway(current, scene, studio.book, studio.time, false, path.weather || 0);'
         const retire='dispose(entry.world);'
         assert.ok(code.includes(line)&&code.includes(retire)&&code.includes('lens.draw(scene, camera, true,'))
         return code.replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')

@@ -1,129 +1,182 @@
-import {hasWindow,glazing,rearPlane} from './enclosure'
-import {bounce} from './bounce'
 import * as T from 'three'
+import {glazing,rearPlane} from './enclosure'
+import {solar} from './solar'
+import {bounce,sources} from './bounce'
+import {start,index,width,height,pitch,pad,chart} from './transport'
 
-// Project the actual mullion spacing into room coordinates. This works
-// inside the enclosed walk model too, where a solid roof blocks the sun.
-export function daylight(root,q,time,walking=false,lights=[]){
- const hasGlass=hasWindow(q)
- const face=rearPlane(q)
- const aperture=new T.Vector2(face?.center??-q.d/2,face?-Math.tan(face.yaw):0)
+let pending
+const field={value:new T.DataTexture(new Uint8Array([75,91,225,255]),1,1)}
+field.value.needsUpdate=true
+export function prepareTransport(){
+ return pending??=new Promise(resolve=>{
+   const map=new T.TextureLoader().load('/finishes/transport.png',()=>{
+     if(map.image.width!==width||map.image.height!==height){map.dispose();resolve(false);return}
+     field.value.dispose()
+     field.value=map
+     window.dispatchEvent(new Event('vesper:finish-ready'))
+     resolve(true)
+   },undefined,()=>resolve(false))
+   map.generateMipmaps=false
+   map.minFilter=map.magFilter=T.LinearFilter
+   map.flipY=false
+ })
+}
+
+const common=`
+ uniform mat2 roomTurn;
+ uniform vec2 roomOrigin,roomSpan,opening,chartOrigin;
+ varying vec3 localPos;
+ varying vec2 uvShell;
+ vec2 zoneUV(float face,vec2 p){
+   vec2 offset=vec2(mod(face,4.),floor(face*.25))*${pitch}.;
+   return (chartOrigin+offset+${pad}.+clamp(p,0.,1.)*${chart}.)/vec2(${width}.,${height}.);
+ }
+`
+const vertex=`
+ #include <project_vertex>
+ #ifdef USE_INSTANCING
+   vec3 worldP=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+ #else
+   vec3 worldP=(modelMatrix*vec4(transformed,1.)).xyz;
+ #endif
+ vec2 floorP=roomTurn*(worldP.xz-roomOrigin);
+ localPos=vec3(floorP.x,worldP.y,floorP.y);
+ #ifndef MOVEABLE
+   vec3 n=inverseTransformDirection(transformedNormal,viewMatrix);
+   n.xz=roomTurn*n.xz;
+   vec3 an=abs(n);
+   float rear=opening.x+opening.y*floorP.x;
+   float u=floorP.x/roomSpan.x+.5;
+   float v=(floorP.y-rear)/(.5*roomSpan.y-rear);
+   float y=worldP.y/3.24;
+   if(an.y>max(an.x,an.z))uvShell=zoneUV(n.y>0.?0.:1.,vec2(u,v));
+   else if(an.x>an.z)uvShell=zoneUV(n.x>0.?2.:3.,vec2(v,y));
+   else uvShell=zoneUV(n.z>0.?4.:5.,vec2(u,y));
+ #endif
+`
+const frag=`
+ uniform sampler2D transferAtlas,lampBounce;
+ uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
+ uniform vec2 bay;
+ uniform vec4 cut;
+ uniform float activeBeam;
+ uniform vec4 bulbs[32],aim[32],tint[32];
+ uniform int lampCount;
+ vec3 probe(float f,vec2 uv){return texture2D(transferAtlas,zoneUV(f,uv)).rgb;}
+ vec3 specularZone(vec3 r,float rough){
+   r.xz=roomTurn*r.xz;
+   r/=dot(abs(r),vec3(1.));
+   vec2 uv=.5+.5*(r.z<0.?(1.-abs(r.yx))*sign(r.xy):r.xy);
+   float t=clamp(rough*2.85-.37,0.,1.999);
+   float i=9.+floor(t);
+   vec3 w=mix(probe(i,uv),probe(i+1.,uv),fract(t));
+   w*=w;
+   return w.r*skyRadiance*1.35+roomFill*(.57+w.b*.58+vec3(.31,.18,.09)*w.g);
+ }
+`
+const lighting=`
+ vec3 worldN=inverseTransformDirection(normal,viewMatrix);
+ vec3 N=worldN;
+ N.xz=roomTurn*N.xz;
+ vec2 floorUV=localPos.xz/roomSpan+.5;
+ float depth=localPos.z-opening.x-opening.y*localPos.x;
+ #ifdef MOVEABLE
+   float layer=clamp((localPos.y-.27)*.8,0.,1.999);
+   float level=6.+floor(layer);
+   vec3 coeff=mix(probe(level,floorUV),probe(level+1.,floorUV),fract(layer));
+   coeff*=coeff;
+   coeff.r*=clamp(1.-N.z+.48*N.y,.16,1.9);
+ #else
+   vec3 coeff=texture2D(transferAtlas,uvShell).rgb;
+   coeff*=coeff;
+ #endif
+ vec3 irr=roomFill*coeff.b*(.85+.22*N.y)+skyRadiance*coeff.r+skyReturn*coeff.g;
+ if(activeBeam>.5&&depth>=0.){
+   vec2 hit=localPos.xy+throughGlass.xy*depth;
+   float u=hit.x+roomSpan.x*.5;
+   float gap=abs(fract(u*bay.y+.5)-.5)*bay.x-cut.x;
+   float rail=abs(hit.y-${glazing.transom})-cut.y;
+   float side=min(u,roomSpan.x-u)-.134;
+   float sill=min(hit.y-cut.z,cut.w-hit.y);
+   float aa=.005+.005*depth;
+   float light=smoothstep(-aa,aa,min(min(gap,rail),min(side,sill)));
+   irr+=beamRadiance*light*max(0.,dot(localSun,N));
+ }
+ irr+=texture2D(lampBounce,floorUV).rgb*(.62-.39*N.y);
+ for(int i=0;i<lampCount;i++){
+   vec3 delta=bulbs[i].xyz-localPos;
+   float d2=dot(delta,delta);
+   vec3 L=delta*inversesqrt(max(d2,.00001));
+   float cone=smoothstep(aim[i].w,tint[i].w,dot(-L,aim[i].xyz));
+   irr+=tint[i].rgb*max(0.,dot(N,L))*cone/(d2+bulbs[i].w);
+ }
+ vec3 V=normalize(vViewPosition);
+ float f=1.-clamp(dot(normal,V),0.,1.);
+ float edge=f*f*f*f*f;
+ vec3 spec=specularZone(inverseTransformDirection(reflect(-V,normal),viewMatrix),finishRough);
+ vec3 F=mix(mix(vec3(.04),diffuseColor.rgb,finishMetal),vec3(1.),edge);
+ vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.91*finishMetal)+spec*F*(1.-.68*finishRough);
+ if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.32*sqrt(edge);
+`
+function uniforms(q,time,walking,lights,weather,old){
+ const {h,local,step,incidence,visible,slope,center}=solar(q,time,weather)
  const origin=walking?new T.Vector2(q.x,q.z):new T.Vector2()
  const cs=walking?Math.cos(q.a):1,sn=walking?Math.sin(q.a):0
- const rotation=new T.Matrix2(cs,-sn,sn,cs)
- const span=new T.Vector2(q.w,q.d)
- const daylightHour={value:time}
- // The GPU receives a fixed set of uniforms, independent of which
- // room the camera occupies. Each surface evaluates only its own lamps.
- const lamps=lights.filter(l=>l.on&&l.b).slice(0,16)
- const bulbs=[],colors=[],aim=[]
- for(let i=0;i<16;i++){
-   const l=lamps[i]
-   bulbs.push(l?new T.Vector4(l.x,l.y+(l.p===5?.23:0)-.1,l.z,l.b*(l.p===5?.0028:.062)):new T.Vector4())
-   colors.push(l?new T.Color('#ffb976').lerp(new T.Color('#c9e6ff'),(l.k-2000)/4500):new T.Color())
-   aim.push(l?new T.Vector3(Math.tan(l.a*Math.PI/180),-1,Math.tan((l.pitch||0)*Math.PI/180)).normalize():new T.Vector3())
+ const span=q.w/(rearPlane(q)?.bays||1)
+ const emit=sources(lights),bulbs=[],aim=[],tint=[]
+ for(let i=0;i<32;i++){
+   const a=emit[i],v=()=>new T.Vector4()
+   bulbs.push(a?v().set(...a.pos,a.radius*a.radius):v())
+   aim.push(a?v().set(...a.dir,a.lo):v())
+   tint.push(a?v().set(...a.rgb.clone().multiplyScalar(a.intensity/210),a.hi):v())
  }
- let indirect
+ const glow=new T.Color(h.sky).multiplyScalar(h.diffuse)
+ const beam=h.sunlight.clone().multiplyScalar(h.direct*.51)
+ const roomFill=new T.Color(.165,.144,.123).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.27:.157))
+ const values={roomOrigin:origin,
+   cut:new T.Vector4(glazing.post/2+.102*Math.abs(step.x),.028+.073*step.y,
+     glazing.sill+.024+.096*step.y,glazing.head-.145*step.y),roomTurn:new T.Matrix2(cs,-sn,sn,cs),
+   chartOrigin:new T.Vector2(...start(index[q.key])),roomSpan:new T.Vector2(q.w,q.d),
+   bay:new T.Vector2(span,1/span),opening:new T.Vector2(center,slope),
+   skyRadiance:glow.clone().multiplyScalar(1.45),beamRadiance:beam,localSun:local,throughGlass:step,
+   skyReturn:glow.clone().multiplyScalar(.96).add(beam.clone().multiplyScalar(Math.max(0,incidence)*1.3)),
+   roomFill,activeBeam:+visible,lampCount:emit.length,
+   bulbs,aim,tint,lampBounce:bounce(q,emit,old?.lampBounce.value)}
+ const out=old||{transferAtlas:field}
+ for(const [k,v] of Object.entries(values)){
+   if(old)out[k].value=v
+   else out[k]={value:v}
+ }
+ return out
+}
+const states=new WeakMap()
+export function daylight(root,q,time,walking=false,lights=[],moving=false,weather=0){
+ const previous=states.get(root)
+ if(previous&&previous.time===time&&previous.lights===lights&&previous.weather===weather)return
+ const u=uniforms(q,time,walking,lights,weather,previous?.u)
+ states.set(root,{u,time,lights,weather})
+ if(previous)return
+ let retained=0
  root.traverse(mesh=>{
    const mat=mesh.material
    if(!mat?.isMeshStandardMaterial)return
-   if(mat.userData.sunHour){
-     mat.userData.sunHour.value=time
-     if(!indirect){
-       indirect=mat.userData.transfer
-       indirect.value.dispose()
-       indirect.value=bounce(q,lamps,bulbs,colors,time,hasGlass)
-     }
-     return
-   }
-   if(!indirect){
-     indirect={value:bounce(q,lamps,bulbs,colors,time,hasGlass)}
-     mat.addEventListener('dispose',()=>indirect.value.dispose())
-   }
-   mat.userData.sunHour=daylightHour
-   mat.userData.transfer=indirect
+   const dynamic=moving||mesh.userData.interiorContents
+   retained++
+   mat.addEventListener('dispose',()=>{if(!--retained)u.lampBounce.value.dispose()})
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-   mat.customProgramCacheKey=()=>key+(walking?'-baked':'-daylit')
+   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')
+   mat.userData.probe=!!dynamic
    mat.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
-     if(walking){
-       // The enclosed rooms already have aperture and luminaire fields.
-       // Avoid a second full PBR evaluation and PCF sun lookup behind the roof.
-       const start=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
-       const end=s.fragmentShader.indexOf('#include <opaque_fragment>',start)
-       if(start!==-1&&end>start)s.fragmentShader=s.fragmentShader.slice(0,start)+`
-         vec3 facingWorld=inverseTransformDirection(normal,viewMatrix);
-         float skyWeight=.5+.5*facingWorld.y;
-         vec3 indirect=mix(vec3(.19,.137,.097),vec3(.43,.48,.54),skyWeight);
-         float factor=sunHour<.5?1.06:sunHour<1.5?1.32:sunHour<2.5?.96:.32;
-         vec3 outgoingLight=diffuseColor.rgb*indirect*factor*(1.-.52*finishMetal);
-       `+s.fragmentShader.slice(end)
-     }
-     Object.assign(s.uniforms,{irradianceMap:indirect,bulbs:{value:bulbs},bulbColor:{value:colors},aim:{value:aim},lampCount:{value:lamps.length},roomOrigin:{value:origin},roomTurn:{value:rotation},
-       roomSpan:{value:span},opening:{value:aperture},sunHour:daylightHour,glazed:{value:+hasGlass}})
-     s.vertexShader='varying vec3 daylightPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
-       #include <project_vertex>
-       #ifdef USE_INSTANCING
-        daylightPos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
-       #else
-        daylightPos=(modelMatrix*vec4(transformed,1.)).xyz;
-       #endif`)
-     s.fragmentShader=`
-       varying vec3 daylightPos;
-       uniform vec4 bulbs[16]; uniform vec3 bulbColor[16],aim[16]; uniform int lampCount;
-       uniform vec2 roomOrigin,roomSpan,opening;
-       uniform mat2 roomTurn;
-       uniform sampler2D irradianceMap;
-       uniform float sunHour,glazed;
-     `+s.fragmentShader.replace('#include <opaque_fragment>',`
-       vec2 floorPos=roomTurn*(daylightPos.xz-roomOrigin);
-       float depth=max(0.,floorPos.y-opening.x-opening.y*floorPos.x);
-       float altitude=sunHour<.5?.52:sunHour<1.5?1.27:.375;
-       float az=sunHour<.5?.49:sunHour<1.5?.15:-.48;
-       float height=daylightPos.y+depth*altitude;
-       float horizontal=floorPos.x+depth*az+roomSpan.x*.5;
-       float grid=roomSpan.x/ceil(roomSpan.x/${glazing.bay});
-       float penumbra=.033+.049*depth;
-       float line=abs(fract(horizontal/grid+.5)-.5)*grid;
-       float light=smoothstep(.03,.055+penumbra,line)*smoothstep(.018,.04+penumbra,abs(height-${glazing.transom}));
-       light*=smoothstep(.4,.46,height)*(1.-smoothstep(2.98,3.08,height));
-       light*=smoothstep(0.,penumbra,min(horizontal,roomSpan.x-horizontal))*glazed;
-       vec3 N=inverseTransformDirection(normal,viewMatrix);
-       vec2 heading=roomTurn*N.xz;
-       float lambert=max(0.,dot(vec3(heading,N.y),normalize(vec3(az,-1.,altitude))));
-       vec3 beam=sunHour<1.5?vec3(1.42,1.22,.93):vec3(1.94,.97,.37);
-       float day=1.-step(2.5,sunHour);
-       float cove=smoothstep(.88,1.,floorPos.x/(roomSpan.x*.5))*exp(-abs(daylightPos.y-2.93)*3.);
-       float perimeter=min(roomSpan.x*.5-abs(floorPos.x),roomSpan.y*.5-abs(floorPos.y));
-       float wallContact=exp(-max(0.,perimeter)*5.)*exp(-max(0.,daylightPos.y)*5.);
-       vec3 transfer=texture2D(irradianceMap,floorPos/roomSpan+.5).rgb;
-       float y=daylightPos.y;
-       float cornice=exp(-abs(3.21-y)*4.8);
-       float edge=exp(-max(0.,perimeter)*3.2);
-       float occlusion=1.-.48*wallContact-.25*edge*cornice;
-       outgoingLight*=.79+.1*day;
-       outgoingLight+=diffuseColor.rgb*transfer*(.53-.42*N.y);
-       // Cove and gallery wall wash. Keep the beam on the actual wall plane.
-       float lateral=max(0.,roomSpan.x*.5+floorPos.x);
-       float wash=exp(-lateral*3.1-abs(y-2.27)*1.48)*(1.-smoothstep(.2,.5,abs(floorPos.y)/roomSpan.y));
-       outgoingLight+=diffuseColor.rgb*vec3(.95,.59,.31)*wash;
-       vec3 reflected=reflect(-normalize(vViewPosition),normal);
-       vec3 R=inverseTransformDirection(reflected,viewMatrix);
-       vec2 Rlocal=roomTurn*R.xz;
-       float sheet=glazed*day*smoothstep(.35,.91,-Rlocal.y)*smoothstep(-.1,.3,R.y);
-       outgoingLight+=vec3(.64,.82,1.)*sheet*(finishMetal*.34+.13*(1.-finishRough));
-       outgoingLight*=occlusion;
-       outgoingLight+=diffuseColor.rgb*(beam*light*lambert*day+.64*glazed*day*exp(-depth*.43)*vec3(.48,.75,1.)+cove*vec3(.84,.47,.21));
-       for(int l=0;l<lampCount;l++){
-         vec3 delta=bulbs[l].xyz-vec3(floorPos.x,daylightPos.y,floorPos.y);
-         float d2=max(.27,dot(delta,delta));
-         vec3 dir=normalize(delta);
-         float cone=smoothstep(.55,.925,dot(-dir,aim[l]));
-         float facingLamp=max(0.,dot(vec3(heading.x,N.y,heading.y),dir));
-         outgoingLight+=bulbColor[l]*diffuseColor.rgb*(bulbs[l].w*cone*facingLamp/(d2+.18));
-       }
-       #include <opaque_fragment>`)
+     Object.assign(s.uniforms,u)
+     const head=(dynamic?'#define MOVEABLE\n':'')+common
+     s.vertexShader=head+s.vertexShader.replace('#include <project_vertex>',vertex)
+     const first=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
+     const last=s.fragmentShader.indexOf('#include <tonemapping_fragment>',first)
+     if(first<0||last<0)throw Error('Room lighting shader changed')
+     s.fragmentShader=head+frag+s.fragmentShader.slice(0,first)+lighting+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
    }
    mat.needsUpdate=true
  })
+ if(!retained)u.lampBounce.value.dispose()
 }

@@ -207,6 +207,7 @@ export function setup(slot){
  const canvas=renderer.domElement
  slot.appendChild(canvas)
  renderer.setClearColor(0,0)
+ renderer.toneMapping=T.NoToneMapping;renderer.toneMappingExposure=1
  renderer.shadowMap.autoUpdate=true
  function release(){
  canvas.remove()

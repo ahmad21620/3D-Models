@@ -1,6 +1,7 @@
 import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
+import {depthShell} from './depthShell'
 import {visibleRooms} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
@@ -11,6 +12,7 @@ import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
 import {VillageInset} from './VillageInset'
 import {makeLens} from './lens'
+import {illuminate} from './solar'
 import {daylight} from './daylight'
 import React,{useEffect,useRef,useState,useLayoutEffect} from 'react'
 import * as T from 'three'
@@ -62,7 +64,7 @@ function shaft(base,lid){
  r.add(new T.Points(glow,wash))
  k.finish();return r
 }
-export function hallway(i,scene,book,time,archive=false){
+export function hallway(i,scene,book,time,archive=false,weather=0){
  const g=new T.Group(),k=kit(g),b=k.box,points=outline(i)
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
@@ -100,9 +102,12 @@ export function hallway(i,scene,book,time,archive=false){
    group.position.set(q.x,0,q.z)
    group.rotation.y=q.a
    const room=sample(q,data.items,true,data.lights)
-   daylight(room,q,time,true,supportedLights(data.lights,data.items))
+   const lamps=lightsArt(data.lights,q,data.items)
+   const live=supportedLights(data.lights,data.items)
+   daylight(room,q,time,true,live,false,weather)
+   daylight(lamps,q,time,true,live,true,weather)
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
-   group.add(room,lightsArt(data.lights,q,data.items))
+   group.add(room,lamps)
    g.add(group)
    const bounds=new T.Box3().setFromObject(group)
    const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
@@ -110,6 +115,11 @@ export function hallway(i,scene,book,time,archive=false){
  }
  const shell=structure(i,book,archive)
  g.userData.shell=shell
+ if(!archive){
+   const depth=depthShell(i)
+   g.userData.walls=depth.userData.walls
+   g.add(depth)
+ }
  g.add(shell)
  return g
 }
@@ -138,9 +148,6 @@ export function Walk({path,go,studio}){
  const district=makeDistrict(renderer,studio.time,ready,path.weather||0)
  pos.trees=district.trees
  scene.fog=new T.FogExp2('#c8c0ae',.008)
- sky.intensity=[1.32,1.78,1.23,.49][studio.time];sun.intensity=[.78,.98,.63,.1][studio.time]
- sky.color.set(['#e9efff','#f4f8ff','#d3e2ff','#98abdf'][studio.time])
- sky.groundColor.set('#c7a582')
  function resize(){
  if(!el.clientWidth||!el.clientHeight)return
  renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt(2073600/(el.clientWidth*el.clientHeight))))
@@ -170,8 +177,10 @@ export function Walk({path,go,studio}){
        levelsInUse.delete(oldest)
      }
      if(levelsInUse.size)sun.shadow=sun.shadow.clone()
-     world=hallway(current,scene,studio.book,studio.time)
+     world=hallway(current,scene,studio.book,studio.time,false,path.weather||0)
      light(45,new V(32,0,20))
+     const h=illuminate(renderer,sun,sky,studio.time,0,path.weather||0)
+     scene.fog.color.set(h.haze)
      entry={world,shadow:sun.shadow}
    }
    levelsInUse.set(i,entry)

@@ -117,7 +117,7 @@ function finishes(material,env){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver; uniform float cloud,rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
@@ -133,13 +133,13 @@ function finishes(material,env){
         float band=smoothstep(.05,.46,reflected.y+.07*fleck.r);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.31,.39),band*.63);
         vec3 skyColor=mix(vec3(.82,.59,.36),vec3(.11,.34,.58),band);
-        float sunSpot=pow(max(0.,dot(reflected,normalize(vec3(-37.,34.,-74.)))),128.);
+        float sunSpot=pow(max(0.,dot(reflected,sunDir)),128.);
         vec2 skyUv=vec2(.26+.72*abs(fract(atan(reflected.z,reflected.x)*.31831+.56)*2.-1.),clamp(.337+reflected.y*.91,.06,.85));
         vec3 landscape=texture2D(horizon,skyUv).rgb;
         float reflectance=.34+.6*pow(1.-abs(dot(eyeDir,siteNormal)),3.);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(landscape,skyColor,.16+.25*cloud),reflectance);
         diffuseColor.rgb+=landscape*.14;
-        diffuseColor.rgb+=vec3(1.,.79,.52)*sunSpot*(1.-cloud);
+        diffuseColor.rgb+=vec3(1.,.79,.52)*sunSpot*beamStrength*(1.-cloud);
       }else{
         diffuseColor.rgb*=.78+.18*fleck.g+.24*fleck.b;
         if(diffuseColor.r>diffuseColor.g*1.35){
@@ -249,6 +249,8 @@ export function facade(root,env){
 }
 
 export function landscape(surface,root,env){
+  env.sunDir??={value:new T.Vector3(-37,34,-74).normalize()}
+  env.beamStrength??={value:1}
   const releaseLeaves=foliageLight(surface,env)
   const {scene,cam,renderer,sun,sky}=surface
   env.grain={value:grainMap()}

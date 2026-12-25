@@ -1,10 +1,11 @@
 import {supportedLights} from './support'
+import {illuminate} from './solar'
 import {daylight} from './daylight'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import * as T from 'three'
 import {setup,V,PI,kit} from './model'
 import {editorVista} from './editorVista'
-import {sample,spots} from './spatial'
+import {sample} from './spatial'
 import {texture,contact} from './finish'
 import {dispose,point,ray} from './Atlas'
 import {object,fixture,inventory} from './objects'
@@ -78,7 +79,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  const room=sample(q,null)
  scene.add(room)
  const shade=contact(room,q,[])
- let current,contents,fixtures,view,illumination,lamps,drag,raf,a=-.61,tilt=.54
+ let current,contents,fixtures,view,lamps,drag,raf,a=-.61,tilt=.54
  function draw(){
  raf=null
  const {data,camera}=now.current
@@ -91,20 +92,17 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  if(current?.time!==data.time){
  view?.dispose()
  view=editorVista(scene,env.renderer,q,data.time,update)
- sky.intensity=[1.32,1.8,1.28,.39][data.time];sun.intensity=q.i===0?0:[.94,1.45,.68,.08][data.time]
- sky.color.set(['#dfebff','#f2f7ff','#d6e5ff','#8194ce'][data.time])
+ illuminate(env.renderer,sun,sky,data.time,q.a)
  }
  if(current?.lights!==data.lights||current?.items!==data.items)shade(data.items,data.lights)
  if(current?.lights!==data.lights||current?.items!==data.items&&data.lights.some(l=>l.p===5)){
  lamps=supportedLights(data.lights,data.items)
- if(illumination){scene.remove(illumination);dispose(illumination)}
  fixtures=hang(lamps)
- illumination=new T.Group();spots(illumination,lamps)
- scene.add(illumination)
  }
- if(q.i!==0&&(current?.time!==data.time||rearrange)){
-   daylight(room,q,data.time)
-   daylight(contents,q,data.time)
+ if(current?.time!==data.time||rearrange||current?.lights!==data.lights){
+   daylight(room,q,data.time,false,lamps)
+   daylight(contents,q,data.time,false,lamps,true)
+   daylight(fixtures,q,data.time,false,lamps,true)
  }
  current=data
  if(camera!==undefined)a=-camera*PI/180

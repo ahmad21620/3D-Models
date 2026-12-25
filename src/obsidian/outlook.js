@@ -47,7 +47,7 @@ export function horizon(scene,env){
  mountains.colorSpace=T.SRGBColorSpace
  const haze=new T.ShaderMaterial({
    depthWrite:false,side:T.BackSide,
-   uniforms:{lightLevel:{value:1},...env,vista:{value:mountains}},
+   uniforms:{sunDir:{value:new T.Vector3(-37,34,-74).normalize()},beamStrength:{value:1},lightLevel:{value:1},...env,vista:{value:mountains}},
    vertexShader:`
     varying vec3 direction;
     void main(){
@@ -57,7 +57,8 @@ export function horizon(scene,env){
    fragmentShader:`
     varying vec3 direction;
     uniform sampler2D vista;
-    uniform float cloud,rain,lightLevel;
+    uniform float cloud,rain,lightLevel,beamStrength;
+    uniform vec3 sunDir;
     void main(){
       vec3 d=normalize(direction);
       float u=atan(d.z,d.x)/6.2831853;
@@ -73,11 +74,12 @@ export function horizon(scene,env){
       sky=mix(sky,vec3(luma),.27);
       float haze=exp(-abs(d.y)*5.);
       sky=mix(sky,vec3(.79,.71,.58),.28*haze);
-      float sun=max(0.,dot(d,normalize(vec3(-.37,.34,-.74))));
-      sky+=vec3(1.,.58,.23)*(6.*pow(sun,890.)+.66*pow(sun,11.));
+      float sun=max(0.,dot(d,sunDir));
+      sky+=beamStrength*vec3(1.,.58,.23)*(6.*pow(sun,890.)+.66*pow(sun,11.));
       vec3 mist=vec3(.29,.37,.45)*(1.-rain*.41);
       sky=mix(sky,mist,.75*cloud);
       gl_FragColor=vec4(sky*lightLevel,1.);
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
  })

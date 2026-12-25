@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {illuminate} from './solar'
 import {village} from './model'
 import {landscape} from './landscape'
 import {horizon} from './outlook'
@@ -22,19 +23,22 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  scene.add(root,sky,sun,sun.target)
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
  if(!includeTower)curtainWall(scene,env,districtPosition,scale,time)
+ const light=illuminate(renderer,sun,sky,time,0,weather)
+ env.sunDir.value.copy(light.dir)
+ env.beamStrength.value=light.direct/3.25
  const skyMesh=horizon(scene,env)
  skyMesh.visible=true
- skyMesh.material.uniforms.lightLevel.value=[.87,1.2,1,.075][time]
+ skyMesh.material.uniforms.lightLevel.value=light.level
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
  let first=true
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
    const frame=world.prepare(0,target.width,target.height,0,view)
-   const light=[.86,1.14,1,.08][time]
-   sun.intensity=light*(3.04-2.19*env.cloud.value-.38*env.rain.value)
-   sky.intensity=light*(1.34+.31*env.cloud.value-.45*env.rain.value)
-   scene.fog.color.set(time===3?0x18283a:weather?0x899eac:0xf2cab0)
+   sun.intensity=light.direct
+   sky.intensity=light.diffuse
+   sun.color.copy(light.sunlight)
+   scene.fog.color.set(weather&&time!==3?0x899eac:light.haze)
    try{
      renderer.shadowMap.needsUpdate=first
      renderer.autoClear=true

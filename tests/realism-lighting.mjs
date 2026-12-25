@@ -1,6 +1,4 @@
-// Diagnostic for the exterior only. The built-in Day and Sunset exterior sun
-// directions currently agree. Change only the directional light before its
-// cached shadow is built, in a Playwright response, never in the app.
+// Force controlled directions in the shared preset before either scene is built.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {chromium} from 'playwright'
@@ -18,11 +16,10 @@ try{
    const result={...light,position:[-37,y,-74],pairs:[]}
    for(let pass=1;pass<=2;pass++){
      const {page,errors}=await loadWalk(browser,1,undefined,async page=>{
-       await page.route(/\/src\/obsidian\/landscape\.js(?:\?.*)?$/,async route=>{
+       await page.route(/\/src\/obsidian\/solar\.js(?:\?.*)?$/,async route=>{
          const response=await route.fetch()
          const source=await response.text()
-         const body=source.replace(/sun\.position\.set\(-37,\s*34,\s*-74\)/,'sun.position.set(-37,'+y+',-74)')
-            .replace(/sun\.color\.copy\(warm\)\.lerp\(cool,\s*c\)/,'sun.color.set(0xffffff)')
+         const body=source.replace(/vector:\s*\[\s*-26,\s*74,\s*40\s*\]/,'vector: [-37,'+y+',-74]').replace(/new T.Color\(h.beam\)/,'new T.Color(0xffffff)')
          assert.notEqual(source,body)
          await route.fulfill({response,body})
        })

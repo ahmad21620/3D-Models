@@ -172,32 +172,33 @@ export function object(k,o,lod=0,clearTop=false){
    const blade=make('l')
    for(let j=0;j<(lod?6:14);j++){
      const a=j*2.399,H0=.73+j*.072
-     const width=.27+.17*Math.sin(a*.41)**2
+     // Fit the layered sprays inside the edit footprint in every rotation.
+       const width=.185+.079*Math.sin(a*.41)**2
      const height=.39+.175*Math.sin(a)**2
      const u=Math.sin(a),v=Math.cos(a)
-     if(lod){bl(leaf('#456238'),u*.23,1.56+j*.124,v*.23,.49,.59,.42);continue}
+     if(lod){bl(leaf('#456238'),u*.119,1.42+j*.105,v*.119,.354,.47,.339);continue}
      cy(bark('#594a33'),u*width*.5,H0+height*.5,v*width*.5,.02,Math.hypot(width,height),.02,a,Math.atan2(width,height))
      for(let i=0;i<16;i++){
        const phase=i*2.4+a,t=.26+.74*i/15
-       const r=.075+.04*Math.cos(i)
+       const r=.032+.012*Math.cos(i)
        blade([leaf('#456238'),leaf('#71843c'),leaf('#364e35'),leaf('#6a8056')][(j+i)%4],
          u*width*t+Math.sin(phase)*r,H0+height*t+.038,v*width*t+Math.cos(phase)*r,
-         .074+.046*Math.sin(phase)**2,.18+.08*Math.cos(i*.47)**2,.097,phase,1.14+.53*Math.cos(i),.31*Math.sin(i))
+         .022+.009*Math.sin(phase)**2,.062+.015*Math.cos(i*.47)**2,.043,phase,1.14+.53*Math.cos(i),.31*Math.sin(i))
      }
    }
  }else{
    // Arc each frond from the shared stem, using the same tagged geometry as the leaves.
    for(let i=0;i<10;i++){
      const a=i*2.39996,u=Math.sin(a),v=Math.cos(a),height=.68+.083*i
-     const reach=.53-i*.034,col=[leaf('#456238'),leaf('#71843c'),leaf('#364e35'),leaf('#6a8056')][i%4]
+     const reach=.234-i*.014,col=[leaf('#456238'),leaf('#71843c'),leaf('#364e35'),leaf('#6a8056')][i%4]
      cy(leaf('#456238'),u*reach*.17,.44+height*.5,v*reach*.17,.014,Math.hypot(height,reach*.34),.014,a,Math.atan(reach*.34/height))
      for(let j=0;j<7;j++){
        const t=j/6,rad=reach*(.34+.64*t),rise=.105*Math.sin(Math.PI*t)-.084*t
        const y=.44+height+rise
-       cy(leaf('#71843c'),u*rad,y,v*rad,.008,reach*.15+.075,.008,a,Math.PI/2-.6*Math.cos(Math.PI*t))
+       cy(leaf('#71843c'),u*rad,y,v*rad,.008,reach*.15+.031,.008,a,Math.PI/2-.6*Math.cos(Math.PI*t))
        for(let sign of [-1,1]){
-         const len=.21-.12*t+.03*Math.sin(i+j)
-         make('l')(col,u*(rad+.031)+sign*v*len*.37,y-.046,v*(rad+.031)-sign*u*len*.37,.036,len,.012,a+sign*1.22,2.1-.29*t)
+         const len=.14-.074*t+.015*Math.sin(i+j)
+         make('l')(col,u*(rad+.012)+sign*v*len*.37,y-.046,v*(rad+.012)-sign*u*len*.37,.029,len,.012,a+sign*1.22,2.1-.29*t)
        }
      }
    }
