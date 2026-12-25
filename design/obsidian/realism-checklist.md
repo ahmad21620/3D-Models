@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 17.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 18.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -134,7 +134,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when it feels like an indoor garden from both stair approaches and from a seat. No mirrored halves, identical pots in a row, ceiling collisions or outdoor gusts indoors.
 
-- [ ] **17 · Roll out room families with exceptions.** Start with North studio `3-0`, a narrow meeting room, the boardroom and a quiet lounge. Set out monitor arms, adjustable supports, cable trays, sockets, task light, acoustics, storage and localized signs of use. Vary density by activity. Use dimensioned alternatives for desk banks, huddle rooms and team sessions. Give parking, bike and service floors their own robust finishes, lighting and equipment. Keep default design changes separate from saved user arrangements and pricing.
+- [x] **17 · Roll out room families with exceptions.** Start with North studio `3-0`, a narrow meeting room, the boardroom and a quiet lounge. Set out monitor arms, adjustable supports, cable trays, sockets, task light, acoustics, storage and localized signs of use. Vary density by activity. Use dimensioned alternatives for desk banks, huddle rooms and team sessions. Give parking, bike and service floors their own robust finishes, lighting and equipment. Keep default design changes separate from saved user arrangements and pricing.
+
+  **Verified** · `0df8c97` · `evidence/realism/17/` · Reviewed all 126 raised entry views on `sheet/all.png` and eight room studies. Each of 1381 default objects passed placement. Three lines through each enclosed doorway passed, including the edge of Meeting 4 shared with the auditorium. Both legacy formats passed save checks. All 253 fixture records, six prices, floor geometry and the total of $246,540 matched the pre-change snapshot.
 
   **Pass** when a contact sheet of all 126 areas shows intentional variation, sensible orientation and no automatic decoration placed in doors or aisles. Inspect repeated rooms side by side. Verify existing projects and all light costs before changing any presets.
 
