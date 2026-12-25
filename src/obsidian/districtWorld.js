@@ -1,5 +1,6 @@
 import {apertureCull,spatialBatches} from './spatialBatches'
 import {approachShadow} from './approachShadow'
+import {attachDepth,hardwareSun} from './hardwareSun'
 import * as T from 'three'
 import {illuminate} from './solar'
 import {village} from './model'
@@ -46,6 +47,10 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    let restore
    try{
      if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)
+     if(first){
+       attachDepth(sun.shadow)
+       hardwareSun(root,sun)
+     }
      renderer.shadowMap.needsUpdate=first
      renderer.autoClear=true
      frame.beforeRender()

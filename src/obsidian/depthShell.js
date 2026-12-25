@@ -48,3 +48,37 @@ export function depthShell(level){
  mesh.renderOrder=-9999
  return mesh
 }
+
+// The same wall, casework and ceiling boxes can overlap several times at
+// the foot of a stair. Share their immutable geometry and instance buffers
+// with an early depth draw. Polygon offset leaves the real skin in front.
+// The other floors have cheaper materials and stay outside this group.
+export function finishDepth(root,depth){
+ const group=new T.Group(),entries=[]
+ const material=new T.MeshBasicMaterial({colorWrite:false,polygonOffset:true,polygonOffsetUnits:2})
+ group.renderOrder=-2
+ root.updateMatrixWorld(true)
+ root.traverse(o=>{
+   if(!o.isInstancedMesh||o.geometry.type!=='BoxGeometry'||!o.geometry.attributes.finishIndex||
+      !o.material.isMeshStandardMaterial||o.material.transparent||!o.material.colorWrite||!o.count)return
+   const proxy=new T.InstancedMesh(o.geometry,material,0)
+   proxy.instanceMatrix=o.instanceMatrix
+   proxy.count=o.count
+   proxy.matrix.copy(o.matrixWorld)
+   proxy.matrixAutoUpdate=false
+   if(!o.boundingSphere)o.computeBoundingSphere()
+   proxy.boundingSphere=o.boundingSphere
+   entries.push({proxy,source:o})
+   group.add(proxy)
+ })
+ depth.add(group)
+ return inside=>{
+   group.visible=inside
+   if(!inside)return
+   for(const {proxy,source} of entries){
+     let p=source
+     while(p&&p.visible)p=p.parent
+     proxy.visible=!p
+   }
+ }
+}

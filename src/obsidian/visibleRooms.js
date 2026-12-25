@@ -1,4 +1,5 @@
 import {local} from './plans'
+import {viewWidth} from './enclosure'
 
 // Between the landing and the exit every ray to another room must pass
 // between the two side returns. Widen the gate past both inner faces.
@@ -15,7 +16,7 @@ export function throughFlight(eye,box){
 // viewer and the jambs. No range test. A viewer crossing the jamb sees both sides.
 export function throughDoor(eye,q,box){
  const [x,z]=local(q,eye.x,eye.z)
- const distance=q.d/2-z
+ const distance=q.d/2-z,half=viewWidth(q)+.04
  if(distance<.22)return true
  const c=Math.cos(q.a),s=Math.sin(q.a)
  let left=false,right=false,front=false
@@ -23,8 +24,8 @@ export function throughDoor(eye,q,box){
    const u=(X-eye.x)*c-(Z-eye.z)*s
    const v=(X-eye.x)*s+(Z-eye.z)*c
    if(v>distance-.22)front=true
-   if(u*distance>=(-1.04-x)*v)left=true
-   if(u*distance<=(1.04-x)*v)right=true
+   if(u*distance>=(-half-x)*v)left=true
+   if(u*distance<=(half-x)*v)right=true
  }
  return front&&left&&right
 }

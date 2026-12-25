@@ -23,7 +23,9 @@ export const shots={
   studio:room('3-0',2,3.8,-1.05,-.13),
   garden:room('2-10',19,27.01,0,-.13),
   diagonal:room('6-16',32.026238568325105,26.918880928475982,3.1767841547444746,-.135),
-  mullions:room('6-16',31.005928053443004,31.511458249895952,4.71,-.25),
+  // The new meeting suite occupies the old viewpoint at z=31.511458.
+  // Keep the grazing heading, 32 cm down the aisle at the same eye height.
+  mullions:room('6-16',31.005928053443004,31.191458249895952,4.71,-.25),
   pier:site(-34.85,25.8,Math.PI+.32,-.17,-.065),
   pool:site(30.42,6.6,-.94,-.21,.22)
 }
@@ -106,7 +108,7 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   // Do not wait on unrelated Vite connections. Load the Walk textures
   // and give their finish-ready events time to redraw the paused view.
   await page.evaluate(async()=>{await document.fonts.ready;
-    await Promise.all(['lake.webp','stone.webp','living.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
+    await Promise.all(['lake.webp','stone.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
   assert.deepEqual(errors,[])
   return {page,errors,loadMs:Math.round(performance.now()-before)}

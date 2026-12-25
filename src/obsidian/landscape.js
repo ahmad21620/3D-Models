@@ -5,6 +5,7 @@ import {meadowMaterial,retainGround} from './turf'
 import {grow} from './sward'
 import {foliageLight,uniforms} from './foliage'
 import {reflections} from './water'
+import {siteGlass} from './siteGlass'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
 import {courtyard} from './scenery'
@@ -140,8 +141,8 @@ function rainfall(scene,env){
 }
 
 // Instance colors distinguish the cooler glazing from warm stone and wood.
-function finishes(material,env){
-  material.customProgramCacheKey=()=> 'village-finish'
+function finishes(material,env,solid){
+  material.customProgramCacheKey=()=>solid?'site-solid':'village-finish'
   material.onBeforeCompile=s=>{
     Object.assign(s.uniforms,env)
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
@@ -152,7 +153,7 @@ function finishes(material,env){
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
       vec3 fleck=texture2D(grain,uvSite*.133).rgb;
-      float glaze=step(diffuseColor.r+.012,diffuseColor.b);
+      float glaze=${solid?'0.':'step(diffuseColor.r+.012,diffuseColor.b)'};
       if(abs(sitePos.y-.10)<.005 && diffuseColor.r>.75){
         vec3 wear=texture2D(grain,sitePos.xz*.61).rgb;
         diffuseColor.rgb*=.32+.59*smoothstep(.22,.62,wear.b*fleck.g+.14)-rain*.21;
@@ -172,7 +173,7 @@ function finishes(material,env){
         diffuseColor.rgb+=vec3(1.,.79,.52)*sunSpot*beamStrength*(1.-cloud);
       }else{
         diffuseColor.rgb*=.78+.18*fleck.g+.24*fleck.b;
-        if(diffuseColor.r>diffuseColor.g*1.35){
+        if(diffuseColor.r>diffuseColor.g*1.58){
           vec3 grainWood=texture2D(grain,uvSite*vec2(.86,.053)).rgb;
           diffuseColor.rgb*=.33+grainWood.g*.78+.51*grainWood.b;
         }
@@ -252,39 +253,21 @@ function lamps(scene,positions,env){
 
 export function facade(root,env){
   env.grain??={value:grainMap()}
-  const rooms=new T.TextureLoader().load('/living.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
-  rooms.colorSpace=T.SRGBColorSpace
-  rooms.anisotropy=4
   env.horizon={value:new T.TextureLoader().load('/lake.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
   const releaseStreet=streetMaps(env)
   env.horizon.value.colorSpace=T.SRGBColorSpace
   root.traverse(m=>{
     if(!m.isMesh)return
-    if(m.name==='kerb'||m.name==='flags'){hardscape(m.material,m.name==='kerb',env);return}
-    if(m.isInstancedMesh&&m.material.isMeshStandardMaterial&&m.name!=='canopy')finishes(m.material,env)
-    if(m.isInstancedMesh&&m.material.isMeshBasicMaterial&&m.geometry.type==='BoxGeometry'){
-      m.material.onBeforeCompile=s=>{
-        s.uniforms.interiors={value:rooms}
-        s.vertexShader='varying vec3 pane; varying vec2 glazing; varying float bay;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\npane=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;glazing=uv;bay=fract(float(gl_InstanceID)*.61803+modelMatrix[3].y*.711);')
-        s.fragmentShader='varying vec3 pane; varying vec2 glazing; varying float bay; uniform sampler2D interiors;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-          #include <color_fragment>
-          vec3 facing=normalize(cross(dFdx(pane),dFdy(pane)));
-          vec3 observer=normalize(cameraPosition-pane);
-          float angle=clamp(dot(observer,facing),.0,1.);
-          vec2 offset=vec2(dot(observer,cross(vec3(0.,1.,0.),facing)),observer.y);
-          vec2 sampleUv=glazing*vec2(.65,.78)+vec2(.04+.25*bay,.11)-offset*.16;
-          vec3 interior=texture2D(interiors,clamp(sampleUv,.02,.98)).rgb;
-          float blind=smoothstep(.72,.74,glazing.y+bay*.29);
-          vec3 drape=vec3(.52,.35,.21)*(.8+.18*cos(glazing.y*175.));
-          vec3 windowColor=mix(.065+interior*1.41,drape,blind)*(.38+.68*bay);
-          vec3 reflected=mix(vec3(.084,.12,.15),vec3(.43,.58,.68),smoothstep(.0,.45,-observer.y));
-          diffuseColor.rgb=mix(windowColor,reflected,.115+.55*pow(1.-angle,3.));
-        `)
-      }
+    if(m.name==='residential-glass'){
+      m.material.dispose()
+      const {x,z}=m.parent.position
+      m.material=siteGlass(env,m.parent.userData.site,x,z)
+      return
     }
+    if(m.name==='kerb'||m.name==='flags'){hardscape(m.material,m.name==='kerb',env);return}
+    if(m.isInstancedMesh&&m.material.isMeshStandardMaterial&&m.name!=='canopy')finishes(m.material,env,m.parent?.userData.site>0||m.parent===root&&!!root.userData.trees)
   })
   return ()=>{
-    rooms.dispose()
     releaseStreet()
     env.horizon.value.dispose()
     env.cover?.value.dispose()
@@ -304,8 +287,21 @@ export function landscape(surface,root,env){
   // Only the two exposed shoreline strips and the pool need a dry-weather
   // reflection. In rain the streets also use the mirror across the district.
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  const exposedWater=[[-54,-3,-48,38],[-48,25,-16,38],[29,2.5,45,5.5]]
-    .map(([x,z,u,v])=>new T.Box3(new T.Vector3(x,-.75,z),new T.Vector3(u,.61,v)))
+  const bay=[[-54,-3,-48,38],[-48,25,-16,38]].map(([x,z,u,v])=>
+    new T.Box3(new T.Vector3(x,-.745,z),new T.Vector3(u,-.735,v)))
+  const pool=new T.Box3(new T.Vector3(29,.6,2.5),new T.Vector3(45,.61,5.5))
+  function seesWater(camera){
+    if(frustum.intersectsBox(pool))return true
+    if(!bay.some(b=>frustum.intersectsBox(b)))return false
+    const {x,y,z}=camera.position
+    if(!camera.isPerspectiveCamera||y<=0||Math.abs(x)>54||Math.abs(z)>38)return true
+    // At ground level, bound all eye rays to the far edges of the lake.
+    // If even their extreme points meet solid land, the bank hides every
+    // water pixel. Keep the mirror active at grazing and above the pier.
+    const minX=(.735*x-y*54)/(y+.735)
+    const maxZ=(.735*z+y*38)/(y+.735)
+    return minX<=-47.98||(minX<=-15.98&&maxZ>=24.98)
+  }
   const mirror=reflections(scene,cam,renderer,env)
   const rain=rainfall(scene,env)
   const releaseFacade=facade(root,env)
@@ -373,7 +369,7 @@ export function landscape(surface,root,env){
       if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
         frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
         for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)
-        if(r>0||exposedWater.some(box=>frustum.intersectsBox(box)))mirror.capture(camera)
+        if(r>0||seesWater(camera))mirror.capture(camera)
         pose.copy(camera.matrixWorld)
         projection.copy(camera.projectionMatrix)
       }

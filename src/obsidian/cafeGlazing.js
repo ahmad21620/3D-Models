@@ -1,0 +1,57 @@
+import * as T from 'three'
+import {plans} from './plans'
+import {cafeScreen} from './enclosure'
+
+// The open centre remains the only passage. Mark the fixed side panes with
+// a pair of overlapping rounded decals and a band of etched diagonal lines.
+export function cafeGlazing(time){
+ const q=plans[1].find(cafeScreen)
+ const mat=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,
+   uniforms:{exposure:{value:[.84,1,.91,.52][time]}},
+   vertexShader:`
+    varying vec2 sheet; varying vec3 observer;
+    void main(){
+      vec4 v=instanceMatrix*vec4(position,1.);
+      sheet=v.xy;
+      observer=cameraPosition-(modelMatrix*v).xyz;
+      gl_Position=projectionMatrix*modelViewMatrix*v;
+    }`,
+   fragmentShader:`
+     varying vec2 sheet; varying vec3 observer;
+     uniform float exposure;
+     float decal(vec2 p,vec2 size,float r){
+       vec2 q=abs(p)-size+r;
+       float d=length(max(q,0.))+min(max(q.x,q.y),0.)-r;
+       float aa=max(.0004,fwidth(d));
+       return 1.-smoothstep(-aa,aa,d);
+     }
+     void main(){
+       vec2 p=sheet;
+       float peak=abs(fract((p.x+.18)/2.86)-.5)*1.46;
+       float h=p.y-peak;
+       float aa=max(.0004,fwidth(h));
+       float stripe=abs(fract(h/.038)-.5)*.038;
+       float etch=clamp(.5+(.006-stripe)/aa,0.,1.)*min(.012/aa,1.)
+         *smoothstep(.24,.26,h)*(1.-smoothstep(.74,.76,h));
+       vec2 a=p-vec2(-1.75,1.63);
+       float copper=decal(a,vec2(.322,.825),.171);
+       float rust=decal(a+vec2(.202,-.081),vec2(.403,.499),.29);
+       float graphic=max(copper,rust);
+       float f=1.-abs(normalize(observer).z);
+       vec3 dye=mix(vec3(.5,.152,.036),vec3(.292,.061,.021),rust);
+       vec3 tint=mix(vec3(.34,.38,.395),dye,graphic);
+       gl_FragColor=vec4(mix(tint,vec3(.88,.812,.724),etch*.81)*exposure,
+         mix(.066+.13*f,.94,graphic)+etch*(.51-.48*graphic));
+       #include <colorspace_fragment>
+     }`
+ })
+ const mesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,2)
+ const w=q.w/2-.138-.908
+ for(let j=0;j<2;j++)mesh.setMatrixAt(j,new T.Matrix4().makeScale(w,2.77,1)
+   .setPosition((j?1:-1)*(.908+w/2),1.473,0))
+ mesh.name='cafe-glass'
+ mesh.position.set(q.x,0,q.z+q.d/2)
+ mesh.computeBoundingSphere()
+ return mesh
+}

@@ -5,6 +5,8 @@ import {plans,world,local,outline,rise} from './plans'
 // suite when the footprint narrows. +z points towards the room's entrance.
 export const glazing={sill:.38,head:3.01,transom:2.4,bay:1.55,post:.072}
 export const entry={level:1,edge:1,centre:22.6,width:3.2,x:42}
+export const cafeScreen=q=>q.key==='1-0'
+export const viewWidth=q=>cafeScreen(q)?q.w/2:1
 const eps=1e-6
 const inside=q=>['gallery','foyer','forum'].includes(q.type)||q.name==='Lounge'
 export const hasWindow=q=>q.i>0&&!q.open&&!inside(q)&&q.type!=='garage'
@@ -196,7 +198,15 @@ export function partition(k,q,H=3.24,cut=false,localSpace=false,shell=false){
    box('#635649',side*(W-.146),.092,(z0+z1)/2,.024,.15,z1-z0)
    if(front){
      const width=W-.9025
-     box('#d5c7b5',side*(W-width*.5),H/2,D,width,H,.103)
+     if(cafeScreen(q)){
+       const x=side*(W-width*.5)
+       box('#776b5e',x,.057,D,width,.096,.134)
+       box('#ae7346',x,H*.94,D,width,H*.12,.16)
+       for(const t of [W-.141,.9025+width*.5]){
+         box('#83776b',side*t,H*.44,D,.052,H*.88,.119)
+         box('#c1b09a',side*t,H*.44,D-.064,.027,H*.88,.011)
+       }
+     }else box('#d5c7b5',side*(W-width*.5),H/2,D,width,H,.103)
      box('#614631',side*.86,H*.44,D,.085,H*.88,.152)
    }
  }

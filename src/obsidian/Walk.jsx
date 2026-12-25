@@ -1,7 +1,8 @@
 import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
-import {depthShell} from './depthShell'
+import {depthShell,finishDepth} from './depthShell'
+import {attachDepth,hardwareSun} from './hardwareSun'
 import {spatialBatches} from './spatialBatches'
 import {seeSite,showShell,storeyBounds} from './visibility'
 import {visibleRooms} from './visibleRooms'
@@ -9,7 +10,8 @@ import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
 import {eyeHeight} from './site'
-import {rearPlane,hasWindow} from './enclosure'
+import {rearPlane,hasWindow,viewWidth} from './enclosure'
+import {cafeGlazing} from './cafeGlazing'
 import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
 import {VillageInset} from './VillageInset'
@@ -67,7 +69,7 @@ function shaft(base,lid){
  k.finish();return r
 }
 export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
- const g=new T.Group(),k=kit(g),b=k.box,points=outline(i)
+ const g=new T.Group(),k=kit(g),b=k.box,points=outline(i),skins=[]
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
  if(h?i<6:i>0)s.holes.push(...stairOpenings())
@@ -76,7 +78,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  // The structural skins sit behind the finish layer. Draw last so the
  // depth test rejects covered areas before the expensive lighting shader.
  floor.renderOrder=10
- floor.position.y=h;floor.receiveShadow=true;g.add(floor)
+ floor.position.y=h;floor.receiveShadow=true;g.add(floor);skins.push(floor)
  }
  concourse(g,k,i)
  for(const x of cores){
@@ -137,12 +139,22 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    const contents=room.children.filter(m=>m.userData.interiorContents)
    for(const mesh of contents)mesh.userData.walkBounds=new T.Box3().setFromObject(mesh)
    const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
-   g.userData.rooms.push({q,room,group,bounds,contents,door:aperture(1,q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
+   g.userData.rooms.push({q,room,group,bounds,contents,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
  }
  const shell=i&&sharedShell||structure(i,book,archive)
  g.userData.shell=shell
  if(!archive){
    const depth=depthShell(i)
+   // Prime depth with the *same* slab triangles, including the openings.
+   // The shaded floor still draws last, behind the architectural finishes.
+   const skin=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
+   for(const f of skins){
+     const m=new T.Mesh(f.geometry,skin)
+     m.position.copy(f.position)
+     m.renderOrder=-9998
+     depth.add(m)
+   }
+   g.userData.prime=finishDepth(g,depth)
    g.userData.walls=depth.userData.walls
    g.add(depth)
  }
@@ -161,11 +173,13 @@ export function Walk({path,go,studio}){
  useLayoutEffect(()=>{
  const el=ref.current
  let surface
- try{surface=setup(el)}catch{fail(true);return}
+ try{surface=setup(el,true)}catch{fail(true);return}
  const {scene,renderer,sky,sun,light}=surface
  const camera=new T.PerspectiveCamera(73,1,.105,1000),keys=new Set(),pos=p.current
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
  const lens=makeLens(renderer,true)
+ const glassPass=new T.Scene(),cafeGlass=cafeGlazing(studio.time)
+ glassPass.add(cafeGlass)
  const crop=portalScissor()
  let windowVisible=false,lastRoom,lastStatus,lastSide
  const frustum=new T.Frustum(),vp=new T.Matrix4(),exitBounds=new T.Box3()
@@ -201,6 +215,7 @@ export function Walk({path,go,studio}){
    }else{
      if(levelsInUse.size)sun.shadow=sun.shadow.clone()
      world=hallway(current,scene,studio.book,studio.time,false,path.weather||0,shell)
+     hardwareSun(world,sun)
      if(!i)storeyBounds(world.userData.shell)
      entry={world,shadow:sun.shadow}
      levelsInUse.set(i,entry)
@@ -216,6 +231,7 @@ export function Walk({path,go,studio}){
    }
    scene.updateMatrixWorld(true)
    renderer.shadowMap.needsUpdate=!sun.shadow.map
+   attachDepth(sun.shadow)
  }
  function prepareWalk(){
    light(45,new V(32,0,20))
@@ -272,6 +288,7 @@ export function Walk({path,go,studio}){
  const sealed=(hiddenExit||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
  showShell(world.userData.shell,frustum,sealed,renderer.shadowMap.needsUpdate)
  visibleRooms(world,pos,frustum,q,enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
+ world.userData.prime(!pos.outside)
  if(current>0)gather(vp,renderer.shadowMap.needsUpdate)
  lens.draw(scene,camera,true,0,target=>{
    if(current===0||!seesDistrict)return
@@ -287,6 +304,17 @@ export function Walk({path,go,studio}){
      target.scissor.set(0,0,target.width,target.height)
    }
  })
+ // Composite the interior decals over the live district with its depth
+ // still bound. A window seen through the cafe must not overwrite the film.
+ if(current>0&&!sealed){
+   cafeGlass.position.y=rise[1]-rise[current]
+   cafeGlass.updateMatrixWorld()
+   if(frustum.intersectsObject(cafeGlass)){
+     const clear=renderer.autoClear
+     renderer.autoClear=false
+     try{renderer.render(glassPass,camera)}finally{renderer.autoClear=clear}
+   }
+ }
  ref.currentMap?.setAttribute('transform','translate('+pos.x+' '+pos.z+')');if(dial.current)dial.current.style.transform='rotate('+(-pos.a)+'rad)'
  }
  {
@@ -314,7 +342,7 @@ export function Walk({path,go,studio}){
  }
  const animate=!path.paused&&!reduced.matches&&!document.hidden
  if(animate)elapsed+=dt
- if(side||forward||turn||tilt||dirty||animate&&(pos.outside||windowVisible)&&time-lastOutside>48){
+ if(side||forward||turn||tilt||dirty||animate&&(pos.outside||windowVisible)&&time-lastOutside>=30){
    render();lastOutside=time
  }
  raf=requestAnimationFrame(tick)
@@ -328,7 +356,7 @@ export function Walk({path,go,studio}){
  const ro=new ResizeObserver(resize);ro.observe(el);resize();prepareWalk();render();raf=requestAnimationFrame(tick)
 
  return ()=>{
-   district.dispose();lens.dispose()
+   district.dispose();lens.dispose();dispose(glassPass)
    if(world)scene.remove(world)
    for(const entry of levelsInUse.values())retire(entry)
    levelsInUse.clear()

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {scale,districtPosition} from './site'
 import {rise,outline} from './plans'
+import {attachDepth} from './hardwareSun'
 
 // Walk draws the building and landscape in different coordinate systems.
 // Bake the building envelope into the local landscape shadow in site units.
@@ -30,6 +31,7 @@ function envelope(){
 export function approachShadow(renderer,scene,root,sun,dir){
  const local=sun.shadow.clone()
  local.mapSize.set(1024,1024)
+ attachDepth(local)
  Object.assign(local.camera,{left:-12,right:12,bottom:-12,top:12,near:.25,far:144})
  local.camera.updateProjectionMatrix()
  const source={value:null}
@@ -74,7 +76,7 @@ export function approachShadow(renderer,scene,root,sun,dir){
    renderer.setRenderTarget(scratch)
    renderer.shadowMap.needsUpdate=true
    renderer.render(scene,away)
-   source.value=local.map.texture
+   source.value=local.map.depthTexture
  }finally{
    renderer.setRenderTarget(target)
    scratch.dispose()

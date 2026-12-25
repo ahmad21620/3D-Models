@@ -1,6 +1,7 @@
 import {liftCeiling} from './arrival'
 import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
+import {cafeScreen} from './enclosure'
 import {mobile,gardenFrame,corridorPanels} from './gallery'
 import {gold,ink,white,tones} from './objects'
 
@@ -213,7 +214,7 @@ export function joinery(k,q,walk,rear=-q.d/2){
  const midZ=(rear+D)/2,spanZ=D-rear
  const service=['garage','bike','service'].includes(q.type)
  if(walk){
-   if(q.type!=='garage'){portal(k,q);corridorPanels(k,q)}
+   if(q.type!=='garage'&&!cafeScreen(q)){portal(k,q);corridorPanels(k,q)}
    const offset=(rear+D)/2
    const soffit={box:(c,x,y,z,...args)=>k.box(c,x,y,z+offset,...args),cyl:(c,x,y,z,...args)=>k.cyl(c,x,y,z+offset,...args)}
    if(q.type==='cafe'){

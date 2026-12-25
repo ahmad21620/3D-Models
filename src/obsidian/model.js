@@ -7,6 +7,7 @@ import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
 export {footprint}
 import {landscape,terrace} from './scenery'
+import {residence} from './residence'
 import * as T from 'three'
 import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -198,23 +199,10 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  site.scale.setScalar(villageScale);box('#d8cbb1',(apron.west+apron.east)/2,(datum-.001*villageScale)/2,z,apron.east-apron.west,datum-.001*villageScale,28);return}
  box(pave,x,.11,z,23,.22,17)
  const a=kit(site),wall=i===1?'#805237':i===2?'#be764e':'#f1e1ca'
- for(let j=0;j<2;j++){
- const X=j?4:-4,Z=j?1:-2,H=j?4:6.4
- a.box(wall,X,H/2,Z,8,H,9)
- a.box(i===2?'#984932':dark,X,H+.28,Z,9.3,.56,10.5)
- a.box(trim,X,H-.08,Z,9.1,.18,10.4)
- for(let k=-3;k<=3;k+=1.5){
- a.box(k<0?'!#ffd797':'#47585a',X+k,1.75,Z+4.55,1.35,3.35,.2)
- a.box(dark,X+k-.72,1.75,Z+4.7,.13,3.5,.23)
- if(!j)a.box('#405157',X+k,4.95,Z+4.56,1.26,1.85,.2)
- a.box('#455354',X+4.05,1.75,Z+k,.2,3.25,1.33)
- }
- a.box(trim,X,3.68,Z+5,9,.22,2.4)
- for(let k=0;k<14;k++)a.box(wood,X-4+k*.62,3.9,Z+5.4,.14,.23,3)
- }
+ residence(a,site,i,wall,trim,dark)
  a.box('#875c43',-6,5,-4,1.3,6,1.3)
  if(i===3){a.box('#f8eaca',0,.12,7,17,.32,3.8);a.box('#4e9991',0,.29,7,16,.09,3)}
- if(i===1)for(let j=0;j<18;j++)a.box(wood,-8+j*.9,.2,5,.88,.25,3)
+ if(i===1)for(let j=0;j<18;j++)a.box(wood,-8+j*.9,-.092,5,.88,.128,3)
  terrace(a,i)
  a.finish()
  })
@@ -222,10 +210,13 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
 }
 // Reuse the primary context across changes of scale. Side-by-side previews
 // acquire private contexts and release them when the comparison closes.
-let spare
-export function setup(slot){
- const renderer=spare||new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
- spare=null
+// Editor export needs a retained drawing buffer. Walk always redraws
+// synchronously and can return each completed buffer to the compositor.
+const spares=[null,null]
+export function setup(slot,walk=false){
+ const index=Number(walk)
+ const renderer=spares[index]||new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:!walk})
+ spares[index]=null
  const canvas=renderer.domElement
  slot.appendChild(canvas)
  renderer.setClearColor(0,0)
@@ -234,7 +225,7 @@ export function setup(slot){
  function release(){
  canvas.remove()
  renderer.renderLists.dispose()
- if(!spare&&!renderer.getContext().isContextLost())spare=renderer
+ if(!spares[index]&&!renderer.getContext().isContextLost())spares[index]=renderer
  else {renderer.dispose();renderer.forceContextLoss()}
  }
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
