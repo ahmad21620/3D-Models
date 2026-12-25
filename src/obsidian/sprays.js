@@ -11,7 +11,7 @@ function sprite(grass,rand){
    ctx.fillStyle=rand()<.5?'#b8b287':'#ffffff'
    ctx.beginPath()
    ctx.moveTo(x,256)
-   ctx.lineTo(x+(rand()-.5)*95,y)
+   ctx.quadraticCurveTo(x,y+47,x+(rand()-.5)*92,y)
    ctx.lineTo(x+3+rand()*4,256)
    ctx.fill()
   }
@@ -40,6 +40,19 @@ function sprite(grass,rand){
  return map
 }
 
+// Keep visible tree detail constant. Group nearby instances for Three's
+// frustum rejection, padding bounds for the maximum wind displacement.
+export function plantCells(rows,position){
+ const cells=new Map()
+ for(const row of rows){
+   const [x,z]=position(row)
+   const key=Math.floor((x+54)/22)+Math.floor((z+38)/20)*10
+   if(!cells.has(key))cells.set(key,[])
+   cells.get(key).push(row)
+ }
+ return cells.values()
+}
+
 export function leafyEdges(root,parts,env){
  if(typeof document==='undefined')return
  let seed=547
@@ -52,11 +65,13 @@ export function leafyEdges(root,parts,env){
    s.uniforms.storm=env.rain
    s.vertexShader='uniform float swayTime,storm;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
      vec3 center=instanceMatrix[3].xyz;
-     transformed.x+=sin(swayTime*1.52+dot(center.xz,vec2(.34,.18)))*uv.y*(.036+.052*storm);`)
+     transformed.x+=sin(swayTime*1.52+dot(center.xz,vec2(.34,.18)))*uv.y*(.019+.036*storm);`)
   }
-  const mesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,instances.length)
+  const geometry=new T.PlaneGeometry()
+  for(const cell of plantCells(instances,([x,,z])=>[x,z])){
+  const mesh=new T.InstancedMesh(geometry,mat,cell.length)
   mesh.receiveShadow=true
-  instances.forEach(([x,y,z,w,h,color],i)=>{
+  cell.forEach(([x,y,z,w,h,color],i)=>{
    matrix.position.set(x,y,z)
    matrix.rotation.set(grass?.11:rnd()*1.7-.85,rnd()*6.28,grass?.07:rnd()*1.8-.9)
    matrix.scale.set(w,h,1)
@@ -65,14 +80,18 @@ export function leafyEdges(root,parts,env){
    mesh.setColorAt(i,color)
   })
   mesh.name=grass?'verge':'sprays'
+  mesh.computeBoundingSphere()
+  mesh.boundingSphere.radius+=.35
   root.add(mesh)
+  }
  }
  const branches=[],verge=[]
  for(const [m,color] of parts){
   const p=new T.Vector3().setFromMatrixPosition(m),size=new T.Vector3().setFromMatrixScale(m)
-  for(let i=0;i<17;i++){
+  const count=size.y<.53?9:17
+  for(let i=0;i<count;i++){
    const a=i*2.4+p.x
-   const y=(i+.5)/17-.5
+   const y=(i+.5)/count-.5
    const radius=Math.sqrt(.25-y*y)*(.6+rnd()*.33)
    const scale=.57+rnd()*.29
    branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color.clone().multiplyScalar(1.05+y*.8)])
@@ -94,6 +113,20 @@ export function leafyEdges(root,parts,env){
      const h=.34+rnd()*.98,r=.63+rnd()*.47
      verge.push([x+i*dx-r*dz,-.76+h*.42,z+i*dz+r*dx,.48,h,new T.Color('#89994c').multiplyScalar(.4+rnd()*.75)])
    }
+ }
+
+ // Small hummocks, rather than a straight uniform hedge beside the asphalt.
+ for(const [x,z,len,across] of [[-47,-30.75,97,true],[19.25,12,24,false],[24.8,13,22,false]]){
+  for(let i=0;i<len;i+=.57){
+   const X=x+(across?i:0),Z=z+(across?0:i)
+   if(Math.abs(X-22)<2.8||Math.abs(X+19)<2.8)continue
+   const c=new T.Color(rnd()<.6?'#5c712e':'#bf9c5e')
+   const h=.14+.25*rnd()
+   for(let j=0;j<4;j++){
+    const t=h*(.68+rnd()*.79)
+    verge.push([X+rnd()*.44-.22,t*.44,Z+rnd()*.44-.22,.34,t,c])
+   }
+  }
  }
  batch(false,branches)
  batch(true,verge)

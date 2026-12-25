@@ -54,7 +54,7 @@ export function daylight(root,q,time,walking=false,lights=[]){
        float height=daylightPos.y+depth*altitude;
        float horizontal=floorPos.x+depth*az+roomSpan.x*.5;
        float grid=roomSpan.x/ceil(roomSpan.x/1.55);
-       float penumbra=.016+.0075*depth;
+       float penumbra=.026+.035*depth;
        float line=abs(fract(horizontal/grid+.5)-.5)*grid;
        float light=smoothstep(.03,.055+penumbra,line)*smoothstep(.018,.04+penumbra,abs(height-2.398));
        light*=smoothstep(.4,.46,height)*(1.-smoothstep(2.98,3.08,height));
@@ -65,7 +65,10 @@ export function daylight(root,q,time,walking=false,lights=[]){
        vec3 beam=sunHour<1.5?vec3(1.42,1.22,.93):vec3(1.94,.97,.37);
        float day=1.-step(2.5,sunHour);
        float cove=smoothstep(.88,1.,floorPos.x/(roomSpan.x*.5))*exp(-abs(daylightPos.y-2.93)*3.);
-       outgoingLight+=diffuseColor.rgb*(beam*light*lambert*day+.42*glazed*day*exp(-depth*.56)*vec3(.55,.78,1.)+cove*vec3(.84,.47,.21));
+       float perimeter=min(roomSpan.x*.5-abs(floorPos.x),roomSpan.y*.5-abs(floorPos.y));
+       float wallContact=exp(-max(0.,perimeter)*5.)*exp(-max(0.,daylightPos.y)*5.);
+       outgoingLight*=1.-.43*wallContact;
+       outgoingLight+=diffuseColor.rgb*(beam*light*lambert*day+.64*glazed*day*exp(-depth*.43)*vec3(.48,.75,1.)+cove*vec3(.84,.47,.21));
        for(int l=0;l<lampCount;l++){
          vec3 delta=bulbs[l].xyz-vec3(floorPos.x,daylightPos.y,floorPos.y);
          float d2=max(.27,dot(delta,delta));

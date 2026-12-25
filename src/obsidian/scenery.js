@@ -1,4 +1,4 @@
-import {leafyEdges} from './sprays'
+import {leafyEdges,plantCells} from './sprays'
 import * as T from 'three'
 
 // One geometry for foliage, from small groundcover to the tips of the cypresses.
@@ -50,11 +50,39 @@ function foliage(root, env, rnd){
   parts.push([tmp.matrix.clone(),new T.Color(tint).multiplyScalar(.82+rnd()*.35)])
  }
  function finish(){
-  const leaves=new T.InstancedMesh(geometry,material,parts.length)
-  parts.forEach(([matrix,c],i)=>{leaves.setMatrixAt(i,matrix.clone().scale(new T.Vector3(.58,.65,.58)));leaves.setColorAt(i,c.clone().multiplyScalar(.46))})
+  for(const cell of plantCells(parts,([m])=>[m.elements[12],m.elements[14]])){
+  const leaves=new T.InstancedMesh(geometry,material,cell.length)
+  cell.forEach(([matrix,c],i)=>{leaves.setMatrixAt(i,matrix.clone().scale(new T.Vector3(.58,.65,.58)));leaves.setColorAt(i,c.clone().multiplyScalar(.46))})
   leaves.name='canopy'
   leaves.receiveShadow=leaves.castShadow=true
+  leaves.computeBoundingSphere()
+  leaves.boundingSphere.radius+=.5
   root.add(leaves)
+  }
+  // Project the same crowns onto a small static canopy cover map. This
+  // supplements the directional shadows with soft occlusion under the trees.
+  if(typeof document!=='undefined'){
+    const c=document.createElement('canvas')
+    c.width=864;c.height=608
+    const ctx=c.getContext('2d')
+    ctx.fillStyle='black';ctx.fillRect(0,0,c.width,c.height)
+    ctx.setTransform(8,0,0,8,432,304)
+    const size=new T.Vector3()
+    for(const [m] of parts){
+      const x=m.elements[12],h=m.elements[13],z=m.elements[14]
+      if(h<1.38)continue
+      size.setFromMatrixScale(m)
+      const radius=Math.max(size.x,size.z)*1.12
+      const shadow=ctx.createRadialGradient(x,z,0,x,z,radius)
+      shadow.addColorStop(0,'rgba(255,255,255,.52)')
+      shadow.addColorStop(1,'rgba(255,255,255,0)')
+      ctx.fillStyle=shadow
+      ctx.fillRect(x-radius,z-radius,2*radius,2*radius)
+    }
+    const cover=new T.CanvasTexture(c)
+    cover.flipY=false
+    env.cover={value:cover}
+  }
   leafyEdges(root,parts,env)
  }
  return {tuft,finish}
@@ -162,25 +190,101 @@ export function landscape(root,env,kit){
  for(const [x,z] of [[-40,1],[-34,1],[-28,1],[-5,35],[1,35],[7,35],[30,-15],[36,-15],[42,-15]]){
   tree(x,z,4.2+rnd()*.8)
  }
- // Low planting below the cantilever. Keep a clear axis to the east door.
- for(const [x,z,r] of courtyard){
-   root.userData.trees.push([x,z,r])
-   cyl('#423b34',x,.31,z,r*1.72,.1,r*1.72)
-   cyl('#aa9c88',x,.49,z,r*2,.32,r*2)
-   cyl('#6c5034',x,.66,z,r*1.83,.03,r*1.83)
-   for(let j=0;j<13;j++){
-     const a=j*2.4,s=r*(.45+rnd()*.31)
-     tuft(pick(woods),x+Math.cos(a)*s,.78,z+Math.sin(a)*s,.45,.28+rnd()*.26,.4)
-   }
-   for(let j=-1;j<=1;j++){
-     const h=1.5+r*.94+j*.18
-     cyl('#574332',x+j*.16,.67+h*.5,z,.063,h,.063,0,0,-j*.15)
-     for(let i=0;i<7;i++){
-       const a=i*2.4+j,s=r*(.24+rnd()*.55)
-       tuft(pick(['#748537','#7f903a','#a7a952','#4e6529']),x+j*.29+Math.cos(a)*s,h+.24+rnd()*.7,z+Math.sin(a)*s,.81,.9,.76)
-     }
-   }
+ // Tapered, jointed boughs share a six-sided section and one draw call.
+ const limbs=[],up=new T.Vector3(0,1,0)
+ function limb(start,end,radius){
+  const axis=end.clone().sub(start)
+  const matrix=new T.Matrix4().compose(start.clone().lerp(end,.5),
+   new T.Quaternion().setFromUnitVectors(up,axis.clone().normalize()),
+   new T.Vector3(radius,axis.length()*1.04,radius))
+  limbs.push(matrix)
  }
+ // Lean into the light above the curb. Keep stems on the verge and branches
+ // above pedestrian height, even at their lowest point.
+ function arch(x,z,dx,dz,h){
+  if(root.userData.trees.some(([X,Z])=>Math.hypot(X-x,Z-z)<1.15))return
+  root.userData.trees.push([x,z,.21])
+  const base=new T.Vector3(x,-.04,z)
+  const fork=new T.Vector3(x+.35*dx,1.84,z+.35*dz)
+  const stem=new T.Vector3(x+dx*.79,h*.57,z+dz*.79)
+  limb(base,fork,.21)
+  limb(fork,stem,.19)
+  const leaves=pick(['#728736','#47662c','#6d7735','#466332'])
+  for(let i=0;i<6;i++){
+   const angle=i*2.39+x+z*.37,across=Math.sin(angle)*2.1
+   const reach=1.96+Math.cos(angle)*1.58
+   const tip=new T.Vector3(x+reach*dx-dz*across,h*(.63+i*.058),z+reach*dz+dx*across)
+   const start=i<3?fork.clone().lerp(stem,i*.18):stem
+   const elbow=start.clone().lerp(tip,.51)
+   elbow.y+=rnd()*.54
+   limb(start,elbow,.134)
+   const twig=elbow.clone().lerp(tip,.52)
+   twig.x+=Math.cos(angle)*.31
+   twig.z+=Math.sin(angle)*.29
+   limb(elbow,twig,.083)
+   limb(twig,tip,.055)
+   const offshoot=tip.clone().add(new T.Vector3(-.6*Math.sin(angle),-.21,.56*Math.cos(angle)))
+   limb(twig,offshoot,.037)
+   for(let j=0;j<3;j++){
+    const a=angle+j*2.09
+    const width=1.55+rnd()*.97
+    tuft(j===1?'#647e39':leaves,tip.x+.57*Math.sin(a),tip.y+.22*j,
+     tip.z+.58*Math.cos(a),width,1.3+rnd()*.67,width*.89)
+   }
+  }
+  for(let i=0;i<7;i++){
+   const a=i*2.4
+   ball(pick(stone),x+.54*Math.cos(a),.052,z+.54*Math.sin(a),.23+rnd()*.47,.35,.47,a,.21)
+   tuft(pick(['#404d22','#596532','#879543']),x+.74*Math.cos(a),.31,z+.74*Math.sin(a),.76,.62+rnd()*.42,.75)
+  }
+ }
+ for(const x of [-14,-6,2,9,16,27,34,41])arch(x,-30.83,0,1,5.9+rnd()*2.2)
+ for(const z of [14.2,21,28.2,34])arch(19.2,z,1,0,5.4+rnd()*1.76)
+ for(const z of [16.7,24,32])arch(24.86,z,-1,0,6.2+rnd()*1.55)
+ // Small asymmetric multi-stem olive trees alternate with flowering beds.
+ // All planting stays inside the same collision volumes as its stone base.
+ for(const [index,[x,z,r]] of courtyard.entries()){
+  root.userData.trees.push([x,z,r])
+  const bronze=index<2?'#605047':'#ac947a'
+  cyl('#342d26',x,.305,z,r*1.68,.09,r*1.68)
+  cyl(bronze,x,.485,z,r*1.94,.29,r*1.94)
+  cyl('#c6ab83',x,.637,z,r*2,.039,r*2)
+  cyl('#3b2c21',x,.665,z,r*1.85,.024,r*1.85)
+  for(let k=0;k<36;k++){
+   const a=k*Math.PI/18
+   box(index<2?'#987a5c':'#d5bb95',x+r*.967*Math.cos(a),.48,z+r*.967*Math.sin(a),.024,.265,.042,-a)
+  }
+  for(let j=0;j<17;j++){
+   const a=j*2.4,s=r*(.41+rnd()*.36),X=x+Math.cos(a)*s,Z=z+Math.sin(a)*s
+   const h=.14+rnd()*.32
+   tuft(pick(['#56764b','#798c59','#4b5c29','#89a070']),X,.72+h*.4,Z,.31,h,.28)
+   if(j%3===0){
+    const stalk=.31+rnd()*.23
+    limb(new T.Vector3(X,.66,Z),new T.Vector3(X+.04,.66+stalk,Z),.009)
+    tuft(index%2?'#d8a09d':'#e6dbc5',X+.04,.66+stalk,Z,.14,.18,.13)
+   }
+  }
+  const base=new T.Vector3(x,.66,z)
+  const knot=new T.Vector3(x+.065,1.1,z-.025)
+  limb(base,knot,.087)
+  for(let j=0;j<5;j++){
+   const a=j*2.4+index
+   const bend=new T.Vector3(x+r*.36*Math.cos(a),1.25+j*.065,z+r*.36*Math.sin(a))
+   const tip=new T.Vector3(x+r*.66*Math.cos(a+.24),1.56+j*.19+rnd()*.21,z+r*.66*Math.sin(a+.24))
+   limb(knot,bend,.046)
+   limb(bend,tip,.029)
+   for(let i=0;i<4;i++){
+    const b=a+i*2.4
+    tuft(pick(index===3?['#8d4232','#b4663f']:['#68804a','#869952','#bbc07a','#496837']),
+     tip.x+.23*Math.cos(b),tip.y+.085*i,tip.z+.23*Math.sin(b),.67,.53,.63)
+   }
+  }
+ }
+ for(const z of [-17,-10.7,-3.15,3.8])arch(24.86,z,-1,0,5.25+rnd()*1.04)
+ const bark=new T.InstancedMesh(new T.CylinderGeometry(.63,1,1,6),new T.MeshStandardMaterial({color:'#594032',roughness:1}),limbs.length)
+ limbs.forEach((m,i)=>bark.setMatrixAt(i,m))
+ bark.castShadow=bark.receiveShadow=true
+ root.add(bark)
  return {tree,finish:canopy.finish}
 }
 

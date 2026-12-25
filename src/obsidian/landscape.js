@@ -34,7 +34,7 @@ function groundMaterial(road,env,mirror){
       #include <project_vertex>
       groundPos=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader=`
-      uniform sampler2D grain,reflectTex;
+      uniform sampler2D grain,reflectTex,cover;
       uniform mat4 mirrorVP;
       uniform float rain,time,cloud;
       varying vec3 groundPos;
@@ -52,7 +52,13 @@ function groundMaterial(road,env,mirror){
         float grit=.39+.56*chips.b+.52*chips.g-.29*crack;
         float canopyMask=texture2D(grain,p*.014).g;
         float dapples=smoothstep(.22,.62,canopyMask*.68+n.g*.22+fine.r*.10);
-        grit*=mix(.48,1.,dapples);
+        float canopy=texture2D(cover,p/vec2(108.,76.)+.5).r;
+        float gaps=smoothstep(.42,.64,.41*n.g+.37*fine.r+.22*chips.g);
+        grit*=mix(.63,1.,dapples)*mix(1.,.28+.59*gaps,canopy*(1.-cloud*.7));
+        vec2 patchUV=vec2(p.x+p.y*.04,p.y-p.x*.04);
+        vec2 edgeDist=abs(fract(patchUV*vec2(.17,.37))-.5);
+        float repair=smoothstep(.62,.67,texture2D(grain,floor(patchUV*vec2(.17,.37))*.061).g);
+        grit*=1.-repair*(.19+.23*smoothstep(.47,.5,max(edgeDist.x,edgeDist.y)));
         float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
         diffuseColor.rgb=vec3(.048,.052,.059)*(.67+.13*fine.g+.34*fine.b+.18*n.r)*grit*(.76+.24*wear)*(1.-puddle*.54);
       `:`
@@ -66,6 +72,8 @@ function groundMaterial(road,env,mirror){
       vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=texture2D(reflectTex,uvWet+.008*(fine.rg-.5));
+      float skySheen=pow(1.-clamp(normalize(cameraPosition-groundPos).y,0.,1.),4.);
+      outgoingLight+=vec3(.012,.019,.027)*skySheen*(.4+fine.g)*(1.-canopy*.74);
       outgoingLight=mix(outgoingLight,wet.rgb+vec3(.31,.41,.5)*(1.-wet.a),puddle*.32);
       #include <opaque_fragment>`)
   }
@@ -107,7 +115,7 @@ function finishes(material,env){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon; uniform float cloud,rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver; uniform float cloud,rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
@@ -137,14 +145,29 @@ function finishes(material,env){
           diffuseColor.rgb*=.33+grainWood.g*.78+.51*grainWood.b;
         }
         if(abs(siteNormal.y)>.95 && sitePos.y<.3 && diffuseColor.r>.49){
-          vec2 seam=abs(fract(sitePos.xz*.78)-.5);
+          vec2 course=sitePos.xz*vec2(1.05,1.95);
+          course.x+=.5*mod(floor(course.y),2.);
+          vec2 seam=abs(fract(course)-.5);
+          float variation=texture2D(grain,floor(course)*.057).r;
+          vec3 mineral=texture2D(paver,sitePos.xz*vec2(.79,1.26)+variation*.6).rgb;
+          vec2 aa=max(fwidth(sitePos.xz)*vec2(1.05,1.95),vec2(.002));
+          vec2 joint=smoothstep(.494-aa*.5,.498+aa*.5,seam);
+          diffuseColor.rgb*=mix(vec3(.39,.42,.46),vec3(1.08),min(vec3(1.),mineral*1.04))*(.75+variation*.35);
+          diffuseColor.rgb*=1.-.55*max(joint.x,joint.y)/(1.+max(aa.x,aa.y)*16.);
           if(abs(sitePos.y-.265)<.002){
             vec2 floorXZ=(sitePos.xz-vec2(3.,-10.))/.51+vec2(34.,18.);
             float eave=min(min(floorXZ.y,47.-floorXZ.x*.471-floorXZ.y),69.-floorXZ.x);
             float wall=max(floorXZ.x-42.,max(-floorXZ.y,floorXZ.y+.471*floorXZ.x-47.));
-            diffuseColor.rgb*=1.-.52*smoothstep(-1.,4.,eave)-.23*exp(-abs(wall)*1.32);
+            float shade=smoothstep(-1.,4.,eave);
+            diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.54,.61),shade)*(1.-.52*exp(-abs(wall)*1.32));
+            vec2 entry=sitePos.xz-vec2(9.6,-7.635);
+            float pot=length(vec2(entry.x,abs(entry.y)-2.365))-.68;
+            diffuseColor.rgb*=1.-.62*exp(-abs(pot)*5.);
+            float path=abs(entry.y);
+            diffuseColor.rgb*=1.-.6*smoothstep(1.1,1.12,path)*(1.-smoothstep(1.17,1.19,path));
+            diffuseColor.rgb+=vec3(.073,.043,.015)*exp(-abs(path-.94)*2.-abs(entry.x+1.62));
           }
-          diffuseColor.rgb*=.87-.2*smoothstep(.41,.5,max(seam.x,seam.y))-.23*rain;
+          diffuseColor.rgb*=.98-.23*rain;
         }
       }` ).replace('#include <opaque_fragment>',`
         if(glaze>.5)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.48);
@@ -185,6 +208,10 @@ export function facade(root,env){
   rooms.colorSpace=T.SRGBColorSpace
   rooms.anisotropy=4
   env.horizon={value:new T.TextureLoader().load('/lake.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
+  const stone=new T.TextureLoader().load('/stone.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
+  stone.wrapS=stone.wrapT=T.MirroredRepeatWrapping
+  stone.anisotropy=8
+  env.paver={value:stone}
   env.horizon.value.colorSpace=T.SRGBColorSpace
   root.traverse(m=>{
     if(!m.isMesh)return
@@ -212,7 +239,9 @@ export function facade(root,env){
   })
   return ()=>{
     rooms.dispose()
+    stone.dispose()
     env.horizon.value.dispose()
+    env.cover?.value.dispose()
     env.grain.value.dispose()
   }
 }
@@ -250,21 +279,13 @@ export function landscape(surface,root,env){
   const warm=new T.Color('#ffdfa3'),cool=new T.Color('#d7ebff')
   sky.color.set('#e5edff')
   sky.groundColor.set('#b59b84')
-  const maxRatio=(w,h)=>Math.min(devicePixelRatio,1.7,Math.sqrt(1550000/(w*h)))
-  let lastCloud=-1,lastRain=-1,lastAngle,ratio=1,lastSize='',frames=0,total=0
+  const maxRatio=(w,h)=>Math.min(devicePixelRatio,1.7,Math.sqrt(2073600/(w*h)))
+  let lastCloud=-1,lastRain=-1,lastAngle,lastSize=''
   let lastCamera
   const pose=new T.Matrix4(),projection=new T.Matrix4()
   function prepare(angle,w,h,dt,camera=cam){
-    const dpr=maxRatio(w,h)
-    if(lastSize!==w+'x'+h){ratio=dpr;frames=total=0}
-    if(dt>0&&dt<280){
-      total+=dt
-      if(++frames===24){
-        const avg=total/frames
-        ratio=T.MathUtils.clamp(ratio*(avg>42?.84:avg<35?1.08:1),Math.min(.6,dpr),dpr)
-        frames=total=0
-      }
-    }
+    // Resolution depends only on the viewport, never on camera speed or GPU timing.
+    const ratio=maxRatio(w,h)
     const c=env.cloud.value,r=env.rain.value
     env.bufferWidth.value=w*ratio
     const dirty=c!==lastCloud||r!==lastRain||lastCamera!==camera

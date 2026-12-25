@@ -10,8 +10,14 @@ try{
  const {kit}=await vite.ssrLoadModule('/src/obsidian/model.js')
  const p=outdoorSpawn()
  const {landscape}=await vite.ssrLoadModule('/src/obsidian/scenery.js')
- const site={userData:{},add(){}}
+ let limbs=0
+ const site={userData:{},add(mesh){
+   if(!mesh.isInstancedMesh)return
+   limbs+=mesh.count
+   assert.ok(mesh.instanceMatrix.array.every(Number.isFinite),'Non-finite landscape transform')
+ }}
  landscape(site,{},kit(site))
+ assert.ok(limbs>0,'Missing tree branch geometry')
  p.trees=site.userData.trees
  assert.ok(p.trees.length>0)
  for(let x=42;x<=60;x+=.05)assert.ok(outdoorWalkable(x,22.6,p.trees),`blocked drive x=${x}`)

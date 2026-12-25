@@ -66,7 +66,10 @@ export function reflections(scene, camera, renderer, env) {
     scene.add(m)
     surfaces.push(m)
   }
-  plane(108,76,0,-.74,0)
+  // The ground conceals the rest of the lake. Restrict its expensive
+  // wave shading to the two strips beyond the actual shore.
+  plane(6,41,-51,-.74,17.5)
+  plane(32,13,-32,-.74,31.5)
   plane(15.96,2.96,37,.604,4)
   function capture(active=camera){
     if(mirror.type!==active.type)mirror=active.clone()

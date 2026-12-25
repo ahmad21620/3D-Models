@@ -106,8 +106,23 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false){
  items?.forEach(o=>object(k,o))
  if(walk){
    k.box('#e2d9bf',0,3.3,0,q.w,.11,q.d)
-   for(let x=-W+.75;x<W;x+=1.5)k.box('#ad9b81',x,3.24,0,.012,.014,q.d)
-   for(let z=-D+.75;z<D;z+=1.5)k.box('#ad9b81',0,3.24,z,q.w,.014,.012)
+   // Flush acoustic ceiling with a dark perimeter reveal and two return-air slots.
+   for(const side of [-1,1]){
+     k.box(ink,side*(W-.19),3.225,0,.079,.023,q.d-.16)
+     k.box('#ad9b81',0,3.225,side*(D-.115),q.w-.32,.024,.048)
+   }
+   const columns=Math.max(2,Math.round(q.w/1.26)),rows=Math.max(2,Math.round(q.d/1.26))
+   for(let j=1;j<columns;j++)k.box('#a69c89',j*q.w/columns-W,3.24,0,.011,.014,q.d-.22)
+   for(let j=1;j<rows;j++)k.box('#a69c89',0,3.24,j*q.d/rows-D,q.w-.39,.014,.011)
+   for(const side of [-1,1]){
+     const x=side*W*.61,Z=D-.56,len=Math.min(1.156,q.w*.27)
+     k.box('#c3b9a5',x,3.226,Z,len+.063,.027,.194)
+     k.box(ink,x,3.208,Z,len,.014,.154)
+     for(let j=-2;j<=2;j++)k.box('#acaa9d',x,3.198,Z+.029*j,len,.02,.012)
+     k.cyl(ink,x,3.224,-D+.57,.137,.025,.137)
+     k.cyl('#ad9b81',x,3.209,-D+.57,.109,.011,.109)
+     k.cyl('#ccb890',x,3.203,-D+.57,.079,.005,.079)
+   }
    for(let z=-D+1;z<D-.25;z+=1.65){
      k.box('#58463a',-W+.146,1.65,z,.019,3.12,.025)
      k.box('#b29767',-W+.157,1.65,z,.009,3.12,.008)

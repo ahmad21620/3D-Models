@@ -1,3 +1,5 @@
+import {workstationScreen,glassware} from './instruments'
+import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
 export {footprint}
 import {landscape,terrace} from './scenery'
@@ -17,8 +19,15 @@ export function kit(root,walk=false){
  const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v), cyl=(...v)=>put('c',...v)
  function finish(){
  for(let [key,items] of bins){
+ if(key[0]==='m')geo.m??=new T.PlaneGeometry()
+ if(key[0]==='g')geo.g??=new T.CylinderGeometry(.5,.46,1,20,1,true)
+ if(key[0]==='t')geo.t??=new T.TorusGeometry(.44,.06,6,walk?16:24)
+ if(key[0]==='f')geo.f??=new T.CylinderGeometry(.32,.5,1,walk?16:24)
  if(key[0]==='r')geo.r??=new RoundedBoxGeometry(1,1,1,walk?1:2,.14)
- const glow=key.endsWith('!'),mat=glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
+ const glow=key.endsWith('!')
+ const mat=key[0]==='m'?workstationScreen(Number(key[1])):
+   key[0]==='g'?glassware():
+   glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
  if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?16:32,walk?10:16);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
  mesh.userData.ids=items.map(x=>x[2])
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
@@ -92,38 +101,6 @@ export function tower(inVillage=false){
  roof.finish()
  return base
 }
-// The entrance matches the east door in the first-person model.
-function entrance(site){
- const porch=new T.Group()
- porch.rotation.y=PI/2
- porch.scale.set(.4,.68,.73)
- porch.position.set(8,.04,4.6)
- site.add(porch)
- const {box,cyl,finish}=kit(porch)
- const bronze='#98704a',frame='#282627'
- box(frame,0,4.52,2.4,15,.39,5.1)
- for(let x=-7;x<=7;x+=.29)box(bronze,x,4.29,2.36,.18,.11,4.7)
- for(let x of [-6.9,6.9]){
-   cyl(frame,x,2.2,4.47,.31,4.4,.31)
-   cyl(bronze,x,.32,4.47,.39,.64,.39)
-   box(frame,x,1.02,1.2,1.3,2.04,1.3)
- }
- box('#354855',0,1.9,.54,9.78,3.8,.14)
- for(let x of [-4.84,-2.14,0,2.14,4.84])box(bronze,x,1.9,.69,.095,3.8,.16)
- for(let x of [-.22,.22])cyl('#dfb473',x,1.87,.91,.064,1.36,.064)
- for(let n=0;n<3;n++)box('#bcb0a0',0,.17-n*.096,2.6+n*.52,11.9,.12,4.25+n*.4)
- finish()
- const canvas=document.createElement('canvas')
- canvas.width=1024;canvas.height=96
- const c=canvas.getContext('2d')
- c.fillStyle='#242425';c.fillRect(0,0,1024,96)
- c.fillStyle='#ffdfae';c.textAlign='center';c.font='500 65px Arial'
- c.fillText('O  B  S  I  D  I  A  N',512,72)
- const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
- const sign=new T.Mesh(new T.PlaneGeometry(15,1.4),new T.MeshBasicMaterial({map}))
- sign.position.set(0,4.69,5.02)
- porch.add(sign)
-}
 export const plots=[[3,-10],[-33,12],[2,24],[37,-3]]
 export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  const r=new T.Group(),batch=kit(r),{box,cyl,ball,finish}=batch,sites=[]
@@ -138,7 +115,16 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  for(let x=-44;x<50;x+=7)for(let z of [6,12]){
  if(Math.abs(x+19)<4||Math.abs(x-22)<4||x< -22||z===6&&x>24)continue
  r.userData.lamps.push(x,3,z)
- cyl(dark,x,1.5,z,.1,3,.1);cyl('!#ffedb2',x,3,z,.28,.45,.28)
+ cyl(dark,x,1.41,z,.094,2.82,.094)
+ cyl('#a17845',x,2.68,z,.131,.17,.131)
+ cyl('!#ffedb2',x,3,z,.274,.45,.274)
+ for(let i=0;i<4;i++){
+   const a=i*PI/2
+   cyl(dark,x+.15*Math.sin(a),3,z+.15*Math.cos(a),.024,.46,.024)
+ }
+ batch.put('f',dark,x,3.324,z,.41,.098,.41)
+ cyl('#a17845',x,3.275,z,.4,.016,.4)
+ ball('#9f7640',x,3.396,z,.087,.089,.087)
  cyl(dark,x,3.25,z,.39,.066,.39);cyl(dark,x,2.77,z,.32,.068,.32)
  cyl('#56534c',x,.36,z,.21,.76,.21)
  }
@@ -147,7 +133,7 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  const site=i?new T.Group():tower(true);sites.push(site);r.add(site);site.userData.site=i
  site.position.set(x,i?.26:.27,z)
  if(!i){
- entrance(site)
+ portico(site,kit,8,4.6)
  site.scale.setScalar(.51);box('#d8cbb1',x,.13,z,35.9,.27,28);return}
  box(pave,x,.11,z,23,.22,17)
  const a=kit(site),wall=i===1?'#805237':i===2?'#be764e':'#f1e1ca'

@@ -34,7 +34,7 @@ function retain(material){
    map.minFilter=T.LinearMipmapLinearFilter
    map.magFilter=T.LinearFilter
    map.generateMipmaps=true
-   map.anisotropy=2
+   map.anisotropy=4
    map.needsUpdate=true
    atlas={value:map}
    layers??=pack().catch(()=>null)
@@ -45,7 +45,7 @@ function retain(material){
      full.minFilter=T.LinearMipmapLinearFilter
      full.magFilter=T.LinearFilter
      full.generateMipmaps=true
-     full.anisotropy=2
+     full.anisotropy=4
      full.needsUpdate=true
      atlas.value=full
      map.dispose()

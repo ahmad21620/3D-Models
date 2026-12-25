@@ -2,10 +2,10 @@ import * as T from 'three'
 
 // Screen-space contact shading and lens response for perspective views.
 // Work in linear light. Read the depth of the visible surface, not the HUD.
-export function makeLens(renderer,interior=false){
+export function makeLens(renderer){
  const target=new T.WebGLRenderTarget(1,1,{
-   depthTexture:new T.DepthTexture(1,1),samples:interior?0:2,
-   type:!interior&&renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType
+   depthTexture:new T.DepthTexture(1,1),samples:0,
+   type:T.UnsignedByteType
  })
  const uniforms={colorMap:{value:target.texture},depthMap:{value:target.depthTexture},
    sunUV:{value:new T.Vector2()},sunPower:{value:0},pixel:{value:new T.Vector2()},clip:{value:new T.Vector2()},indoor:{value:0}}
@@ -32,8 +32,8 @@ export function makeLens(renderer,interior=false){
       vec3 glow=vec3(0.);
       float radius=clamp(.055/(d*pixel.y),2.,24.);
       // Paired samples cancel the depth slope on flat walls.
-      for(int i=0;i<6;i++){
-        float f=(float(i)+1.)/6.;
+      for(int i=0;i<4;i++){
+        float f=(float(i)+1.)/4.;
         vec2 delta=pixel*ray*f*radius;
         float a=d-distanceAt(coord+delta), b=d-distanceAt(coord-delta);
         float edge=max(a,b);
@@ -41,17 +41,17 @@ export function makeLens(renderer,interior=false){
         shade+=smoothstep(.002,.055,max(a+b,0.))*local;
         vec2 stepUV=ray*f*f*.036*vec2(pixel.x/pixel.y,1.);
         vec3 light=texture2D(colorMap,coord+stepUV).rgb+texture2D(colorMap,coord-stepUV).rgb;
-        glow+=max(light-vec3(1.38),vec3(0.))*(1.-f*.72);
+        glow+=max(light-vec3(1.52),vec3(0.))*(1.-f*.72);
         ray=mat2(-.737,.676,-.676,-.737)*ray;
       }
-      if(indoor>.5){
+      {
         // Smooth high-contrast one-pixel edges after the single-sample pass.
         vec3 sideA=texture2D(colorMap,coord+pixel*vec2(.55,.0)).rgb;
         vec3 sideB=texture2D(colorMap,coord-pixel*vec2(.55,.0)).rgb;
         vec3 sideC=texture2D(colorMap,coord+pixel*vec2(.0,.55)).rgb;
         vec3 sideD=texture2D(colorMap,coord-pixel*vec2(.0,.55)).rgb;
         vec3 diff=abs(sideA-sideB)+abs(sideC-sideD);
-        base=mix(base,(sideA+sideB+sideC+sideD)*.25,.67*smoothstep(.04,.31,max(diff.r,max(diff.g,diff.b))));
+        base=mix(base,(sideA+sideB+sideC+sideD)*.25,.46*smoothstep(.07,.38,max(diff.r,max(diff.g,diff.b))));
       }
       base*=1.-shade*.092;
       // Integrate light through gaps in the canopy along the projected sun ray.

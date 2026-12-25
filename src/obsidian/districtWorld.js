@@ -2,6 +2,7 @@ import * as T from 'three'
 import {village} from './model'
 import {landscape} from './landscape'
 import {horizon} from './outlook'
+import {curtainWall} from './curtainWall'
 import {rise} from './plans'
 
 // Obsidian is modelled in metres. Only the village uses the original
@@ -24,6 +25,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
+ if(!includeTower)curtainWall(scene,env,districtPosition,scale,time)
  const skyMesh=horizon(scene,env)
  skyMesh.visible=true
  skyMesh.material.uniforms.lightLevel.value=[.87,1.2,1,.075][time]

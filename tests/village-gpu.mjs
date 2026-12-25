@@ -16,12 +16,24 @@ try{
     const bind=proto.bindFramebuffer,clear=proto.clear
     const targets=new WeakMap()
     window.drawTimes=[]
+    window.sizes=new Set()
+    const viewport=proto.viewport
+    let size=''
+    proto.viewport=function(x,y,w,h){
+      size=w+'x'+h
+      return viewport.apply(this,arguments)
+    }
     proto.bindFramebuffer=function(type,fb){
       if(type!==this.READ_FRAMEBUFFER)targets.set(this,fb)
       return bind.apply(this,arguments)
     }
     proto.clear=function(mask){
-      if(!targets.get(this)&&(mask&this.COLOR_BUFFER_BIT))window.drawTimes.push(performance.now())
+      if(mask&this.COLOR_BUFFER_BIT){
+        if(!targets.get(this)){
+          window.drawTimes.push(performance.now())
+          window.sizes.add(this.drawingBufferWidth+'x'+this.drawingBufferHeight)
+        }else if(size===innerWidth+'x'+innerHeight)window.sawFullTarget=true
+      }
       return clear.apply(this,arguments)
     }
   })
@@ -35,6 +47,7 @@ try{
   const results=[]
   async function sample(name,orbit=false){
     await page.waitForTimeout(2200)
+    await page.evaluate(()=>{window.sizes.clear();window.sawFullTarget=false})
     const result=await page.evaluate(async orbit=>{
       const view=document.querySelector('.viewport'),canvas=view.querySelector('canvas')
       let id
@@ -53,10 +66,12 @@ try{
       if(id)cancelAnimationFrame(id)
       const times=window.drawTimes,elapsed=performance.now()-start
       const gaps=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b)
-      return {viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],draws:times.length,
+      return {sizes:[...window.sizes],fullScene:!!window.sawFullTarget,viewport:[innerWidth,innerHeight],buffer:[canvas.width,canvas.height],draws:times.length,
         fps:+(times.length*1000/elapsed).toFixed(1),p95:Math.round(gaps[Math.floor(gaps.length*.95)]||0)}
     },orbit)
     console.log(name,result)
+    assert.deepEqual(result.sizes,[viewport.width+'x'+viewport.height],name+' resized the drawing buffer')
+    if(!['Golden hour','Rain','Rain orbit'].includes(name))assert.ok(result.fullScene,name+' never drew a full resolution scene')
     results.push({name,...result})
   }
   await sample('Golden hour')
@@ -105,9 +120,14 @@ try{
         finally{await page.keyboard.up(key)}
       }
     }
+    const size=()=>page.locator('canvas').evaluate(c=>[c.width,c.height])
+    const rest=await size()
     await page.keyboard.down('ArrowLeft')
     await sample(name)
     await page.keyboard.up('ArrowLeft')
+    await page.waitForTimeout(500)
+    assert.deepEqual(results.at(-1).buffer,rest)
+    assert.deepEqual(await size(),rest)
   }
   for(const sample of results)assert.ok(sample.draws>0,sample.name)
   assert.deepEqual(errors,[])

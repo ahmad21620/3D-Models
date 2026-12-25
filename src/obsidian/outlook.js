@@ -32,7 +32,7 @@ export function outlook(surface,world,env){
    camera.fov=w<h?78:62
    camera.updateProjectionMatrix()
    camera.rotation.set(pitch,angle,0,'YXZ')
-   const res=Math.min(ratio,Math.sqrt(1160000/(w*h)))
+   const res=ratio
    if(renderer.getPixelRatio()!==res)renderer.setPixelRatio(res)
    if(renderer.domElement.width!==Math.floor(w*res)||renderer.domElement.height!==Math.floor(h*res))renderer.setSize(w,h,false)
    beforeRender()
@@ -68,7 +68,11 @@ export function horizon(scene,env){
       vec2 uv=vec2(.33+.65*abs(fract(u*2.+.56)*2.-1.),clamp(elevation,.0,.82));
       vec3 photo=texture2D(vista,uv).rgb;
       vec3 top=vec3(.11,.29,.58);
-      vec3 sky=mix(pow(photo,vec3(.76))*1.65+vec3(.11,.105,.093),top,smoothstep(.62,.84,v));
+      vec3 sky=mix(pow(photo,vec3(.87))*1.31+vec3(.093,.10,.106),top,smoothstep(.62,.84,v));
+      float luma=dot(sky,vec3(.25,.62,.13));
+      sky=mix(sky,vec3(luma),.27);
+      float haze=exp(-abs(d.y)*5.);
+      sky=mix(sky,vec3(.79,.71,.58),.28*haze);
       float sun=max(0.,dot(d,normalize(vec3(-.37,.34,-.74))));
       sky+=vec3(1.,.58,.23)*(6.*pow(sun,890.)+.66*pow(sun,11.));
       vec3 mist=vec3(.29,.37,.45)*(1.-rain*.41);

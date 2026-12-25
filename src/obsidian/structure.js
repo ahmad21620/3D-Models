@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {portico} from './portico'
 import {kit,slab} from './model'
 import {outline,rise,plans} from './plans'
 import {partition,furnish,stairOpenings} from './spatial'
@@ -49,10 +50,7 @@ export function structure(level,book){
      beam('#a48660',0,length,height-.13,.067,.41)
    })
    if(i===1){
-     for(const z of [20.95,24.25])k.box('#875c37',42.17,1.54,z,.45,3.08,.14)
-     k.box('#302c29',43.66,3.12,22.6,4,.2,6)
-     for(const z of [20.5,24.7])k.box('!#ffde9e',43.8,3.0,z,3.45,.036,.079)
-     plaque(part,'O B S I D I A N',45.68,3.18,22.6,3.62,Math.PI/2)
+     portico(part,kit,42,22.6)
      plaque(part,'EXIT    /    Village',41.76,2.86,22.6,2.33,-Math.PI/2)
      // Timber soffit follows the sloping edge of the projecting upper floors.
      for(let x=42.4;x<68.9;x+=.31){

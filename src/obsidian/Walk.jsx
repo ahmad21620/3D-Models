@@ -1,3 +1,4 @@
+import {portalScissor} from './portalScissor'
 import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
 import {VillageInset} from './VillageInset'
@@ -117,8 +118,9 @@ export function Walk({path,go,studio}){
  const {scene,renderer,sky,sun,light}=surface
  const camera=new T.PerspectiveCamera(73,1,.055,1000),keys=new Set(),pos=p.current
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
- const lens=makeLens(renderer,true)
- let moving=false,lastMove=0,windowVisible=false
+ const lens=makeLens(renderer)
+ const crop=portalScissor()
+ let windowVisible=false,lastRoom,lastStatus,lastSide
  const frustum=new T.Frustum(),vp=new T.Matrix4()
  renderer.shadowMap.autoUpdate=false
  const ready=()=>{dirty=true}
@@ -130,7 +132,7 @@ export function Walk({path,go,studio}){
  sky.groundColor.set('#c7a582')
  function resize(){
  if(!el.clientWidth||!el.clientHeight)return
- renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt((moving?530000:1160000)/(el.clientWidth*el.clientHeight))))
+ renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt(2073600/(el.clientWidth*el.clientHeight))))
  camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight,false);dirty=true
  }
  function render(){
@@ -145,8 +147,9 @@ export function Walk({path,go,studio}){
  const q=pos.outside?undefined:atRoom(current,pos.x,pos.z)
  const cx=cores.find(x=>Math.abs(pos.x-x)<2.7&&pos.z>17.9&&pos.z<21)
  let status=pos.outside?'Village':pos.flight?'Stairs · '+levels[pos.flight.base]+' / '+levels[pos.flight.base+1]:cx?(current===6?'Right flight ↓':current===0?'Left flight ↑':'Left flight ↑ · Right flight ↓'):q?.name||'Concourse'
- report(status);setInside(q)
- setOutside(!!pos.outside)
+ if(lastStatus!==status){report(status);lastStatus=status}
+ if(lastRoom!==q){setInside(q);lastRoom=q}
+ if(lastSide!==!!pos.outside){setOutside(!!pos.outside);lastSide=!!pos.outside}
  dirty=false
  camera.position.set(pos.x,1.62+(pos.y||0)+(pos.i-current)*(pos.flight?halfStair(pos.flight.base)*2:0),pos.z)
  camera.rotation.set(pos.pitch,pos.a,0,'YXZ')
@@ -168,7 +171,13 @@ export function Walk({path,go,studio}){
    room.group.children[0].renderOrder=room.q===q?-1:0
  }
  lens.draw(scene,camera,true,0,target=>{
-   if(current>0&&seesDistrict)district.behind(camera,current,target,elapsed)
+   if(current===0||!seesDistrict)return
+   if(enclosed&&!crop(target,vp,seesHall&&enclosed.door,windowVisible&&enclosed.window))return
+   try{district.behind(camera,current,target,elapsed)}
+   finally{
+     target.scissorTest=false
+     target.scissor.set(0,0,target.width,target.height)
+   }
  })
  ref.currentMap?.setAttribute('transform','translate('+pos.x+' '+pos.z+')');if(dial.current)dial.current.style.transform='rotate('+(-pos.a)+'rad)'
  }
@@ -195,9 +204,6 @@ export function Walk({path,go,studio}){
  for(let j=0;j<3;j++)step(pos,dx/3,dz/3,studio.book)
  if(old!==pos.i)go({page:'walk',level:pos.i},true)
  }
- if(side||forward||turn||tilt||drag)lastMove=time
- const active=lastMove>0&&time-lastMove<240
- if(active!==moving){moving=active;resize()}
  const animate=!path.paused&&!reduced.matches&&!document.hidden
  if(animate)elapsed+=dt
  if(side||forward||turn||tilt||dirty||animate&&(pos.outside||windowVisible)&&time-lastOutside>48){

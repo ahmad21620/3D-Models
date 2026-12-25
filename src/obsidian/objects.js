@@ -8,68 +8,119 @@ export function object(k,o,lod=0){
  const {t,x,z,a=0,id}=o,A=a*PI/180,c=Math.cos(A),s=Math.sin(A),fabric=tones[o.color??0],wood=o.color===3?'#5c3b28':oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
- const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),cone=make('p')
+ const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
  const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
  const monitor=(X=0,Y=.76,Z=-.2,S=1)=>{
- b(ink,X,Y+.015,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z,.054,.32*S,.038)
+ b(ink,X,Y+.015,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z-.035,.054,.32*S,.038)
  b(black,X,Y+.34*S,Z,.68*S,.405*S,.034)
- b('!#5d8195',X,Y+.34*S,Z+.02,.65*S,.37*S,.008)
- if(lod)return
- b('!#233241',X-.132*S,Y+.34*S,Z+.026,.375*S,.35*S,.006)
- for(let i=0;i<8;i++)b(i%3?'!#88b7b2':'!#ebad73',X-.18*S,Y+(.46-i*.033)*S,Z+.03,(.12+.043*(i%4))*S,.009*S,.006)
- b('!#d4d7cf',X+.186*S,Y+.34*S,Z+.03,.224*S,.235*S,.008)
- for(let i=0;i<7;i++){
-   const h=(.038+.094*(.5+.5*Math.sin(i*1.35))+.006*i)*S
-   b(i===5?'!#c36e41':'!#40716e',X+(.102+i*.028)*S,Y+.255*S+h*.5,Z+.036,.018*S,h,.002)
- }
- b('!#345151',X+.148*S,Y+.437*S,Z+.036,.108*S,.008*S,.002)
- b('!#638082',X+.184*S,Y+.244*S,Z+.036,.188*S,.004*S,.002)
+ const station=t==='desk'?([...String(id)].reduce((n,c)=>n*31+c.charCodeAt(0),0)>>>0)%5:0
+ if(lod){b('!#5d8195',X,Y+.34*S,Z+.02,.65*S,.37*S,.008);return}
+ make('m'+(station%4))('!#ffffff',X,Y+.34*S,Z+.018,.65*S,.37*S,1)
+ b('#555857',X,Y+.145*S,Z+.019,.21*S,.004,.002)
+ b('!#acf4cc',X+.309*S,Y+.145*S,Z+.019,.006,.003,.002)
  }
  if(t==='desk'||t==='table'||t==='bar'||t==='coffee'){
- round(wood,0,h-.042,0,w,.08,d);b(ink,0,h-.103,0,w-.12,.048,d-.16)
- if(t==='table'||t==='coffee'){for(let i of [-1,1])cy(ink,i*w*.31,h/2-.05,0,d*.46,h-.1,d*.46)}
- else foot(h-.09,.06)
+ // Exposed hardwood nosing with a recessed apron and a slim bronze reveal.
+ round(wood,0,h-.029,0,w,.058,d)
+ b(ink,0,h-.092,0,w-.16,.062,d-.18)
+ if(!lod)round(gold,0,h-.061,0,w-.08,.007,d-.075)
+ if(t==='table'||t==='coffee'){
+   for(let i of [-1,1]){
+     const x=i*w*.31,r=d*.42
+     if(lod){cy(ink,x,(h-.1)/2,0,r,h-.1,r);continue}
+     flare(ink,x,h*.5-.041,0,r,h-.116,r)
+     cy(black,x,.033,0,r+.069,.066,r+.069)
+     cy(gold,x,.068,0,r+.012,.011,r+.012)
+     cy(ink,x,h-.14,0,r*.91,.046,r*.91)
+     // Vertically fluted cast base, with ribs following the taper.
+     for(let j=0;j<20;j++){
+       const angle=PI*j/10,rad=r*.395
+       b('#364944',x+rad*Math.sin(angle),h*.5-.047,rad*Math.cos(angle),.019,h-.196,.018,angle,-Math.atan(.18*r/(h-.116)))
+     }
+   }
+ }else if(lod||t==='bar')foot(h-.09,.06)
+ else{
+   for(let sign of [-1,1]){
+     const x=sign*w*.41
+     b(ink,x,.086,0,.082,.041,d*.87)
+     b(ink,x,.277,0,.095,.35,.098)
+     b('#625f59',x,.535,0,.073,.245,.076)
+     b(gold,x,.45,0,.098,.009,.101)
+     b(ink,x,h-.101,0,.12,.064,d*.74)
+     for(let j of [-1,1])cy(black,x,.038,j*.295,.058,.076,.058)
+   }
+   b(ink,0,h-.16,-.237,w*.68,.104,.124)
+   b(black,0,h-.108,-.315,w*.68,.013,.046)
+   for(let j=-5;j<=5;j++)b('#625f59',j*.085,h-.163,-.17,.048,.045,.009)
+ }
  if(t==='desk'){
  monitor()
- b(ink,0,.78,.166,.45,.024,.149)
+ b(ink,0,h+.012,.168,.45,.024,.149)
  if(!lod){
- for(let j=0;j<5;j++)for(let i=0;i<15;i++)b('#625f59',(i-7)*.028,.795,.12+j*.026,.024,.009,.021)
- bl(ink,.35,.777,.16,.075,.04,.12)
- b('#8c5141',-.53,.78,.12,.246,.024,.32,.12)
- cy(white,.54,.825,-.15,.105,.13,.105);cy('#39281f',.54,.892,-.15,.087,.005,.087)
+ for(let j=0;j<5;j++)for(let i=0;i<15;i++)b('#625f59',(i-7)*.028,h+.028,.112+j*.026,.024,.009,.021)
+ b('#625f59',0,h+.033,.224,.16,.008,.015)
+ b('#493c2d',.347,h+.002,.17,.182,.004,.237)
+ bl(ink,.35,h+.024,.16,.075,.04,.12)
+ cy('#625f59',.35,h+.043,.135,.014,.016,.014,0,0,PI/2)
+ b('#8c5141',-.53,h+.014,.12,.246,.028,.32,.12)
+ b(white,-.526,h+.014,.12,.239,.019,.312,.12)
+ b(gold,-.507,h+.029,.18,.112,.002,.006,.12)
+ cy(white,.54,h+.066,-.15,.105,.132,.105)
+ cy('#39281f',.54,h+.133,-.15,.093,.003,.093)
+ ring(white,.604,h+.073,-.15,.069,.083,.086)
+ cy(ink,-.46,h+.002,-.28,.074,.005,.074)
+ b(black,-.46,h+.005,-.28,.032,.003,.018)
  }
  }else if(t==='table'&&!lod){
  for(const i of [-1,1])for(const j of [-1,0,1]){
- b(ink,j*.87,.773,i*.344,.25,.018,.3)
- b(white,j*.87,.786,i*.344,.225,.011,.27)
- b(ink,j*.87+.089,.797,i*.344,.009,.008,.148)
- b(gold,j*.87+.089,.797,i*.344+.047,.011,.01,.025)
- cy('#859b99',j*.87+.25,.83,i*.33,.064,.14,.064)
- cy('#bccfcc',j*.87+.25,.9,i*.33,.066,.004,.066)
- cy('#374845',j*.87+.25,.903,i*.33,.054,.003,.054)
- for(let row=0;row<4;row++)b('#bcb7aa',j*.87-.016,.7925,i*.344-.035+row*.023,.138,.001,.002)
- b('#5d564b',j*.87-.032,.7925,i*.344-.075,.105,.001,.008)
+ const X=j*.87,Z=i*.344
+ b(ink,X,h+.009,Z,.25,.018,.3)
+ b(white,X,h+.023,Z,.225,.01,.27)
+ b(ink,X+.089,h+.032,Z,.009,.008,.148)
+ b(gold,X+.089,h+.032,Z+.047,.011,.01,.025)
+ // Thick glass foot, cool water line, polished rim, and vertical highlights.
+ const gx=X+.25,gz=i*.33
+ cy('#594836',gx,h+.003,gz,.099,.006,.099)
+ cy('#b8c5bd',gx,h+.012,gz,.066,.012,.066)
+ make('g')('!#ffffff',gx,h+.079,gz,.074,.13,.074)
+ ring('#d2dfd8',gx,h+.145,gz,.074,.074,.026,0,PI/2)
+ for(let row=0;row<4;row++)b('#bcb7aa',X-.016,h+.029,Z-.035+row*.023,.138,.001,.002)
+ b('#5d564b',X-.032,h+.029,Z-.075,.105,.001,.008)
  }
- b(black,0,.768,0,.68,.02,.09)
+ b(black,0,h+.002,0,.68,.004,.09)
+ b('#625f59',0,h+.005,0,.66,.003,.072)
+ b(black,0,h+.007,0,.633,.002,.018)
+ for(let i of [-1,1])b(gold,i*.273,h+.009,0,.052,.003,.021)
  }
  }else if(t==='chair'){
- cy(ink,0,.25,0,.068,.39,.068)
+ cy(ink,0,.244,0,.067,.314,.067)
  round(fabric,0,.472,0,.49,.108,.48)
- if(!lod){
-   round(ink,0,.441,0,.492,.014,.481)
-   for(let i of [-1,1])b('#625f59',i*.226,.75,-.237,.012,.39,.036,0,-.12)
- }
  b(ink,0,.43,-.02,.43,.045,.422)
  round(ink,0,.756,-.235,.47,.51,.061,0,-.12)
  round(fabric,0,.77,-.204,.435,.461,.062,0,-.12)
  if(lod)return
- for(let i=-1;i<=1;i+=2){b(ink,.262*i,.552,-.05,.029,.27,.04);round(ink,.262*i,.676,0,.062,.032,.277)}
- for(let i=0;i<5;i++){
- const R=2*PI*i/5
- b(ink,.125*Math.sin(R),.104,.125*Math.cos(R),.046,.043,.26,R)
- cy(black,.235*Math.sin(R),.056,.235*Math.cos(R),.075,.095,.075)
+ cy('#625f59',0,.312,0,.048,.145,.048)
+ cy(ink,0,.184,0,.081,.156,.081)
+ cy(gold,0,.257,0,.084,.013,.084)
+ b(ink,0,.379,-.04,.179,.064,.187)
+ b('#625f59',.133,.368,.004,.161,.015,.013)
+ b(ink,.209,.366,.004,.06,.025,.054)
+ round(ink,0,.441,0,.492,.014,.481)
+ for(let i of [-1,1]){
+   b(ink,.251*i,.537,-.055,.03,.256,.039,0,.2)
+   round(ink,.252*i,.676,0,.068,.035,.272)
+   b('#625f59',.252*i,.652,-.021,.052,.014,.158)
+   b(ink,i*.069,.612,-.285,.026,.29,.035,0,-.12,-i*.38)
+   cy(gold,i*.113,.746,-.303,.022,.02,.022,0,PI/2)
  }
- for(let i=-4;i<=4;i++)b('#364944',.04*i,.784,-.268,.012,.4,.015,0,-.12)
+ for(let i=0;i<5;i++){
+   const R=2*PI*i/5,ux=Math.sin(R),uz=Math.cos(R)
+   b(ink,.118*ux,.13,.118*uz,.042,.034,.256,R,.22)
+   cy(ink,.235*ux,.089,.235*uz,.044,.058,.044)
+   for(let side of [-1,1])cy(black,.235*ux+side*.017*uz,.041,.235*uz-side*.017*ux,.075,.029,.075,R,0,PI/2)
+ }
+ for(let i=-6;i<=6;i++)b('#364944',.028*i,.784,-.268,.012,.392,.015,0,-.12)
+ round(ink,0,.682,-.278,.4,.053,.035,0,-.12)
  }else if(t==='arm'||t==='sofa'||t==='bench'){
  foot(.24);round(fabric,0,.3,0,w,.26,d)
  if(t!=='bench'){
@@ -110,7 +161,7 @@ export function object(k,o,lod=0){
    }
  }
  }else if(t==='display'){
- for(let i of [-1,1]){b(ink,i*.46,.68,0,.05,1.3,.05);b(ink,i*.46,.055,0,.074,.11,.5)}
+ for(let i of [-1,1]){b(ink,i*.46,.68,-.049,.05,1.3,.05);b(ink,i*.46,.055,0,.074,.11,.5)}
  monitor(0,.71,0,2.18)
  }else if(t==='vase'){
  cy('#ccc4af',0,.467,0,.345,.934,.345)
@@ -147,14 +198,42 @@ export function fixture(k,l){
  const b=(...args)=>k.put('b',...args,0,0,0,l.id)
  const c=(X,H,Z,d,h,color)=>k.put('c',color,X,H,Z,d,h,d,0,0,0,l.id)
  const lens=(d,h)=>k.put('s',C,x,Y,z,d,h,d,0,0,0,l.id)
+ const trim=(diam,height,tube,color=gold)=>k.put('t',color,x,height,z,diam,diam,tube,0,PI/2,0,l.id)
+ const shade=(diam,height,H,color)=>k.put('f',color,x,height,z,diam,H,diam,0,0,0,l.id)
  if(p<3){c(x,3.206,z,.158,.054,ink);c(x,3.17,z,.056,.025,gold);c(x,(3.25+Y)/2,z,.018,3.25-Y,ink);c(x,Y+.115,z,.091,.206,gold)
- if(p===2){k.put('p',ink,x,Y+.066,z,.44,.408,.44,0,0,0,l.id);c(x,Y-.132,z,.39,.03,C)}
+ trim(.153,3.18,.065)
+ c(x,Y+.221,z,.049,.048,ink)
+ trim(.099,Y+.186,.09)
+ if(p===2){
+   shade(.44,Y+.027,.317,ink)
+   c(x,Y+.182,z,.265,.022,gold)
+   c(x,Y-.131,z,.407,.013,C)
+   trim(.452,Y-.133,.095)
+ }
  else {
    c(x,Y+.113,z,.175,.038,gold)
    c(x,Y+.155,z,.115,.014,ink)
+   trim(.17,Y+.124,.092)
    lens(p?.8:.6,p?.285:.24)
+   if(p){
+     shade(.586,Y+.111,.072,ink)
+     trim(.586,Y+.078,.087)
+   }
  }
- }else if(p===3){c(x-.27,.033,z,.36,.065,ink);c(x-.27,Y/2,z,.03,Y,ink);b(gold,x-.135,Y,z,.28,.034,.033);c(x,Y,z,.373,.21,ink);c(x,Y-.105,z,.356,.025,C)}
- else if(p===4){c(x,Y,z,.16,.43,gold);for(let i of [-1,1])c(x,Y+i*.22,z,.147,.05,C)}
- else {c(x,y+.11,z,.091,.22,gold);lens(.35,.176)}
+ }else if(p===3){c(x-.27,.033,z,.36,.065,ink);c(x-.27,Y/2,z,.03,Y,ink);b(gold,x-.135,Y,z,.28,.034,.033);c(x-.27,.072,z,.295,.018,gold)
+ c(x-.27,Y,z,.071,.074,ink)
+ shade(.373,Y,.21,ink)
+ c(x,Y-.105,z,.345,.015,C)
+ trim(.382,Y-.103,.079)
+ c(x,Y+.119,z,.066,.042,gold)}
+ else if(p===4){c(x,Y,z,.16,.43,gold);for(let i of [-1,1]){
+   c(x,Y+i*.22,z,.147,.05,C)
+   trim(.173,Y+i*.194,.096,ink)
+ }
+ b(ink,x-.074,Y,z,.08,.19,.097)}
+ else {c(x,y+.11,z,.091,.22,gold)
+ c(x,y+.017,z,.19,.034,ink)
+ trim(.19,y+.03,.07)
+ lens(.35,.176)
+ c(x,Y+.09,z,.039,.019,gold)}
 }
