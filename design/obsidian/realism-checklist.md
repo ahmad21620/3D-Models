@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 05.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 06.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -58,7 +58,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 05–10 · Vegetation and the first furnished room
 
-- [ ] **05 · Build one street tree from roots to crown.** Choose a documented species. Study its trunk flare, fork angles, bark, leaf size and gaps in the canopy. Model the trunk, branch collars, taper and major forks in 3D. Follow branch direction with bark UVs. Attach twigs to branches and vary their response to available space. Model outer leaves where they break the skyline. Bake several twig clusters with color, opacity, normal and transmission information for the interior of the crown. Trim empty polygon area.
+- [x] **05 · Build one street tree from roots to crown.** Choose a documented species. Study its trunk flare, fork angles, bark, leaf size and gaps in the canopy. Model the trunk, branch collars, taper and major forks in 3D. Follow branch direction with bark UVs. Attach twigs to branches and vary their response to available space. Model outer leaves where they break the skyline. Bake several twig clusters with color, opacity, normal and transmission information for the interior of the crown. Trim empty polygon area.
+
+  **Verified** · `c2ef92f` · `evidence/realism/05/` · One field maple, 10.307 m tall. Four untextured crown and scaffold angles, bark from 0.976 m, sky and joined branches in `blended/`. All 911 shoot roots and 808 leaf stems checked on the GLB. The 97-frame pass, pause, reduced motion, phone layouts, unchanged map, travel, save and fallback checks passed. See `blended-motion/`, `attachments.json` and `verified.json`. Short HD 630 runs reached 23.14 / 18.41 FPS at 1366 with 4x MSAA. Worst stair gap 1549 ms. Slight bark stretching below one fork, dark backlit leaves and existing ground cover remain. The 6.46 MB close model is limited to this tree.
 
   **Pass** when the untextured tree still has a believable silhouette from four sides, the trunk is convincing from one metre, and looking up reveals connected branches and sky. A street honey-locust and a waterside river birch are candidate studies. [Morton Arboretum street tree](https://mortonarb.org/plant-and-protect/trees-and-plants/honey-locust/) · [River birch](https://mortonarb.org/plant-and-protect/trees-and-plants/river-birch/) · [SpeedTree cluster construction](https://docs.unity.com/en-us/speedtree-modeler/10/clusters)
 
