@@ -89,3 +89,19 @@ The generator places seed groups on the actual site. It uses distance to canopy,
 The close roadside strip uses individual bent blades. Shorter clumps elsewhere use clipped, intersecting planes. Root colour samples the terrain layers, while a shared wind field moves tips. [Spatial batches](https://threejs.org/docs/pages/InstancedBufferGeometry.html) and [camera frustum tests](https://threejs.org/docs/pages/Frustum.html) skip off-screen patches. Distance never enables planting. See [grass geometry and bending](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-7-rendering-countless-blades-waving-grass) and [procedural seed spread](https://dev.epicgames.com/documentation/unreal-engine/procedural-foliage-tool-in-unreal-engine).
 
 Run `node tests/realism-verge.mjs evidence/realism/10` after generation. With Vite running, use `tests/realism-field.mjs` to compare frames with culling disabled, `tests/realism-verge-motion.mjs` for the walking clip and `tests/realism-wind.mjs` to sample the GPU wind field.
+
+## Streets and arrival
+
+The entry and lift hall preserve the original floor outline. The two seating groups are defaults for 1-13. Explicitly saved furniture remains authoritative. The open doorway keeps the 3.2 m clear route. See [ERCO on vertical light and orientation](https://www.erco.com/en/knowledge/work/representing/). Run `tests/realism-arrival.mjs` to check the full circulation path and `tests/realism-arrival-views.mjs` to review both sun angles.
+
+The street meshes and walking heights share [street axes and crossing widths](../../../src/obsidian/streets.js). Cross streets own the shared intersection. The road surface carries the paint, joint repair, tire tracks and slotted drainage pattern. Kerb noses and corner returns have real profiles. The plaza terminates at the back edge of the pavement.
+
+Rebuild the three packed WebP maps with `node design/obsidian/assets/street_maps.mjs`. Each uses relative diffuse value in R, tangent normal XY in GB and roughness in A. The scans in `streets/` are the original 1K JPG diffuse, normal and roughness channels, verified against the Poly Haven API. All three are [CC0](https://polyhaven.com/license).
+
+| Finish | Author and source | Repeat |
+| --- | --- | --- |
+| Road | Rob Tuytel, [Asphalt 02](https://polyhaven.com/a/asphalt_02) | 3 m |
+| Cast kerb | Dimitrios Savva, [Rough Concrete](https://polyhaven.com/a/rough_concrete) | 1.23 m |
+| Precast paving | Charlotte Baglioni, [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) | 1.8 m |
+
+The road blends two fixed projections, rotating tangent directions back into the same space. This is a lower sample count experiment inspired by [texture tiling research](https://jcgt.org/published/0011/03/05/). Run `node tests/realism-streets.mjs <output-folder>` with Vite for a 20 m dry walk and nine fixed views.

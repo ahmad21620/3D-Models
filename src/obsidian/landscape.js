@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {streetMaps,hardscape} from './streets'
 import {datum,districtToFloorGLSL} from './site'
 import {meadowMaterial,retainGround} from './turf'
 import {grow} from './sward'
@@ -34,38 +35,67 @@ function asphalt(env,mirror){
   mat.customProgramCacheKey=()=> 'streets'
   mat.onBeforeCompile=s=>{
     Object.assign(s.uniforms,env,{mirrorVP:mirror.matrix,reflectTex:mirror.reflect})
-    s.vertexShader='varying vec3 groundPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
+    s.vertexShader='attribute vec4 alignment; varying vec4 laneData; varying vec3 groundPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
+      laneData=alignment;
       groundPos=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader=`
-      uniform sampler2D grain,reflectTex,cover;
+      uniform sampler2D grain,reflectTex,cover,aggregate;
+      varying vec4 laneData;
+      float inkLine(float t,float w,float px){
+        return clamp((w-t)/px+.5,0.,1.)*min(1.,2.*w/px);
+      }
       uniform mat4 mirrorVP;
       uniform float rain,time,cloud;
       varying vec3 groundPos;
     `+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=groundPos.xz;
-      vec3 n=texture2D(grain,p*.027).rgb;
-      vec3 fine=texture2D(grain,p*.129).rgb;
-      float shade=texture2D(grain,p*.006+time*.0018).r;
-
-        vec3 chips=texture2D(grain,p*.57).rgb;
-        float crack=(1.-smoothstep(.001,.018,abs(fine.r+.061*chips.g-.53)))*smoothstep(.58,.8,n.g);
-        float lane=min(min(abs(p.x+19.),abs(p.x-22.)),min(abs(p.y-9.),abs(p.y+28.)));
-        float wear=smoothstep(.04,.23,abs(abs(lane-.76)-.45)+.06*chips.r);
-        float grit=.39+.56*chips.b+.52*chips.g-.29*crack;
-        float canopyMask=texture2D(grain,p*.014).g;
-        float dapples=smoothstep(.22,.62,canopyMask*.68+n.g*.22+fine.r*.10);
-        float canopy=texture2D(cover,p/vec2(108.,76.)+.5).r;
-        float gaps=smoothstep(.42,.64,.41*n.g+.37*fine.r+.22*chips.g);
-        grit*=mix(.63,1.,dapples)*mix(1.,.28+.59*gaps,canopy*(1.-cloud*.7));
-        vec2 patchUV=vec2(p.x+p.y*.04,p.y-p.x*.04);
-        vec2 edgeDist=abs(fract(patchUV*vec2(.17,.37))-.5);
-        float repair=smoothstep(.62,.67,texture2D(grain,floor(patchUV*vec2(.17,.37))*.061).g);
-        grit*=1.-repair*(.19+.23*smoothstep(.47,.5,max(edgeDist.x,edgeDist.y)));
-        float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
-        diffuseColor.rgb=vec3(.048,.052,.059)*(.67+.13*fine.g+.34*fine.b+.18*n.r)*grit*(.76+.24*wear)*(1.-puddle*.54);
-      diffuseColor.rgb*=.78+.36*shade;
+      float along=laneData.x, offset=abs(laneData.y), halfRoad=laneData.z;
+      float across=laneData.w;
+      vec2 dims=max(fwidth(laneData.xy),vec2(.0003));
+      float side=halfRoad-offset;
+      float junction=mix(min(abs(along-9.)-.5,abs(along+28.)),min(abs(along+19.),abs(along-22.)),across);
+      // Crossfade two continuous metric projections. Avoid sampling fract()
+      // UVs, whose derivatives choose a very blurry mip across every join.
+      vec3 n=texture2D(grain,p*.043).rgb;
+      vec3 fine=texture2D(grain,p*.188).rgb;
+      vec4 a=texture2D(aggregate,p/1.53);
+      vec4 b=texture2D(aggregate,mat2(.6,-.8,.8,.6)*p/1.53+.47);
+      b.gb=mat2(.6,.8,-.8,.6)*(b.gb-.5)+.5;
+      vec4 aggregateSample=mix(a,b,smoothstep(.22,.74,n.g+.27*fine.r-.135));
+      float canopy=texture2D(cover,p/vec2(108.,76.)+.5).r;
+      float tracks=abs(abs(offset-halfRoad*.5)-.395);
+      float tyre=1.-smoothstep(.043,.194,tracks+.037*(fine.r-.5));
+      float grit=aggregateSample.r*2.*(.762+.32*fine.b+.29*n.r);
+      grit*=1.-.24*tyre-.31*canopy;
+      // A patched utility cut follows one side of the main avenue.
+      vec2 cutDistance=abs(vec2(p.x-22.68,p.y+5.51)+.018*(fine.gb-.5))-vec2(.51,1.31);
+      float seam=max(cutDistance.x,cutDistance.y);
+      grit*=.73+.27*smoothstep(-.012,.014,seam)-.315*(1.-smoothstep(.003,.018,abs(seam)));
+      grit=mix(grit, .54+.45*max(.35,aggregateSample.r),1.-smoothstep(-.044,-.017,seam));
+      float gutter=1.-smoothstep(.005,.15,side);
+      float paintRun=smoothstep(2.07,2.13,junction);
+      vec3 asphalt=vec3(.076,.079,.081)*grit*(1.-paintRun*gutter*.42);
+      // Coverage in metres for solid edges, broken centrelines and zebra stripes.
+      float line=inkLine(offset,.048,dims.y)*inkLine(abs(mod(along,2.)-1.),.532,dims.x)*smoothstep(4.79,4.84,junction);
+      float edge=inkLine(abs(side-.23),.033,dims.y)*smoothstep(3.88,3.98,junction);
+      float zebra=inkLine(abs(junction-3.21),.55,dims.x)*inkLine(abs(mod(laneData.y+.255,.51)-.255),.136,dims.y)*smoothstep(.27,.323,side);
+      float paint=max(max(line,edge),zebra);
+      float wear=smoothstep(.18,.44,aggregateSample.r+.32*fine.b-.18*tyre-.113*n.b);
+      vec3 surface=mix(asphalt,vec3(.65,.619,.539)*(.57+.41*aggregateSample.r),paint*wear);
+      float alongDrain=abs(mod(along+5.1,8.)-4.);
+      float drain=inkLine(alongDrain,.196,dims.x)*inkLine(abs(side-.103),.096,dims.y)*paintRun;
+      float slot=inkLine(abs(mod(along+.01,.038)-.019),.009,dims.x)*inkLine(abs(side-.103),.073,dims.y);
+      float rim=1.-inkLine(alongDrain,.18,dims.x)*inkLine(abs(side-.103),.083,dims.y);
+      surface=mix(surface,mix(vec3(.103,.091,.077)*(.95-.93*slot),vec3(.25,.234,.21),rim)*grit,drain);
+      float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
+      diffuseColor.rgb=surface*(1.-puddle*.54);
+    `).replace('#include <roughnessmap_fragment>',`
+      float roughnessFactor=clamp(.42+.51*aggregateSample.a-.133*tyre-.2*drain,.29,.98);
+    `).replace('#include <normal_fragment_maps>',`
+      vec2 xy=(aggregateSample.gb-.5)*(.94-.45*paint);
+      normal=normalize(normal+mat3(viewMatrix)*vec3(xy.x,0.,xy.y));
     `)
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       vec4 projected=mirrorVP*vec4(p.x,-groundPos.y,p.y,1.);
@@ -114,7 +144,7 @@ function finishes(material,env){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
@@ -143,16 +173,19 @@ function finishes(material,env){
           vec3 grainWood=texture2D(grain,uvSite*vec2(.86,.053)).rgb;
           diffuseColor.rgb*=.33+grainWood.g*.78+.51*grainWood.b;
         }
+        if(abs(siteNormal.y)<.2&&sitePos.y<.27&&sitePos.y>0.&&diffuseColor.r>.49){
+          vec4 castSurface=texture2D(castStone,uvSite/.6273);
+          diffuseColor.rgb*=castSurface.r*(1.15+.81*smoothstep(.04,.278,sitePos.y));
+        }
         if(abs(siteNormal.y)>.95 && sitePos.y<.3 && diffuseColor.r>.49){
-          vec2 course=sitePos.xz*vec2(1.05,1.95);
-          course.x+=.5*mod(floor(course.y),2.);
+          vec2 course=sitePos.xz/vec2(1.836,1.836);
           vec2 seam=abs(fract(course)-.5);
           float variation=texture2D(grain,floor(course)*.057).r;
-          vec3 mineral=texture2D(paver,sitePos.xz*vec2(.79,1.26)+variation*.6).rgb;
-          vec2 aa=max(fwidth(sitePos.xz)*vec2(1.05,1.95),vec2(.002));
-          vec2 joint=smoothstep(.494-aa*.5,.498+aa*.5,seam);
-          diffuseColor.rgb*=mix(vec3(.39,.42,.46),vec3(1.08),min(vec3(1.),mineral*1.04))*(.75+variation*.35);
-          diffuseColor.rgb*=1.-.55*max(joint.x,joint.y)/(1.+max(aa.x,aa.y)*16.);
+          vec4 mineral=texture2D(paver,sitePos.xz/.918);
+          vec2 aa=max(fwidth(course),vec2(.0001));
+          vec2 joint=clamp((seam-.4985)/aa+.5,0.,1.)*min(vec2(1.),.003/aa);
+          diffuseColor.rgb*=(.75+.25*variation)*(.19+1.47*mineral.r);
+          diffuseColor.rgb*=1.-.47*max(joint.x,joint.y);
           if(abs(sitePos.y-${datum})<.002){
             vec2 floorXZ=${districtToFloorGLSL};
             float eave=min(min(floorXZ.y,47.-floorXZ.x*.471-floorXZ.y),69.-floorXZ.x);
@@ -207,13 +240,11 @@ export function facade(root,env){
   rooms.colorSpace=T.SRGBColorSpace
   rooms.anisotropy=4
   env.horizon={value:new T.TextureLoader().load('/lake.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
-  const stone=new T.TextureLoader().load('/stone.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
-  stone.wrapS=stone.wrapT=T.MirroredRepeatWrapping
-  stone.anisotropy=8
-  env.paver={value:stone}
+  const releaseStreet=streetMaps(env)
   env.horizon.value.colorSpace=T.SRGBColorSpace
   root.traverse(m=>{
     if(!m.isMesh)return
+    if(m.name==='kerb'||m.name==='flags'){hardscape(m.material,m.name==='kerb',env);return}
     if(m.isInstancedMesh&&m.material.isMeshStandardMaterial&&m.name!=='canopy')finishes(m.material,env)
     if(m.isInstancedMesh&&m.material.isMeshBasicMaterial&&m.geometry.type==='BoxGeometry'){
       m.material.onBeforeCompile=s=>{
@@ -238,7 +269,7 @@ export function facade(root,env){
   })
   return ()=>{
     rooms.dispose()
-    stone.dispose()
+    releaseStreet()
     env.horizon.value.dispose()
     env.cover?.value.dispose()
     env.grain.value.dispose()
@@ -270,6 +301,7 @@ export function landscape(surface,root,env){
     if(m.name==='asphalt'||m.name==='meadow'){
       m.material.dispose()
       m.material=m.name==='asphalt'?roads:meadowMaterial(env)
+      m.renderOrder=m.name==='asphalt'?1:2
       m.castShadow=false
     }
     if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays')m.userData.skipMirror=true

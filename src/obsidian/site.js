@@ -4,6 +4,8 @@ import {rise} from './plans'
 // scene keeps the original miniature coordinates. Do this conversion once.
 export const scale=.51
 export const datum=.27
+// The hardstand ends at the rear edge of the east avenue's pavement.
+export const apron={west:-14.95,east:22-1.5-.516}
 export const site=[3,-10],origin=[34,18]
 export const eyeHeight=1.62
 export const metres=n=>n/scale

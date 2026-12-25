@@ -1,3 +1,4 @@
+import {streets} from './streets'
 import {swayWood} from './foliage'
 import {streetTree} from './models'
 import {leafyEdges} from './sprays'
@@ -132,33 +133,9 @@ export function landscape(root,env,kit){
   tree(x,z,3+rnd()*5.4)
   for(let j=0;j<3;j++)tuft(pick(woods),x+rnd()*2-1,.37,z+rnd()*2-1,1+rnd(),.5+rnd()*.8,1.3)
  }
- // Split the two crossing roads in depth to avoid coplanar surfaces.
- function avenue(across,at,lo,hi,width,crossings){
-  const road=new T.Mesh(new T.BoxGeometry(hi-lo,.1,width),new T.MeshStandardMaterial({color:'#525552'}))
-  road.name='asphalt'
-  road.position.set(across?(lo+hi)/2:at,across?.05:.045,across?at:(lo+hi)/2)
-  road.rotation.y=across?0:-Math.PI/2
-  road.receiveShadow=true
-  root.add(road)
-  const tile=(c,s,t,l,w,y=across?.102:.097,h=.002)=>across?box(c,s,y,at+t,l,h,w):box(c,at+t,y,s,w,h,l)
-  for(let s=lo+1;s<hi-1;s+=2){
-   if(crossings.some(v=>Math.abs(s-v)<3))continue
-   if(crossings.every(v=>Math.abs(s-v)>5))tile('#eee3bf',s,0,1.05,.105)
-   for(let sign of [-1,1]){
-    tile('#d2c7af',s,sign*(width/2+.24),1.97,.56,.091,.18)
-    tile('#eee6c9',s,sign*(width/2-.23),2,.072)
-   }
-  }
-  for(const junction of crossings){
-   for(let k=-width/2+.4;k<width/2-.1;k+=.51)tile('#f8ebd9',junction+3.3,k,1.16,.27)
-  }
- }
- avenue(true,9,-21,54,4,[-19,22])
+ streets(root)
  // Granite apron joining the west junction to the Lake House terrace.
  for(let k=0;k<8;k++)box('#b0a893',-21.25,.075,7.25+k*.5,1.5,.15,.47)
- avenue(true,-28,-54,54,3,[-19,22])
- avenue(false,-19,-38,25,3,[-28,9])
- avenue(false,22,-38,38,3,[-28,9])
  // Lake edge, piled limestone and grass above the tideline.
  for(const [x0,z0,dx,dz,n] of [[-54,-3,1,0,6],[-48,-3,0,1,28],[-48,25,1,0,32],[-16,25,0,1,13]]){
   for(let k=.3;k<n;k+=.58){

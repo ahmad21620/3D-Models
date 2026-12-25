@@ -1,3 +1,4 @@
+import {streetHeight} from './streets'
 import {plots} from './model'
 import {plans,outline,world,local,rise} from './plans'
 import {cores} from './spatial'
@@ -5,7 +6,7 @@ import {presets,size} from './project'
 import {clamp} from '../model'
 import {stair} from './stairs'
 import {entry} from './enclosure'
-import {scale,villagePosition,floorHeight} from './site'
+import {apron,scale,villagePosition,floorHeight} from './site'
 export {villagePosition}
 const clearance=.205,edge=clearance*scale
 const door=z=>Math.abs(z-entry.centre)<=entry.width/2-clearance
@@ -34,11 +35,9 @@ export function outdoorWalkable(x,z,trees=[]){
 }
 function elevation(x,z){
  const [X,Z]=villagePosition(x,z)
- if(Math.abs(X-3)<17.95&&Math.abs(Z+10)<14)return 0
+ if(X>apron.west&&X<apron.east&&Math.abs(Z+10)<14)return 0
  const yard=homes.some(([u,v])=>Math.abs(X-u)<11.5&&Math.abs(Z-v)<8.5)
- const road=(X>=-21&&Math.abs(Z-9)<2)||Math.abs(Z+28)<1.5||
-  Math.abs(X-22)<1.5||(Z<25&&Math.abs(X+19)<1.5)
- const height=pier(X,Z)?-.065:yard?.22:road?.1:0
+ const height=pier(X,Z)?-.065:yard?.22:streetHeight(X,Z)
  return floorHeight(height)
 }
 function moveGround(p,x,z,book){

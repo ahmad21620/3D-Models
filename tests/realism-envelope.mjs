@@ -171,7 +171,7 @@ try{
  dims.planterRim=floorHeight(rim.max.y)
  const [x,y,z]=root.userData.lamps
  dims.streetLight=metres(Math.max(...instances(root,(a,h,b)=>Math.hypot(a-x,b-z)<.1&&h>2.75).map(bb=>bb.max.y)))
- const curb=instances(root,(a,h,b)=>Math.abs(h-.091)<1e-5&&Math.abs(b-11.24)<.0001)[0]
+ const curb=instances(root,(a,h,b,mesh)=>mesh.name==='kerb'&&Math.abs(h-.091)<1e-5&&Math.abs(b-11.046)<.0001)[0]
  dims.curbAboveStreet=metres(curb.max.y-.1)
  const entrance=new Scene()
  portico(entrance,kit,42,22.6)
