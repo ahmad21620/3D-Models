@@ -2,12 +2,13 @@ import React from 'react'
 import {plots} from './model'
 import {outline} from './plans'
 import './village-inset.css'
+import {mapTransform} from './site'
 
 export function VillageInset({mapRef,dial}){
  // Static paths use village units. Keep the player in floor coordinates like Walk.
  return <div className="mapInset villageInset">
   <svg role="img" aria-label="Village map showing your position, heading and the east entrance to Obsidian" viewBox="-88 -48 232 171">
-   <g transform="translate(34 18) scale(1.9607843) translate(-3 10)">
+   <g transform={mapTransform}>
     <path d="M-54-38H54V38H-54Z" fill="#6997ae"/>
     <path d="M-54-38H54V38H-16V25H-48V-3H-54Z" fill="#b9c3a3"/>
     <path d="M-36 25H-29V32H-36Z" fill="#ae7951"/>

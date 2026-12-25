@@ -1,10 +1,13 @@
+import {hasWindow,glazing,rearPlane} from './enclosure'
 import {bounce} from './bounce'
 import * as T from 'three'
 
 // Project the actual mullion spacing into room coordinates. This works
 // inside the enclosed walk model too, where a solid roof blocks the sun.
 export function daylight(root,q,time,walking=false,lights=[]){
- const hasGlass=q.i!==0&&!q.open&&!['gallery','foyer','forum','garage'].includes(q.type)&&q.name!=='Lounge'
+ const hasGlass=hasWindow(q)
+ const face=rearPlane(q)
+ const aperture=new T.Vector2(face?.center??-q.d/2,face?-Math.tan(face.yaw):0)
  const origin=walking?new T.Vector2(q.x,q.z):new T.Vector2()
  const cs=walking?Math.cos(q.a):1,sn=walking?Math.sin(q.a):0
  const rotation=new T.Matrix2(cs,-sn,sn,cs)
@@ -57,7 +60,7 @@ export function daylight(root,q,time,walking=false,lights=[]){
        `+s.fragmentShader.slice(end)
      }
      Object.assign(s.uniforms,{irradianceMap:indirect,bulbs:{value:bulbs},bulbColor:{value:colors},aim:{value:aim},lampCount:{value:lamps.length},roomOrigin:{value:origin},roomTurn:{value:rotation},
-       roomSpan:{value:span},sunHour:daylightHour,glazed:{value:+hasGlass}})
+       roomSpan:{value:span},opening:{value:aperture},sunHour:daylightHour,glazed:{value:+hasGlass}})
      s.vertexShader='varying vec3 daylightPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
        #ifdef USE_INSTANCING
@@ -68,21 +71,21 @@ export function daylight(root,q,time,walking=false,lights=[]){
      s.fragmentShader=`
        varying vec3 daylightPos;
        uniform vec4 bulbs[16]; uniform vec3 bulbColor[16],aim[16]; uniform int lampCount;
-       uniform vec2 roomOrigin,roomSpan;
+       uniform vec2 roomOrigin,roomSpan,opening;
        uniform mat2 roomTurn;
        uniform sampler2D irradianceMap;
        uniform float sunHour,glazed;
      `+s.fragmentShader.replace('#include <opaque_fragment>',`
        vec2 floorPos=roomTurn*(daylightPos.xz-roomOrigin);
-       float depth=max(0.,floorPos.y+.5*roomSpan.y);
+       float depth=max(0.,floorPos.y-opening.x-opening.y*floorPos.x);
        float altitude=sunHour<.5?.52:sunHour<1.5?1.27:.375;
        float az=sunHour<.5?.49:sunHour<1.5?.15:-.48;
        float height=daylightPos.y+depth*altitude;
        float horizontal=floorPos.x+depth*az+roomSpan.x*.5;
-       float grid=roomSpan.x/ceil(roomSpan.x/1.55);
+       float grid=roomSpan.x/ceil(roomSpan.x/${glazing.bay});
        float penumbra=.033+.049*depth;
        float line=abs(fract(horizontal/grid+.5)-.5)*grid;
-       float light=smoothstep(.03,.055+penumbra,line)*smoothstep(.018,.04+penumbra,abs(height-2.398));
+       float light=smoothstep(.03,.055+penumbra,line)*smoothstep(.018,.04+penumbra,abs(height-${glazing.transom}));
        light*=smoothstep(.4,.46,height)*(1.-smoothstep(2.98,3.08,height));
        light*=smoothstep(0.,penumbra,min(horizontal,roomSpan.x-horizontal))*glazed;
        vec3 N=inverseTransformDirection(normal,viewMatrix);

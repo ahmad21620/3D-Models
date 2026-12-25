@@ -66,6 +66,7 @@ try{
         assert.ok(!counts.linkProgram&&!counts.createBuffer,'Resources repeatedly allocated while stationary')
       }
     }
+    assert.ok(pair[0].equals(pair[1]),key+' first frame differs from cached frame')
     const original=key.replace('-return','')
     if(shots[original]&&process.argv[3]){
       const reference=await readFile(join(process.argv[3],original+'.png'))

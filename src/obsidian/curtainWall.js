@@ -1,24 +1,21 @@
 import * as T from 'three'
-import {outline,rise} from './plans'
+import {facades,glazing} from './enclosure'
 
 // Render the glass in the outdoor pass, after both scenes have written opaque
 // depth. This leaves the view through every pane live, including from indoors.
 export function curtainWall(scene,env,position,scale,time){
  const panes=[],pose=new T.Object3D()
- for(let i=1;i<rise.length;i++){
-   const polygon=outline(i)
-   polygon.forEach(([x,z],edge)=>{
-     const [u,v]=polygon[(edge+1)%polygon.length],len=Math.hypot(u-x,v-z)
-     const sections=i===1&&edge===1?[[0,21],[24.2,len]]:[[0,len]]
-     for(const [a,b] of sections){
-       const f=(a+b)*.5/len
-       pose.rotation.y=Math.atan2(z-v,u-x)
-       pose.position.set(...position(x+(u-x)*f,1.695,z+(v-z)*f,i))
-       pose.scale.set((b-a)*scale,2.63*scale,1)
-       pose.updateMatrix()
-       panes.push(pose.matrix.clone())
-     }
-   })
+ const {sill,head}=glazing
+ for(const floor of facades)for(const {i,spans,yaw,at} of floor){
+   for(const {lo,hi,kind} of spans){
+     if(kind!=='glass')continue
+     const [x,z]=at((lo+hi)*.5)
+     pose.rotation.y=yaw
+     pose.position.set(...position(x,(sill+head)*.5,z,i))
+     pose.scale.set((hi-lo)*scale,(head-sill)*scale,1)
+     pose.updateMatrix()
+     panes.push(pose.matrix.clone())
+   }
  }
  const mat=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
@@ -49,6 +46,7 @@ export function curtainWall(scene,env,position,scale,time){
  })
  const mesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,panes.length)
  panes.forEach((m,i)=>mesh.setMatrixAt(i,m))
+ mesh.name='curtain-glass'
  mesh.userData.skipMirror=true
  scene.add(mesh)
 }

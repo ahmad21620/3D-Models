@@ -3,7 +3,7 @@ import {tones,oak,gold,ink,black} from './objects'
 
 // A single linearly sampled relief atlas. Each channel is one measured luminance
 // field, normalized around 50% grey, preserving the editor's chosen dye colors.
-let layers, atlas, references=0
+let layers,decoded,atlas,references=0
 async function pack(){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=512
@@ -27,30 +27,32 @@ async function pack(){
  return pixels
 }
 
+function reliefMap(data){
+ const n=data?512:1
+ const map=new T.DataTexture(data||new Uint8Array([128,128,128,128]),n,n)
+ map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+ map.minFilter=T.LinearMipmapLinearFilter
+ map.magFilter=T.LinearFilter
+ map.generateMipmaps=true
+ map.anisotropy=4
+ map.needsUpdate=true
+ return map
+}
 function retain(material){
  if(!atlas){
-   const map=new T.DataTexture(new Uint8Array([128,128,128,128]),1,1)
-   map.wrapS=map.wrapT=T.MirroredRepeatWrapping
-   map.minFilter=T.LinearMipmapLinearFilter
-   map.magFilter=T.LinearFilter
-   map.generateMipmaps=true
-   map.anisotropy=4
-   map.needsUpdate=true
+   // A floor change releases the final material mid-frame. Rebind the
+   // already decoded bytes synchronously before drawing its replacement.
+   const map=reliefMap(decoded)
    atlas={value:map}
-   layers??=pack().catch(()=>null)
-   layers.then(data=>{
-     if(!data||atlas?.value!==map)return
-     const full=new T.DataTexture(data,512,512)
-     full.wrapS=full.wrapT=T.MirroredRepeatWrapping
-     full.minFilter=T.LinearMipmapLinearFilter
-     full.magFilter=T.LinearFilter
-     full.generateMipmaps=true
-     full.anisotropy=4
-     full.needsUpdate=true
-     atlas.value=full
-     map.dispose()
-     window.dispatchEvent(new Event('vesper:finish-ready'))
-   })
+   if(!decoded){
+     layers??=pack().then(data=>{decoded=data;return data}).catch(()=>null)
+     layers.then(data=>{
+       if(!data||atlas?.value!==map)return
+       atlas.value=reliefMap(data)
+       map.dispose()
+       window.dispatchEvent(new Event('vesper:finish-ready'))
+     })
+   }
  }
  references++
  function release(){

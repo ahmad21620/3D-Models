@@ -1,3 +1,4 @@
+import {supportedLights} from './support'
 import {daylight} from './daylight'
 import React,{useState,useLayoutEffect,useRef} from 'react'
 import * as T from 'three'
@@ -77,14 +78,13 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  const room=sample(q,null)
  scene.add(room)
  const shade=contact(room,q,[])
- let current,contents,fixtures,view,illumination,drag,raf,a=-.61,tilt=.54
+ let current,contents,fixtures,view,illumination,lamps,drag,raf,a=-.61,tilt=.54
  function draw(){
  raf=null
  const {data,camera}=now.current
  if(!el.clientWidth||!el.clientHeight)return
  if(current?.items!==data.items){
  contents=arrange(data.items)
- shade(data.items)
  }
  if(current?.time!==data.time){
  view?.dispose()
@@ -92,10 +92,12 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  sky.intensity=[1.32,1.8,1.28,.39][data.time];sun.intensity=q.i===0?0:[.94,1.45,.68,.08][data.time]
  sky.color.set(['#dfebff','#f2f7ff','#d6e5ff','#8194ce'][data.time])
  }
- if(current?.lights!==data.lights){
+ if(current?.lights!==data.lights||current?.items!==data.items)shade(data.items,data.lights)
+ if(current?.lights!==data.lights||current?.items!==data.items&&data.lights.some(l=>l.p===5)){
+ lamps=supportedLights(data.lights,data.items)
  if(illumination){scene.remove(illumination);dispose(illumination)}
- fixtures=hang(data.lights)
- illumination=new T.Group();spots(illumination,data.lights)
+ fixtures=hang(lamps)
+ illumination=new T.Group();spots(illumination,lamps)
  scene.add(illumination)
  }
  if(q.i!==0&&(current?.time!==data.time||current?.items!==data.items)){
@@ -113,7 +115,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  }})
  const dots=box.current.querySelectorAll('[data-object]')
  for(const dot of dots){
- const o=[...data.lights,...data.items].find(o=>o.id===dot.dataset.object)
+ const o=[...lamps,...data.items].find(o=>o.id===dot.dataset.object)
  if(!o)continue
  let x=o.x,z=o.z,y=o.t?.68:unit(o)
  if(dot.dataset.aim)({x,y,z}=target(o,q))

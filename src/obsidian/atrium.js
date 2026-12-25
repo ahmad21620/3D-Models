@@ -91,7 +91,7 @@ function landing(g,cx,i){
  face.position.set(cx,2.915,18.176);g.add(face)
 }
 
-export function stairDetails(k,H){
+export function stairDetails(k,H,soffit){
  const b=k.box
  for(const side of [-1,1]){
    const x=side*2.257
@@ -110,6 +110,6 @@ export function stairDetails(k,H){
    }
  }
  // Timber ceiling slats and concealed light above each half landing.
- for(let j=-9;j<=9;j++)b('#623a24',j*.246,2*H+3.073,9.66,.214,.105,2.69)
- for(const x of [-1.6,1.6])b('!#ffdfaa',x,2*H+3.018,9.66,.047,.016,2.7)
+ for(let j=-9;j<=9;j++)b('#623a24',j*.246,soffit-.0525,9.66,.214,.105,2.69)
+ for(const x of [-1.6,1.6])b('!#ffdfaa',x,soffit-.113,9.66,.047,.016,2.7)
 }

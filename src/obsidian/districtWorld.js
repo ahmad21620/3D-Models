@@ -5,13 +5,8 @@ import {horizon} from './outlook'
 import {curtainWall} from './curtainWall'
 import {rise} from './plans'
 
-// Obsidian is modelled in metres. Only the village uses the original
-// miniature scale. Transform the camera and its clip planes together so
-// the two passes can share a depth buffer across the open entrance.
-export const scale=.51
-export function districtPosition(x,y,z,level=1){
- return [3+(x-34)*scale,.27+(rise[level]+y)*scale,-10+(z-18)*scale]
-}
+import {scale,districtPosition} from './site'
+export {scale,districtPosition}
 
 export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=false){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(64,1,.025,520)

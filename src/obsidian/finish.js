@@ -1,18 +1,20 @@
+import {rearLimit} from './enclosure'
 import * as T from 'three'
 
-import {inventory} from './objects'
+import {inventory,finishedY} from './objects'
 
 // A single room-sized contact map keeps furniture grounded even in the night scene.
-export function contact(root,q,items,walk=false){
+export function contact(root,q,items,walk=false,lights=[]){
+ const back=rearLimit(q),depth=q.d/2-back,mid=(q.d/2+back)/2
  const c=document.createElement('canvas'),s=Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
- c.width=Math.floor(q.w*s);c.height=Math.floor(q.d*s)
+ c.width=Math.floor(q.w*s);c.height=Math.floor(depth*s)
  const map=new T.CanvasTexture(c)
- const shade=new T.Mesh(new T.PlaneGeometry(q.w,q.d),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}))
- shade.rotation.x=-Math.PI/2;shade.position.y=.065;root.add(shade)
+ const shade=new T.Mesh(new T.PlaneGeometry(q.w,depth),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}))
+ shade.rotation.x=-Math.PI/2;shade.position.set(0,finishedY+.0003,mid);root.add(shade)
  const ctx=c.getContext('2d')
- ctx.translate(c.width/2,c.height/2);ctx.scale(s,s)
- function paint(items){
- ctx.clearRect(-q.w/2,-q.d/2,q.w,q.d)
+ ctx.scale(c.width/q.w,c.height/depth);ctx.translate(q.w/2,-back)
+ function paint(items,lamps=[]){
+ ctx.clearRect(-q.w/2,back,q.w,depth)
  for(const o of items){
  const [,w,d]=inventory[o.t]
  ctx.save();ctx.translate(o.x,o.z);ctx.rotate(-(o.a||0)*Math.PI/180)
@@ -32,23 +34,35 @@ export function contact(root,q,items,walk=false){
  }else if(['sofa','arm','desk','bench','bar'].includes(o.t)){
      if(o.t!=='desk')for(const side of [-1,1])pool(side*w*.24,0,w*.45,d*.72,.57)
    for(let i of [-1,1])for(let j of [-1,1])pool(i*w*.417,j*d*.39,.115,.115,.74)
+ }else if(o.t==='bike'||o.t==='car'){
+   for(const i of [-1,1]){
+    if(o.t==='bike')pool(.54*i,0,.17,.09,.9)
+    else for(const j of [-1,1])pool(i*.89,j*1.35,.2,.27,.87)
+   }
  }else pool(0,0,w*.64,d*.64,.7)
  ctx.scale(w*.75+.11,d*.69+.13)
  const g=ctx.createRadialGradient(0,0,0,0,0,1)
  g.addColorStop(0,'#1d0f098a');g.addColorStop(.55,'#1d0f094d');g.addColorStop(1,'#23180800')
  ctx.fillStyle=g;ctx.fillRect(-1,-1,2,2);ctx.restore()
  }
+ for(const l of lamps)if(l.p===3){
+  const x=l.x-.27
+  const halo=ctx.createRadialGradient(x,l.z,.15,x,l.z,.29)
+  halo.addColorStop(0,'#1d110bc9')
+  halo.addColorStop(1,'#1d110b00')
+  ctx.fillStyle=halo;ctx.fillRect(x-.29,l.z-.29,.58,.58)
+ }
  if(!q.open){
  ctx.fillStyle='rgba(35,21,14,.075)'
  for(let j=0;j<7;j++){
- ctx.fillRect(-q.w/2,-q.d/2,.045*j,q.d)
- ctx.fillRect(q.w/2-.06*j,-q.d/2,.06*j,q.d)
- ctx.fillRect(-q.w/2,-q.d/2,q.w,j*.046)
+ ctx.fillRect(-q.w/2,back,.045*j,depth)
+ ctx.fillRect(q.w/2-.06*j,back,.06*j,depth)
+ ctx.fillRect(-q.w/2,back,q.w,j*.046)
  }
  }
  map.needsUpdate=true
  }
- paint(items)
+ paint(items,lights)
  return paint
 }
 export {texture} from './surfaces'

@@ -1,8 +1,11 @@
+import {partition,rearLimit,outerWalls} from './enclosure'
+export {partition}
+import {supportedLights} from './support'
 import {joinery} from './joinery'
 import * as T from 'three'
 import {contact,texture} from './finish'
 import {kit,slab,PI,V} from './model'
-import {object,fixture,white,gold,ink,oak,tones} from './objects'
+import {object,fixture,white,gold,ink,finishedY,tones} from './objects'
 import {plans,outline,furnishing,world} from './plans'
 export function furnish(k,q,items,lod){
  for(const o of items){
@@ -10,36 +13,59 @@ export function furnish(k,q,items,lod){
  object(k,{...o,x,z,a:o.a+q.a*180/PI},lod)
  }
 }
-export function partition(k,q,H=3.2,cut=false){
- const W=q.w/2,D=q.d/2
- const b=(color,x,y,z,w,h,d)=>{let [X,Z]=world(q,x,z);k.box(color,X,y,Z,w,h,d,q.a)}
- const inside=['gallery','foyer','forum'].includes(q.type)||q.name==='Lounge'
- b(q.type==='garage'?'#77756d':q.type==='office'?'#c5ad8f':'#e2c7a6',0,.008,0,q.w,.036,q.d)
+// Tile the top plane instead of overlaying joints or floating the rug.
+// All pieces end at the same elevation, including parking paint and borders.
+export function roomFloor(k,q,local=false,selected=false){
+ const W=q.w/2,D=q.d/2,rear=rearLimit(q)
+ function piece(color,left,right,back,front){
+  if(right-left<1e-6||front-back<1e-6)return
+  const u=(left+right)/2,v=(back+front)/2
+  const [x,z]=local?[u,v]:world(q,u,v)
+  k.box(color,x,finishedY/2,z,right-left,finishedY,front-back,local?0:q.a)
+ }
+ if(selected)return piece('!#ff7717',-W,W,rear,D)
  if(q.type==='garage'){
- for(let j=0;j<=Math.floor(q.w/2.8);j++)b(white,-W+j*2.8,.036,0,.083,.01,q.d)
+  let start=-W
+  for(let j=0;j<=Math.floor(q.w/2.8);j++){
+   const x=-W+j*2.8
+   piece('#77756d',start,x-.0415,rear,D)
+   piece(white,Math.max(-W,x-.0415),Math.min(x+.0415,W),rear,D)
+   start=x+.0415
+  }
+  piece('#77756d',start,W,rear,D)
+  return
  }
- if(!q.open){
- if(inside){
- b(white,0,H/2,-D,q.w,H,.13)
- }else{
- b(ink,0,.21,-D,q.w,.42,.14)
- b(ink,0,H-.114,-D,q.w,.228,.14)
- let count=Math.ceil(q.w/1.55)
- for(let j=0;j<=count;j++)b(ink,-W+j*q.w/count,H/2,-D,.078,H,.124)
- b(ink,0,H*.74,-D,q.w,.052,.11)
+ const plain=q.type==='office'?'#c5ad8f':'#e2c7a6'
+ if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
+ let left=-W,right=W,back=rear,front=D
+ if(q.open){
+  for(const [color,w] of [[plain,.104],[q.type==='foyer'||q.type==='forum'?gold:q.type==='garden'?tones[0]:ink,.033],[plain,.038],['#bdad94',.109]]){
+   piece(color,left,right,back,back+w)
+   piece(color,left,right,front-w,front)
+   piece(color,left,left+w,back+w,front-w)
+   piece(color,right-w,right,back+w,front-w)
+   left+=w;right-=w;back+=w;front-=w
+  }
  }
- for(let s of [-1,1]){
- const h=cut&&s<0?.45:H
- b(s===1?'#e6d9c4':'#c3ab93',s*(W-.074),h/2,0,.12,h,q.d)
- b('#635649',s*(W-.14),.087,0,.024,.15,q.d)
- if(!cut&&q.type!=='garage'){
- const edge=(W-.86)/2
- b('#d5c7b5',s*(W-edge),H/2,D,edge*2,H,.103)
- b('#614631',s*.86,H*.44,D,.085,H*.88,.152)
+ const rugW=W*.77,rugD=D*.71
+ piece(q.type==='office'?'#958571':'#b2a390',-rugW,rugW,Math.max(back,-rugD),rugD)
+ const wood=['#b68559','#c4966e','#cb9f78','#bf9069']
+ function boards(a,b,z0,z1){
+  for(let z=z0;z<z1;z+=.22){
+   const end=Math.min(z+.22,z1)
+   let x=a
+   while(x<b){
+    let u=x+1.15+k.rnd()*1.75
+    if(u>b-.35)u=b
+    piece(wood[Math.floor(k.rnd()*wood.length)],x,u,z,end)
+    x=u
+   }
+  }
  }
- }
- if(!cut&&q.type!=='garage')b(oak,0,H*.94,D,1.8,H*.12,.16)
- }
+ boards(left,right,back,-rugD)
+ boards(left,-rugW,Math.max(back,-rugD),rugD)
+ boards(rugW,right,Math.max(back,-rugD),rugD)
+ boards(left,right,Math.max(back,rugD),front)
 }
 export const cores=[9.7,39.4]
 export function stairOpenings(){
@@ -58,16 +84,17 @@ export function levelArt(i,detail=false,state={},active=-1){
  slab(r,outline(i),-.38,.38,'#d7cdbb')
  plans[i].forEach((q,index)=>{
  const items=state[q.key]?.items||furnishing(q)
- partition(k,q,detail?3.2:1.04)
+ partition(k,q,detail?3.2:1.04,false,false,true)
+ roomFloor(k,q,false,index===active)
  furnish(k,q,items,detail?0:1)
- if(index===active)k.box('!#ff7717',q.x,.042,q.z,q.w,.016,q.d,q.a)
  if(detail){
- for(const l of state[q.key]?.lights||[]){
+ for(const l of supportedLights(state[q.key]?.lights||[],items)){
  const [x,z]=world(q,l.x,l.z)
  fixture(k,{...l,x,z})
  }
  }
  })
+ outerWalls(k,i,detail?3.2:1.04)
  const H=detail?3.25:1.3
  for(const x of cores){
  for(let s of [-1,1]){
@@ -78,32 +105,18 @@ export function levelArt(i,detail=false,state={},active=-1){
  k.box('#ba9975',x,H*.24,10.05,4.62,H*.45,3.35)
  }
  if(detail){
- const points=outline(i)
- points.forEach(([x,z],j)=>{
- const [u,v]=points[(j+1)%points.length],w=Math.hypot(u-x,v-z)
- k.box('#4e5150',(x+u)/2,.29,(z+v)/2,w,.58,.13,Math.atan2(z-v,u-x))
- })
  k.box('#efe4cf',33,3.31,22,78,.12,54)
  for(let x=2;x<69;x+=5)for(let z=2;z<47-.471*x;z+=5)k.box('!#fff4d1',x,3.226,z,2.4,.04,.13)
  }
  k.finish();texture(r);return r
 }
-export function sample(q=plans[3][0],items=furnishing(q),walk=false){
- const r=new T.Group(), k=kit(r,walk),s={...q,x:0,z:0,a:0}
- const W=q.w/2,D=q.d/2
- partition(k,s,3.24,!walk)
- slab(r,[[-W,-D],[W,-D],[W,D],[-W,D]],-.22,.22,'#bea17f')
- if(q.type!=='garage'&&q.type!=='bike')for(let j=0;j<Math.ceil(q.d/.22);j++){
- let z=-D+.11+j*.22
- if(z>D)break
- const c=['#b68559','#c4966e','#cb9f78','#bf9069'][Math.floor(k.rnd()*4)]
- k.box(c,0,.033,z,q.w,.012,.217)
- for(let i=0;i<5;i++)k.box('#aa7953',q.w*(k.rnd()-.5),.041,z,.009,.005,.215)
- }
- if(q.type!=='garage'&&q.type!=='bike'){
- k.box(q.type==='office'?'#958571':'#b2a390',0,.045,0,q.w*.77,.023,q.d*.71)
- }
- joinery(k,q,walk)
+export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
+ const r=new T.Group(),k=kit(r,walk)
+ const W=q.w/2,D=q.d/2,rear=rearLimit(q)
+ partition(k,q,3.24,!walk,true)
+ roomFloor(k,q,true)
+ if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,'#bea17f')
+ joinery(k,q,walk,rear)
  k.finish()
  if(items){
    // Furniture can be culled independently of the portal, walls and ceiling.
@@ -113,7 +126,7 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false){
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
- texture(r);if(items)contact(r,q,items,walk)
+ texture(r);if(items)contact(r,q,items,walk,lights)
  return r
 }
 
@@ -131,12 +144,12 @@ export function spots(scene,lights){
  beam.target.position.set(l.x+.08,y+sign*1.1,l.z+sign*1.1*Math.tan(l.a*PI/180))
  if(sign===-1)scene.add(beam,beam.target)
  }
- }else t.target.position.set(l.x+Math.tan(l.a*PI/180)*y,0,l.z+Math.tan((l.pitch||0)*PI/180)*y)
+ }else t.target.position.set(l.x+Math.tan(l.a*PI/180)*y,finishedY,l.z+Math.tan((l.pitch||0)*PI/180)*y)
  if(l.p===5)t.intensity*=.045
  scene.add(t,t.target)
  }
 }
 export const pendants=[{id:'one',p:0,x:0,z:0,y:2.12,b:75,k:2700,a:0,on:true}]
-export function lightsArt(ls){
- const r=new T.Group(),k=kit(r);for(let l of ls)fixture(k,l);k.finish();texture(r);return r
+export function lightsArt(ls,q,items){
+ const r=new T.Group(),k=kit(r);for(let l of supportedLights(ls,items))fixture(k,l);k.finish();texture(r);return r
 }

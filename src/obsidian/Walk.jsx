@@ -2,6 +2,10 @@ import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
 import {visibleRooms} from './visibleRooms'
 import {portalScissor} from './portalScissor'
+import {flightGeometry,stair,balusters} from './stairs'
+import {supportedLights} from './support'
+import {eyeHeight} from './site'
+import {rearPlane,hasWindow} from './enclosure'
 import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
 import {VillageInset} from './VillageInset'
@@ -19,27 +23,23 @@ import {presets} from './project'
 import {plaque,texture} from './finish'
 import {clamp} from '../model'
 
-function shaft(base){
+function shaft(base,lid){
  const r=new T.Group(),k=kit(r),H=halfStair(base)
  const b=k.box
- stairDetails(k,H)
+ // The timber lining hangs below the next half landing, never at the
+ // height of a floor opening that the viewer must pass through.
+ const soffit=2*H+(base===5?3.155:halfStair(base+1)-.2)
+ if(lid&&base<5)b('#b7aa93',0,soffit+.1,(stair.landing+stair.rear)/2,2*stair.halfWidth,.2,stair.landing-stair.rear)
+ stairDetails(k,H,soffit)
+ balusters(b,H)
  const glow=new T.BufferGeometry(),points=[]
- b('#b7aa93',0,H-.1,9.66,4.76,.2,3.14)
- b('#a59176',0,H+1,8.14,4.76,2*H+3,.22)
-
+ flightGeometry(b,H)
  for(let s of [-1,1]){
- b('#b3aa99',s*2.35,H,13,.16,2*H,9.8)
- for(let j=0;j<13;j++){
- let f=(j+.5)/13,y=H*(s<0?f:2-f),z=17.9-6.7*f
- b('#a67a52',s*1.14,y-.12,z,2.25,.25,.53)
- b('#dab991',s*1.14,y,z+.23,2.25,.03,.052)
- b(ink,s*.09,y+.46,z,.044,.94,.045)
- b(gold,s*.09,y+.95,z,.088,.07,.55,0,-s*Math.atan(H/6.7))
- if(j%3===0){
+ for(let j=0;j<stair.treads;j+=3){
+   const f=(j+.5)/stair.treads,y=H*(s<0?f:2-f),z=stair.front-(stair.front-stair.landing)*f
    b('#493c2d',s*2.23,y+.46,z,.05,.128,.49)
    b('!#ffde9b',s*2.188,y+.46,z,.028,.074,.405)
    points.push(s*2.144,y+.41,z)
- }
  }
  }
  plaque(r,'<  '+levels[base]+'     /     '+levels[base+1]+'  >',0,H+1.57,8.29,2.52)
@@ -73,13 +73,17 @@ export function hallway(i,scene,book,time,archive=false){
  for(const x of cores){
  for(let j of [i-1,i]){
  if(j<0||j>5||(archive&&j<i))continue
- const stairs=shaft(j);stairs.position.set(x,j===i?0:-halfStair(j)*2,0);g.add(stairs)
+ const stairs=shaft(j,j===i&&!archive);stairs.position.set(x,j===i?0:-halfStair(j)*2,0);g.add(stairs)
  }
  const cap=archive&&i<6?halfStair(i)*2:i<6?halfStair(i)*2+3.25:3.25
  if(!archive||i===6)b('#d5c9b0',x,cap,13,4.86,.19,10.12)
- b('#ae9880',x,cap/2,8.05,4.86,cap,.18)
- for(let s of [-1,1])b('#a58f78',x+s*2.42,cap/2,13,.18,cap,9.86)
- if(i<6&&!archive)b('#bdad94',x,cap-3.25,18.86,4.9,.13,2.1)
+ // A single enclosure spans both visible flights. Keep the rear panel
+ // and the two side returns continuous across the floor handoff.
+ const baseY=i>0&&!archive?-2*halfStair(i-1):0
+ const height=cap-baseY,mid=baseY+height/2
+ b('#ae9880',x,mid,stair.rear-.145,5.02,height,.29)
+ for(const s of [-1,1])b('#a58f78',x+s*(stair.halfWidth+.12),mid,(stair.rear+18.015)/2,.24,height,18.015-stair.rear)
+ if(i<6&&!archive)b('#bdad94',x,cap-3.25-.066,18.86,4.54,.128,1.9)
  if(i<6&&!archive)b('#b5a48c',x,cap-1.6,19.93,4.9,3.38,.2)
 
 
@@ -93,14 +97,14 @@ export function hallway(i,scene,book,time,archive=false){
    const data=book[q.key]||presets[q.key],group=new T.Group()
    group.position.set(q.x,0,q.z)
    group.rotation.y=q.a
-   const room=sample(q,data.items,true)
-   daylight(room,q,time,true,data.lights)
+   const room=sample(q,data.items,true,data.lights)
+   daylight(room,q,time,true,supportedLights(data.lights,data.items))
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
-   group.add(room,lightsArt(data.lights))
+   group.add(room,lightsArt(data.lights,q,data.items))
    g.add(group)
    const bounds=new T.Box3().setFromObject(group)
    const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
-   g.userData.rooms.push({q,group,bounds,contents:room.children.filter(m=>m.userData.interiorContents),door:aperture(1,q.d/2),window:aperture(q.w/2,-q.d/2)})
+   g.userData.rooms.push({q,group,bounds,contents:room.children.filter(m=>m.userData.interiorContents),door:aperture(1,q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
  }
  const shell=structure(i,book,archive)
  g.userData.shell=shell
@@ -156,7 +160,7 @@ export function Walk({path,go,studio}){
  if(lastRoom!==q){setInside(q);lastRoom=q}
  if(lastSide!==!!pos.outside){setOutside(!!pos.outside);lastSide=!!pos.outside}
  dirty=false
- camera.position.set(pos.x,1.62+(pos.y||0)+(pos.i-current)*(pos.flight?halfStair(pos.flight.base)*2:0),pos.z)
+ camera.position.set(pos.x,eyeHeight+(pos.y||0)+(pos.i-current)*(pos.flight?halfStair(pos.flight.base)*2:0),pos.z)
  camera.rotation.set(pos.pitch,pos.a,0,'YXZ')
  // Bounds include furniture and lights. Keep off-camera shadow casters for
  // the cached shadow pass and draw the occupied room first for early depth rejection.
@@ -165,7 +169,7 @@ export function Walk({path,go,studio}){
  const rooms=world.userData.rooms
  const enclosed=q&&!q.open&&q.type!=='garage'&&!pos.flight&&rooms.find(room=>room.q===q)
  const seesHall=!enclosed||frustum.intersectsBox(enclosed.door)
- windowVisible=current>0&&enclosed&&frustum.intersectsBox(enclosed.window)
+ windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
  const seesDistrict=seesHall||windowVisible
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.

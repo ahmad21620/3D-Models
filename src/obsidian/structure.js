@@ -2,7 +2,8 @@ import * as T from 'three'
 import {portico} from './portico'
 import {kit,slab} from './model'
 import {outline,rise,plans} from './plans'
-import {partition,furnish,stairOpenings} from './spatial'
+import {furnish,roomFloor,stairOpenings} from './spatial'
+import {outerWalls,partition,entry} from './enclosure'
 import {plaque} from './finish'
 import {presets} from './project'
 
@@ -14,46 +15,24 @@ export function structure(level,book,archive=false){
  for(let i=level===0?0:1;i<(level===0?1:rise.length);i++){
    if(archive&&i!==level)continue
    const part=new T.Group(),k=kit(part,true),points=outline(i)
-   const height=(rise[i+1]??(rise[i]+3.78))-rise[i]
    part.position.y=rise[i]-rise[level]
    const top=i===6
    if(archive)slab(part,points,-.178,.17,'#827c71',i?stairOpenings():[])
    if(i!==level){
-     slab(part,points,-.18,.18,'#827c71',stairOpenings())
+     slab(part,points,i===3?-.034:-.18,i===3?.034:.18,'#827c71',stairOpenings())
      if(i>0){
        for(const q of plans[i]){
-         partition(k,q,3.24)
+         partition(k,q,3.24,false,false,true)
+         roomFloor(k,q)
          furnish(k,q,(book[q.key]||presets[q.key]).items,1)
        }
      }
    }
    if(top)slab(part,points,3.29,.34,'#79736d')
-   points.forEach(([x,z],edge)=>{
-     const [u,v]=points[(edge+1)%points.length]
-     const length=Math.hypot(u-x,v-z),yaw=Math.atan2(z-v,u-x)
-     const beam=(color,start,end,y,h,depth,out=0)=>{
-       const t=(start+end)/(2*length)
-       k.box(color,x+t*(u-x)-Math.sin(yaw)*out,y,z+t*(v-z)-Math.cos(yaw)*out,end-start,h,depth,yaw)
-     }
-     const door=i===1&&edge===1
-     const sections=door?[[0,21],[24.2,length]]:[[0,length]]
-     for(const [a,b] of sections){
-       beam('#51483e',a,b,.19,.38,.16)
-       beam('#21292c',a,b,2.4,.064,.16)
-       const count=Math.ceil((b-a)/2.95)
-       for(let j=0;j<=count;j++){
-         const t=a+j*(b-a)/count
-         beam('#25282a',t-.057,t+.057,1.63,3.26,.24,.082)
-         beam('#956d43',t-.031,t+.031,1.63,3.26,.044,.214)
-       }
-     }
-     if(i===0)beam('#766859',0,length,1.63,3.26,.16)
-     beam('#313439',0,length,(height+3.01)*.5,height-3.01,.36)
-     beam('#a48660',0,length,height-.13,.067,.41)
-   })
+   outerWalls(k,i)
    if(i===1){
-     portico(part,kit,42,22.6)
-     plaque(part,'EXIT    /    Village',41.76,2.86,22.6,2.33,-Math.PI/2)
+     portico(part,kit,entry.x,entry.centre)
+     plaque(part,'EXIT    /    Village',entry.x-.24,2.86,entry.centre,2.33,-Math.PI/2)
      // Timber soffit follows the sloping edge of the projecting upper floors.
      for(let x=42.4;x<68.9;x+=.31){
        const end=46.8-x*32.5/69

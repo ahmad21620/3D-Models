@@ -1,5 +1,6 @@
 import {workstationScreen,glassware} from './instruments'
 import {leafBlade} from './leafBlade'
+import {origin,site as towerSite,datum,scale as villageScale} from './site'
 import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
 export {footprint}
@@ -104,7 +105,7 @@ export function tower(inVillage=false){
  const base=new T.Group()
  for(let i=inVillage?1:0;i<7;i++){
    const f=envelope(i,false,!inVillage)
-   f.position.set(-34,inVillage?rise[i]:(i-1)*3.71,-18)
+   f.position.set(-origin[0],inVillage?rise[i]:(i-1)*3.71,-origin[1])
    if(inVillage&&i<6)f.scale.y=(rise[i+1]-rise[i])/3.71
    base.add(f)
  }
@@ -128,7 +129,7 @@ export function tower(inVillage=false){
  roof.finish()
  return base
 }
-export const plots=[[3,-10],[-33,12],[2,24],[37,-3]]
+export const plots=[towerSite,[-33,12],[2,24],[37,-3]]
 export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  const r=new T.Group(),batch=kit(r),{box,cyl,ball,finish}=batch,sites=[]
  const wood='#a46a42',trim='#e7d8bd',dark='#303434',grass='#a7af7e'
@@ -156,12 +157,12 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  cyl('#56534c',x,.36,z,.21,.76,.21)
  }
  plots.forEach(([x,z],i)=>{
- if(!i&&omitTower){box('#d8cbb1',x,.13,z,35.9,.27,28);return}
+ if(!i&&omitTower){box('#d8cbb1',x,(datum-.001*villageScale)/2,z,35.9,datum-.001*villageScale,28);return}
  const site=i?new T.Group():tower(true);sites.push(site);r.add(site);site.userData.site=i
- site.position.set(x,i?.26:.27,z)
+ site.position.set(x,i?.26:datum,z)
  if(!i){
  portico(site,kit,8,4.6)
- site.scale.setScalar(.51);box('#d8cbb1',x,.13,z,35.9,.27,28);return}
+ site.scale.setScalar(villageScale);box('#d8cbb1',x,(datum-.001*villageScale)/2,z,35.9,datum-.001*villageScale,28);return}
  box(pave,x,.11,z,23,.22,17)
  const a=kit(site),wall=i===1?'#805237':i===2?'#be764e':'#f1e1ca'
  for(let j=0;j<2;j++){

@@ -3,17 +3,19 @@ import {plans,outline,world,local,rise} from './plans'
 import {cores} from './spatial'
 import {presets,size} from './project'
 import {clamp} from '../model'
-// The player always stays in floor coordinates, even beyond the entrance.
-const scale=.51, clearance=.205, edge=clearance*scale
-const door=z=>Math.abs(z-22.6)<=1.6-clearance
-export const villagePosition=(x,z)=>[3+(x-34)*scale,-10+(z-18)*scale]
-export const outdoorSpawn=()=>({i:1,x:58,z:22.6,y:0,a:Math.PI/2,pitch:-.08,outside:true})
+import {stair} from './stairs'
+import {entry} from './enclosure'
+import {scale,villagePosition,floorHeight} from './site'
+export {villagePosition}
+const clearance=.205,edge=clearance*scale
+const door=z=>Math.abs(z-entry.centre)<=entry.width/2-clearance
+export const outdoorSpawn=()=>({i:1,x:58,z:entry.centre,y:0,a:Math.PI/2,pitch:-.08,outside:true})
 const ground=outline(1)
 const homes=plots.slice(1)
 const pier=(x,z)=>x>=-35.7&&x<=-29.3&&z>=24.7&&z<=32-edge
 export function outdoorWalkable(x,z,trees=[]){
  // Use the smaller ground footprint, leaving the plaza under the cantilever open.
- if(!(x>=42&&door(z))&&ground.every(([a,b],j)=>{
+ if(!(x>=entry.x&&door(z))&&ground.every(([a,b],j)=>{
   const [u,v]=ground[(j+1)%ground.length]
   return (u-a)*(z-b)-(v-b)*(x-a)>-clearance*Math.hypot(u-a,v-b)
  }))return false
@@ -37,13 +39,13 @@ function elevation(x,z){
  const road=(X>=-21&&Math.abs(Z-9)<2)||Math.abs(Z+28)<1.5||
   Math.abs(X-22)<1.5||(Z<25&&Math.abs(X+19)<1.5)
  const height=pier(X,Z)?-.065:yard?.22:road?.1:0
- return (height-.27)/scale
+ return floorHeight(height)
 }
 function moveGround(p,x,z,book){
  // Crossing the east plane is the only way to switch sides. Walking around
  // the north, south or west face must never teleport the player indoors.
  let outside=!!p.outside
- if((p.x>=42)!==(x>=42)&&door(z))outside=x>=42
+ if((p.x>=entry.x)!==(x>=entry.x)&&door(z))outside=x>=entry.x
  if(outside){
   if(!outdoorWalkable(x,z,p.trees))return
  }else if(!walkable(1,x,z,book))return
@@ -52,7 +54,7 @@ function moveGround(p,x,z,book){
 export const atRoom=(i,x,z)=>plans[i].find(q=>{const [u,v]=local(q,x,z);return Math.abs(u)<=q.w/2&&Math.abs(v)<=q.d/2})
 export function walkable(i,x,z,book){
  const R=clearance
- if(i===1&&x>=42-R&&x<42&&door(z))return true
+ if(i===1&&x>=entry.x-R&&x<entry.x&&door(z))return true
  const points=outline(i)
  for(let j=0;j<points.length;j++){
  const [X,Z]=points[j],[a,b]=points[(j+1)%points.length]
@@ -96,7 +98,7 @@ export function spawn(i,area,book){
  return {i,x:8.55,z:19.65,a:0,pitch:-.1}
 }
 export const halfStair=(base)=>((rise[base+1]??rise[base]+3.75)-rise[base])/2
-export const stride=(z)=>clamp((17.9-z)/6.7,0,1)
+export const stride=(z)=>clamp((stair.front-z)/(stair.front-stair.landing),0,1)
 export function step(p,dx,dz,book){
  const {i}=p
  if(p.flight){

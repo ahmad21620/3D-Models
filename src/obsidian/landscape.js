@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {datum,districtToFloorGLSL} from './site'
 import {reflections} from './water'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
@@ -154,8 +155,8 @@ function finishes(material,env){
           vec2 joint=smoothstep(.494-aa*.5,.498+aa*.5,seam);
           diffuseColor.rgb*=mix(vec3(.39,.42,.46),vec3(1.08),min(vec3(1.),mineral*1.04))*(.75+variation*.35);
           diffuseColor.rgb*=1.-.55*max(joint.x,joint.y)/(1.+max(aa.x,aa.y)*16.);
-          if(abs(sitePos.y-.265)<.002){
-            vec2 floorXZ=(sitePos.xz-vec2(3.,-10.))/.51+vec2(34.,18.);
+          if(abs(sitePos.y-${datum})<.002){
+            vec2 floorXZ=${districtToFloorGLSL};
             float eave=min(min(floorXZ.y,47.-floorXZ.x*.471-floorXZ.y),69.-floorXZ.x);
             float wall=max(floorXZ.x-42.,max(-floorXZ.y,floorXZ.y+.471*floorXZ.x-47.));
             float shade=smoothstep(-1.,4.,eave);
