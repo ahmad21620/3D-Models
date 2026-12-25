@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {cutout,mapleMaterial} from './foliage'
 import {scale} from './site'
 
 // The first furnished room and one street specimen use these imports.
@@ -31,6 +32,8 @@ export async function prepareModels(){
         if(!m.isMesh)return
         const {geometry:g,material}=m
         if(!g.attributes.normal||!g.attributes.uv||!slots.includes(material.name))throw Error(key+' invalid primitive')
+        if(key==='field-maple'&&material.name!=='maple-bark'&&
+           !['_lightpos','_lightneg','_bend'].every(a=>g.attributes[a]))throw Error('Missing canopy data')
         g.applyMatrix4(m.matrixWorld)
         g.name=key+'-'+material.name
         g.userData.sharedModel=true
@@ -95,7 +98,6 @@ export function streetTree(root,env,x,z){
   tree.scale.setScalar(scale)
   for(const {geometry,material} of parts){
     const mat=material.clone()
-    const leaves=mat.name==='maple-shoot'
     if(geometry.attributes._collar){
       mat.defines={...mat.defines,USE_UV1:1}
       mat.onBeforeCompile=s=>{
@@ -113,20 +115,10 @@ export function streetTree(root,env,x,z){
         `)
       }
     }
-    if(leaves)mat.alphaToCoverage=true
-    if(geometry.attributes._bend){
-      mat.onBeforeCompile=s=>{
-        s.uniforms.swayTime=env.time
-        s.vertexShader='uniform float swayTime; attribute float _bend;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-          #include <begin_vertex>
-          float tip=_bend;
-          float phase=position.z*.85+position.x*.28;
-          transformed.x+=tip*.04*(sin(1.52*swayTime+phase)-sin(phase));
-        `)
-      }
-    }
+    mapleMaterial(mat,env)
     const mesh=new T.Mesh(geometry,mat)
     mesh.castShadow=mesh.receiveShadow=true
+    if(mat.alphaToCoverage)cutout(mesh)
     mesh.userData.vegetation=true
     mesh.name=geometry.name
     tree.add(mesh)

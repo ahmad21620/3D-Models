@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {datum,districtToFloorGLSL} from './site'
+import {foliageLight} from './foliage'
 import {reflections} from './water'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
@@ -248,6 +249,7 @@ export function facade(root,env){
 }
 
 export function landscape(surface,root,env){
+  const releaseLeaves=foliageLight(surface,env)
   const {scene,cam,renderer,sun,sky}=surface
   env.grain={value:grainMap()}
   env.bufferWidth={value:0}
@@ -316,6 +318,7 @@ export function landscape(surface,root,env){
     }}
   }
   return {prepare,dispose(){
+    releaseLeaves()
     releaseFacade()
     mirror.dispose()
     sun.shadow.dispose()

@@ -1,0 +1,187 @@
+import * as T from 'three'
+
+// One set of live uniforms per district. The editor vista and water reflection
+// are single-sample, even on a multisampled Walk canvas.
+const districts=new WeakMap()
+function uniforms(env){
+ if(!districts.has(env))districts.set(env,{
+   leafSun:{value:new T.Vector3()},leafBeam:{value:new T.Color()},
+   leafSky:{value:new T.Color()},leafEarth:{value:new T.Color()},
+   leafMSAA:{value:false},windClock:env.time
+ })
+ return districts.get(env)
+}
+export function foliageLight({scene,renderer,sky,sun},env){
+ const input=uniforms(env)
+ const gl=renderer.getContext()
+ const samples=gl.getParameter(gl.SAMPLES)
+ const previous=scene.onBeforeRender
+ scene.onBeforeRender=function(...args){
+   previous.apply(this,args)
+   const target=renderer.getRenderTarget()
+   input.leafMSAA.value=(target?target.samples:samples)>1
+   input.leafSun.value.subVectors(sun.position,sun.target.position).normalize()
+   input.leafBeam.value.copy(sun.color).multiplyScalar(sun.intensity/Math.PI)
+   input.leafSky.value.copy(sky.color).multiplyScalar(sky.intensity/Math.PI)
+   input.leafEarth.value.copy(sky.groundColor).multiplyScalar(sky.intensity/Math.PI)
+ }
+ return ()=>{scene.onBeforeRender=previous}
+}
+
+// Gusts travel across the site. Evaluate the same bend field in district
+// space for wood and sprays on either side of a joint. The second, faster
+// flex only affects the tips. Small grasses flex from UV zero.
+const wind=`
+ uniform float windClock;
+ vec3 gust(vec3 p,float tip,float blade){
+   float t=windClock;
+   float phase=dot(p,vec3(.69,.24,.47));
+   float envelope=.68+.32*sin(phase*.6-.79*t);
+   float swing=sin(phase-1.6*t)+.34*sin(phase*1.41-2.27*t);
+   float flex=sin(3.42*t-dot(p,vec3(3.84,.93,2.1)))+.42*sin(6.7*t-4.9*phase);
+   float stem=smoothstep(.72,5.91,p.y)*(1.-blade);
+   vec2 drift=vec2(.056,.026)*stem*swing+vec2(.017,-.008)*tip*flex;
+   return vec3(drift.x,-.0035*tip*flex,drift.y)*envelope*smoothstep(0.,.75,t);
+ }
+`
+const shared=`
+ uniform vec3 leafSun,leafBeam,leafSky,leafEarth;
+`
+
+// The canvas is shared with transparent plan previews. Alpha-to-coverage
+// selects the MSAA samples, but must not punch a second hole in each
+// covered sample when Chrome composites the canvas onto the page. Keep
+// its RGB unweighted and accumulate opacity over the existing surface.
+export function cutout(mesh){
+ const mat=mesh.material
+ mesh.renderOrder=1
+ mat.blending=T.CustomBlending
+ mat.blendSrc=T.OneFactor
+ mat.blendDst=T.ZeroFactor
+ mat.blendSrcAlpha=T.OneFactor
+ mat.blendDstAlpha=T.OneMinusSrcAlphaFactor
+}
+
+// Remap each mip at sampling time. These endpoints are calibrated against
+// a 4x linear supersample in tests/realism-coverage.mjs. Narrow the ramp
+// in the distance or the same MSAA samples drop out on successive layers.
+function coverage(shader,large){
+ shader.fragmentShader='uniform bool leafMSAA;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+   float alpha=diffuseColor.a;
+   vec2 px=vMapUv*vec2(textureSize(map,0));
+   vec2 dx=dFdx(px),dy=dFdy(px);
+   float lod=.5*log2(max(1.,max(dot(dx,dx),dot(dy,dy))));
+   float distant=smoothstep(4.,7.,lod);
+   float cutoff=mix(${large?'.498':'.40'},${large?'.39':'.31'},distant);
+   if(leafMSAA){
+     float halfWidth=mix(.25,.105,distant);
+     diffuseColor.a=clamp(.5+(alpha-cutoff)/(2.*halfWidth),0.,1.);
+     if(diffuseColor.a<.08)discard;
+   }else{
+     if(alpha<cutoff)discard;
+     diffuseColor.a=1.;
+   }
+ `)
+}
+
+// Use the six baked optical depths for directional self-shade and the
+// gradient of openness to turn normals outwards, away from dense wood.
+// Keep vein normals and roughness from the original glTF material.
+export function mapleMaterial(mat,env){
+ const wood=mat.name==='maple-bark',shoot=mat.name==='maple-shoot'
+ const prior=mat.onBeforeCompile
+ if(shoot)mat.map.anisotropy=4
+ mat.alphaToCoverage=shoot
+ mat.customProgramCacheKey=()=>mat.name+'-canopy'
+ mat.onBeforeCompile=(s,r)=>{
+   prior.call(mat,s,r)
+   Object.assign(s.uniforms,uniforms(env))
+   s.vertexShader=wind+'\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 fieldPoint=(modelMatrix*vec4(position,1.)).xyz;
+     vec3 offset=gust(fieldPoint,${wood?'0.':'_bend'},0.);
+     // Uniform scale and arbitrary rotation. Use transpose to go back to local axes.
+     transformed+=offset*mat3(modelMatrix)/dot(modelMatrix[0].xyz,modelMatrix[0].xyz);
+   `)
+   if(wood)return
+   if(shoot)coverage(s,true)
+   const link='varying vec4 openSky; varying float sunPath;\n'
+   s.vertexShader=shared+link+`
+     attribute vec3 _lightpos,_lightneg;
+     attribute float _bend;
+   `+s.vertexShader.replace('#include <project_vertex>',`
+     vec3 beam=normalize(leafSun*mat3(modelMatrix));
+     vec3 access=mix(_lightneg,_lightpos,step(vec3(0.),beam));
+     sunPath=dot(access,beam*beam);
+     vec3 slope=_lightpos-_lightneg;
+     openSky=vec4(mat3(modelMatrix)*slope/length(modelMatrix[0].xyz),
+       .5*_lightpos.y+.125*(_lightpos.x+_lightneg.x+_lightpos.z+_lightneg.z));
+     #include <project_vertex>
+   `)
+   s.fragmentShader=shared+link+s.fragmentShader.replace('#include <lights_physical_fragment>',`
+     vec3 skyNormal=normalize(openSky.xyz+vec3(0.,.21,0.));
+     vec3 macro=mat3(viewMatrix)*skyNormal;
+     vec3 fine=normal;
+     normal=normalize(normal+.46*macro);
+     #include <lights_physical_fragment>
+   `).replace('#include <opaque_fragment>',`
+     vec3 ray=mat3(viewMatrix)*leafSun;
+     float scatter=${shoot?'texelRoughness.r':'.865'};
+     // View-facing leaf normal gives a signed cosine on both sides.
+     // Broad forward scattering is strongest looking back toward the sun.
+     float back=max(0.,-dot(fine,ray));
+     float through=max(0.,-dot(normalize(vViewPosition),ray));
+     float direct=.16+.84*sunPath;
+     vec3 skylight=mix(leafEarth,leafSky,.68+.31*skyNormal.y);
+     vec3 ambient=skylight*(.54+.7*openSky.w);
+     vec3 glow=leafBeam*scatter*vec3(1.13,1.26,.68)*(.18+.58*back+through*through*.87);
+     outgoingLight=(reflectedLight.directDiffuse+totalSpecular)*direct+
+        diffuseColor.rgb*(ambient+glow*direct);
+     #include <opaque_fragment>
+   `)
+ }
+}
+
+// Small distant sprays and ground clumps use per-vertex irradiance so
+// their overlapping transparent texels do not each run a lighting pass.
+export function sprayMaterial(mat,env,grass){
+ mat.customProgramCacheKey=()=>grass?'reed':'sprig'
+ mat.onBeforeCompile=s=>{
+   Object.assign(s.uniforms,uniforms(env))
+   coverage(s,false)
+   s.vertexShader=wind+shared+(grass?'':'attribute vec4 crown;\n')+s.vertexShader.replace('#include <project_vertex>',`
+     vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
+     ${grass?`
+     vec3 n=normalize(vec3(instanceMatrix[2].x,.87+uv.y,instanceMatrix[2].z));
+     float access=.22+.78*uv.y;
+     p+=gust(p,uv.y,1.);
+     `:`
+     vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(uv.x-.5)*.81;
+     vec3 n=normalize(radial+vec3(.0,(uv.y-.32)*.85,.0));
+     float access=crown.w*(.53+.47*uv.y);
+     p+=gust(p,smoothstep(.11,1.,uv.y),0.);
+     `}
+     vec3 viewDir=normalize(cameraPosition-p);
+     vec3 face=normalize(instanceMatrix[2].xyz);
+     float sunlit=dot(n,leafSun);
+     float back=max(0.,-dot(viewDir,leafSun));
+     float wrap=max(0.,.39+.61*sunlit);
+     float through=(.2+.65*back*back)*(.3+.7*abs(dot(face,leafSun)));
+     vec3 fill=mix(leafEarth,leafSky,.71+.29*n.y);
+     vColor.rgb*=fill*(.5+.69*access)+leafBeam*access*(wrap+through*vec3(1.09,1.22,.71));
+     vec4 mvPosition=modelViewMatrix*vec4(p,1.);
+     gl_Position=projectionMatrix*mvPosition;
+   `)
+ }
+}
+
+export function swayWood(mat,env){
+ mat.onBeforeCompile=s=>{
+   s.uniforms.windClock=env.time
+   s.vertexShader=wind+s.vertexShader.replace('#include <project_vertex>',`
+    vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
+    vec4 mvPosition=modelViewMatrix*vec4(p+gust(p,0.,0.),1.);
+    gl_Position=projectionMatrix*mvPosition;
+   `)
+ }
+}

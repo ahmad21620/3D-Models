@@ -1,3 +1,4 @@
+import {swayWood} from './foliage'
 import {streetTree} from './models'
 import {leafyEdges} from './sprays'
 import * as T from 'three'
@@ -196,6 +197,7 @@ export function landscape(root,env,kit){
  // Woodlot branches terminate inside the crown. Leave their hidden caps
  // open and keep their collars aligned along the main stem.
  const timber=branchMaterial()
+ swayWood(timber,env)
  const woodland=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,8,1,true),timber,limbs.length)
  limbs.forEach((m,i)=>woodland.setMatrixAt(i,m))
  woodland.castShadow=woodland.receiveShadow=true

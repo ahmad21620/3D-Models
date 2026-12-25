@@ -100,9 +100,14 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   },time)
   const base=process.env.VESPER_URL||'http://127.0.0.1:4174/'
   const before=performance.now()
-  await page.goto(base+'?view=walk&outside=1&weather=0&paused=1',{waitUntil:'networkidle',timeout:90000})
+  await page.goto(base+'?view=walk&outside=1&weather=0&paused=1',{waitUntil:'domcontentloaded',timeout:60000})
   assert.deepEqual(errors,[])
   await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout:15000})
-  await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+  // Do not wait on unrelated Vite connections. Load the Walk textures
+  // and give their finish-ready events time to redraw the paused view.
+  await page.evaluate(async()=>{await document.fonts.ready;
+    await Promise.all(['lake.webp','stone.webp','living.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
+  assert.deepEqual(errors,[])
   return {page,errors,loadMs:Math.round(performance.now()-before)}
 }

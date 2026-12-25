@@ -425,6 +425,51 @@ trunk['collisionRadius']=.21/.51
 trunk['siteID']='east-verge-03'
 shoots=sprays.obj('Field maple | opposite shoots',finish('maple-shoot','crown'))
 leaves=blades.obj('Field maple | outer blades',finish('maple-leaf'))
+
+def light_volume():
+    # Optical depth along +/- X, Y, Z in glTF coordinates. Integrate over
+    # the actual folds, then blur the density rather than the visibility.
+    # This leaves broad gaps open and softens only local self-occlusion.
+    import numpy as np
+    step=.195
+    def grid(points):
+        xyz=np.asarray(points)
+        return (xyz[:,[0,2,1]]*[1,1,-1]+[10,1,9])/step
+    pcs=grid(sprays.p)
+    a,b,c,d=pcs[np.asarray(sprays.faces)].transpose(1,0,2)
+    area=.5*np.linalg.norm(np.cross(c-a,d-b),axis=1)
+    # Approximately 40% cutout fill and half the solid surface area on
+    # average when a randomly tilted shoot is seen along an axis.
+    field=np.zeros((100,70,100))
+    for corner in [a,b,c,d]:
+        np.add.at(field,tuple(np.rint(corner).astype(int).T),.25*.40*.5*area)
+    for axis in range(3):
+        for k in range(4):
+            field=.5*field+.25*(np.roll(field,-1,axis)+np.roll(field,1,axis))
+    def path(axis,sign):
+        density=field if sign==-1 else np.flip(field,axis)
+        depth=density.cumsum(axis)-.5*density
+        return np.exp(-(depth if sign==-1 else np.flip(depth,axis)))
+    layers=np.stack([path(ax,sign) for sign in [1,-1] for ax in range(3)],axis=3)
+    def bake(batch,mesh):
+        coords=grid(batch.p)
+        lo=np.floor(coords).astype(int)
+        frac=coords-lo
+        assert np.all(lo>=0) and np.all(lo+1<field.shape)
+        sample=np.zeros((len(lo),6))
+        for delta in np.ndindex(2,2,2):
+            weight=np.where(delta,frac,1-frac).prod(axis=1)
+            sample+=layers[tuple((lo+delta).T)]*weight[:,None]
+        print('Canopy openness',mesh.name,np.percentile(sample,[1,50,99]),flush=True)
+        for i,name in enumerate(['_LIGHTPOS','_LIGHTNEG']):
+            attr=mesh.attributes.new(name,'FLOAT_VECTOR','POINT')
+            attr.data.foreach_set('vector',sample[:,3*i:3*i+3].astype('f').ravel())
+    return bake
+
+exposure=light_volume()
+exposure(sprays,shoots.data)
+exposure(blades,leaves.data)
+
 bpy.ops.wm.save_as_mainfile(filepath=str(work/'field-maple.blend'),compress=True)
 bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,export_extras=True,
    export_normals=True,export_texcoords=True,export_materials='EXPORT',export_image_format='AUTO',

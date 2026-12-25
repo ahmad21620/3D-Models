@@ -1,3 +1,4 @@
+import {cutout,sprayMaterial} from './foliage'
 import * as T from 'three'
 
 // Generate a branch silhouette once. The same cutout is shared by the tree crowns.
@@ -94,45 +95,37 @@ export function leafyEdges(root,parts,env){
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
  const matrix=new T.Object3D()
  function batch(grass,instances){
-  // Light the spray as one cluster: use the card's position in the crown
-  // instead of its arbitrary facing. No normals or PCF per cutout fragment.
-  const mat=new T.MeshBasicMaterial({map:sprite(grass,rnd),side:T.DoubleSide,alphaTest:.255,alphaToCoverage:true})
-  mat.onBeforeCompile=s=>{
-   s.uniforms.dayGain=env.dayGain||{value:1}
-   s.uniforms.swayTime=env.time
-   s.uniforms.storm=env.rain
-   s.uniforms.cloudCover=env.cloud||{value:0}
-   s.vertexShader='uniform float dayGain,swayTime,storm,cloudCover;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-     vec3 center=instanceMatrix[3].xyz;
-     float phase=dot(center.xz,vec2(.34,.18));
-     transformed.x+=sin(swayTime*1.52+phase)*uv.y*(.019+.036*storm);
-     float sun=.5+.5*sin(dot(center,vec3(2.85,4.7,1.9)));
-     float exposure=mix(.59,1.12,sun)*(.68+.59*uv.y);
-     vColor.rgb*=mix(vec3(1.045,.98,.89)*exposure,vec3(.69,.78,.85),cloudCover)*(1.-.24*storm)*dayGain;`)
-   // Light bleeding through thin leaf edges without depth sorting.
-   s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`#include <alphatest_fragment>
-     diffuseColor.rgb+=diffuseColor.rgb*(1.-diffuseColor.a)*vec3(.26,.22,.11);`)
-  }
-  // Bend the twig through two shallow facets, so an oblique view never
+  const mat=new T.MeshBasicMaterial({map:sprite(grass,rnd),side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true})
+  sprayMaterial(mat,env,grass)
+  // Bend the twig through shallow folds, so an oblique view never
   // collapses every leaf on a stem to a single edge.
-  const geometry=new T.PlaneGeometry(1,1,grass?1:2)
+  const geometry=new T.PlaneGeometry(1,1,grass?1:2,grass?1:2)
   if(!grass){
    const p=geometry.attributes.position
-   p.setZ(1,.125);p.setZ(4,.075)
+   // Cup at the midrib, twist along the stem, taper toward both ends.
+   for(let j=0;j<9;j++){
+     const x=p.getX(j),y=p.getY(j)
+     p.setXYZ(j,x*(1.-y*y*.83),y,(.5-Math.abs(x))*.37-.18*y*y+.4*x*y)
+   }
   }
   for(const cell of plantCells(instances,([x,,z])=>[x,z])){
   const count=cell.filter(r=>!r[6]).length
-  const mesh=new T.InstancedMesh(geometry,mat,count)
+  const local=grass?geometry:geometry.clone()
+  const crown=grass?null:new T.InstancedBufferAttribute(new Float32Array(count*4),4)
+  if(crown)local.setAttribute('crown',crown)
+  const mesh=new T.InstancedMesh(local,mat,count)
+  cutout(mesh)
   mesh.receiveShadow=false
   mesh.castShadow=!grass
   let i=0
-  cell.forEach(([x,y,z,w,h,color,omit])=>{
+  cell.forEach(([x,y,z,w,h,color,omit,slope])=>{
    matrix.position.set(x,y,z)
    matrix.rotation.set(grass?rnd()*.32-.16:rnd()*1.87-.93,rnd()*6.28,grass?rnd()*.46-.23:rnd()*1.5-.75)
    if(omit)return
-   matrix.scale.set(w,h,1)
+   matrix.scale.set(w,h,grass?1:w)
    matrix.updateMatrix()
    mesh.setMatrixAt(i,matrix.matrix)
+   if(crown)crown.setXYZW(i,...slope)
    mesh.setColorAt(i++,color)
   })
   if(!count)continue
@@ -151,7 +144,8 @@ export function leafyEdges(root,parts,env){
    const y=(i+.5)/count-.5
    const radius=Math.sqrt(.25-y*y)*(.47+rnd()*.37)
    const scale=.72+rnd()*.24
-   branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color.clone().multiplyScalar(1.12+y*.78-.23*Math.cos(a+.93)),omit])
+   branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color,omit,
+     [Math.cos(a)*radius*2,y*2,Math.sin(a)*radius*2,.72+y*.45+radius*.53]])
   }
  }
  for(const [x,z,len,across] of [[-13,5.75,31,true],[-14,12.25,67,true],[-51,-31,101,true],[-51,-26,101,true],[17,-24,30,false],[18,-24,30,false],[24,-24,30,false],[24,12,25,false],[19,12,25,false],[18,12,25,false],[25,13,24,false],[-22,-24,24,false],[19,-24,30,false]]){
