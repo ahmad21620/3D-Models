@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 08.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 09.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -76,7 +76,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the same crown is recognisable front-lit, backlit and through glass. Rotate and approach slowly. Reject charcoal halos, sparkling pixels, sheets seen edge-on, synchronized swaying and missing foliage. Compare canopy coverage against a high-resolution reference downsampled to the test frame. [Leaf materials](https://docs.unity.com/en-us/speedtree-modeler/10/materials-and-maps) · [Coverage-preserving mipmaps](https://docs.unity.com/en-us/engine/6000.0/script-reference/unityeditor/textureimportersettings/mipmapspreservecoverage) · [Vegetation motion](https://developer.nvidia.com/gpugems/gpugems3/part-iii-rendering/chapter-16-vegetation-procedural-animation-and-shading-crysis)
 
-- [ ] **08 · Build a physical material library.** Use explicit finish IDs. Start with bark, soil, concrete, veneer, woven upholstery, powder-coated steel, brushed metal and glass. Set real repeat dimensions, grain orientation and edge construction. Store base color in sRGB, normal and roughness data as linear data. Keep directional light out of base color. Use millimetre-scale bevels appropriate to fabrication, larger radii on upholstery and true profiles on silhouettes. Bake fine seams and relief into maps.
+- [x] **08 · Build a physical material library.** Use explicit finish IDs. Start with bark, soil, concrete, veneer, woven upholstery, powder-coated steel, brushed metal and glass. Set real repeat dimensions, grain orientation and edge construction. Store base color in sRGB, normal and roughness data as linear data. Keep directional light out of base color. Use millimetre-scale bevels appropriate to fabrication, larger radii on upholstery and true profiles on silhouettes. Bake fine seams and relief into maps.
+
+  **Verified** · `a522430` · `evidence/realism/08/` · `swatch2/comparison.json` shows GLB round trip, eight test objects, neutral and grazing samples, desaturation, Walk and editor. `final/` contains 16 conference views. `verified.json` includes import, three-storey reuse, 24 pixel-identical stair comparisons, and HD 630 results at 1366x768 4x MSAA. The 12.24/12.28 FPS arrival/office replay misses the performance target. Room shading is still costly.
 
   **Pass** when the materials remain distinguishable in a neutral lighting test, at grazing angles and with color saturation reduced. Check the same samples in Walk, editor and GLB. A finish change must retain its grain, scale and physical behavior. [Khronos PBR](https://www.khronos.org/gltf/pbr) · [Color management](https://threejs.org/manual/pages/color-management.html) · [Blender bevels](https://docs.blender.org/manual/en/4.0/modeling/modifiers/generate/bevel.html)
 
