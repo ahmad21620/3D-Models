@@ -234,7 +234,11 @@ export function Walk({path,go,studio}){
    renderer.shadowMap.needsUpdate=!sun.shadow.map
    attachDepth(sun.shadow,true)
  }
- function prepareWalk(){
+ let cancelled=false,disconnect=()=>{}
+ // Keep cancel, paint and other input responsive while loading. Yield
+ // between complete passes, never with the shared renderer half configured.
+ const nextTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
+ async function prepareWalk(){
    light(45,new V(32,0,20))
    const h=illuminate(renderer,sun,sky,studio.time,0,path.weather||0)
    scene.fog.color.set(h.haze)
@@ -242,21 +246,23 @@ export function Walk({path,go,studio}){
    scene.fog.far=h.far
    scene.matrixWorldAutoUpdate=false
    const old=renderer.getViewport(new T.Vector4())
-   // Use the canvas format and antialiasing of the live pass. Only
-   // initialization uses a tiny viewport, never a presented Walk frame.
-   renderer.setViewport(0,0,1,1)
-   try{
-     district.prime()
-     for(let i=0;i<levels.length;i++){
+   for(let i=-1;i<levels.length;i++){
+     await nextTask()
+     if(cancelled)return
+     renderer.setViewport(0,0,1,1)
+     const restore=[]
+     try{
+       if(i<0){district.prime();continue}
        switchFloor(i)
-       const restore=[]
        world.traverseVisible(o=>{
          if(o.geometry&&o.frustumCulled){restore.push(o);o.frustumCulled=false}
        })
-       try{renderer.render(scene,camera)}
-       finally{for(const o of restore)o.frustumCulled=true}
+       renderer.render(scene,camera)
+     }finally{
+       for(const o of restore)o.frustumCulled=true
+       renderer.setViewport(old)
      }
-   }finally{renderer.setViewport(old)}
+   }
    switchFloor(pos.i)
  }
  function render(){
@@ -381,14 +387,31 @@ export function Walk({path,go,studio}){
  el.onpointerdown=e=>{drag=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)}
  el.onpointermove=e=>{if(!drag)return;pos.a-=(e.clientX-drag[0])*.005;pos.pitch=clamp(pos.pitch-(e.clientY-drag[1])*.004,-1.17,1.05);drag=[e.clientX,e.clientY];dirty=true}
  el.onpointerup=el.onpointercancel=()=>drag=null
- const ro=new ResizeObserver(resize);ro.observe(el);resize();prepareWalk();render();raf=requestAnimationFrame(tick)
+ async function initialize(){
+   const canvas=renderer.domElement
+   canvas.style.visibility='hidden'
+   resize()
+   await prepareWalk()
+   if(cancelled)return
+   const ro=new ResizeObserver(resize)
+   disconnect=()=>ro.disconnect()
+   ro.observe(el)
+   resize()
+   render()
+   canvas.style.visibility=''
+   raf=requestAnimationFrame(tick)
+ }
+ initialize().catch(e=>{if(!cancelled){console.error(e);fail(true)}})
 
  return ()=>{
+   cancelled=true
+   disconnect()
+   renderer.domElement.style.visibility=''
    district.dispose();lens.dispose();dispose(glassPass)
    if(world)scene.remove(world)
    for(const entry of levelsInUse.values())retire(entry)
    levelsInUse.clear()
-   ro.disconnect();cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
+   cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
  },[])
  useLayoutEffect(()=>ref.syncMarker?.(),[outside])
  const steer=e=>{
@@ -399,7 +422,7 @@ export function Walk({path,go,studio}){
  }
  return <div className="walking">
  <div className="viewport" role="img" ref={ref} aria-label={outside?'Walk through the village':'Walk through Obsidian'}/>
- <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{outside?where:levels[p.current.i]+' / '+where}</b>
+ <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{error?'WebGL unavailable':!where?'Opening Walk...':outside?where:levels[p.current.i]+' / '+where}</b>
  {inside&&<button className="editHere" onClick={()=>go({page:'studio',level:inside.i,area:plans[inside.i].indexOf(inside)},true)}>Edit area ↗</button>}</div>
  <div className="pad" aria-label="Drag to move" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}} onPointerMove={steer} onLostPointerCapture={e=>{stick.current=[0,0];e.currentTarget.firstChild.style.translate='0px 0px'}}><span>✥</span></div>
  <div className="walkTip">{error?'WebGL unavailable. Return to the floor plan.':<><span>WASD to move · Arrows to turn · </span>Drag to look</>}</div>

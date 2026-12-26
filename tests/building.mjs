@@ -17,7 +17,13 @@ const close=async()=>sel('dialog').waitFor({state:'hidden'})
 try{
 await enter('studio&level=3&area=1')
 await snap('studio')
-await sel('.officeTop').getByText('Walk').click()
+// Edge may wait for the first WebGL paint inside the click action.
+ // Give the whole cold scene transition the same deadline as canvas setup.
+const opening=performance.now()
+await sel('.officeTop').getByText('Walk').click({timeout:30000})
+const action=performance.now()-opening
+await sel('.walking canvas').waitFor({timeout:Math.max(1,30000-action)})
+console.log('First Walk action and visible canvas in ms',action,performance.now()-opening)
 await snap('walk')
 await click('← Exit walk')
 await sel('.rail-b input').press('ArrowLeft')
@@ -58,7 +64,7 @@ await p.getByText('Return to studio',{exact:false}).first().click();await close(
 await p.setViewportSize({width:390,height:844});await snap('mobile')
 await click('Furniture');await snap('mobileFurniture')
 await p.setViewportSize({width:320,height:700});await snap('tinyEdit')
-await enter('walk&level=3');await snap('walkPhone')
+await enter('walk&level=3');await sel('.walking canvas').waitFor({timeout:30000});await snap('walkPhone')
 await p.setViewportSize({width:1280,height:720});await snap('stairs')
 const travel=async(key,axis,sign,end)=>{
  await p.keyboard.down(key)

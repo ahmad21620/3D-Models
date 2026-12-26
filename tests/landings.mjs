@@ -25,6 +25,7 @@ await p.goto(url+'?view=plan&level=2',{waitUntil:'networkidle'})
 await snap('mez')
 for(const i of [2,3]){
  await p.goto(url+'?view=walk&level='+i,{waitUntil:'networkidle'})
+ await sel('.walking canvas').waitFor({timeout:30000})
  const move=async(k,axis,sign,end)=>{
  await p.keyboard.down(k)
  await p.waitForFunction(([axis,sign,end])=>{

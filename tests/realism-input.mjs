@@ -48,9 +48,13 @@ async function verify(width,height){
  try{
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:30000})
   const launch=page.getByRole('button',{name:'Walk village'})
-  if(touch)await launch.tap()
-  else await launch.click()
-  await viewport.locator('canvas').waitFor({timeout:30000})
+  // A cold navigation may keep the triggering action pending until
+  // first paint. Bound action and canvas together, including setup.
+  const start=performance.now()
+  if(touch)await launch.tap({timeout:30000})
+  else await launch.click({timeout:30000})
+  await viewport.locator('canvas').waitFor({timeout:Math.max(1,30000-(performance.now()-start))})
+  console.log('First Walk visible',width,Math.round(performance.now()-start),'ms')
   await page.locator('.districtPending').waitFor({state:'hidden'})
   await hud(true)
   if(touch){

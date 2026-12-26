@@ -260,7 +260,8 @@ try{
         const line='world = hallway(current, scene, studio.book, studio.time, false, path.weather || 0, shell);'
         const retire='dispose(entry.world);'
         assert.ok(code.includes(line)&&code.includes(retire)&&code.includes('lens.draw(scene, camera, true,'))
-        return code.replace('prepareWalk();','const beforeInit=performance.now();prepareWalk();window.initialization={ms:performance.now()-beforeInit,levels:levelsInUse.size,...renderer.info.memory};').replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')
+        assert.ok(code.includes('await prepareWalk();'))
+        return code.replace('await prepareWalk();','const beforeInit=performance.now();await prepareWalk();window.initialization={ms:performance.now()-beforeInit,levels:levelsInUse.size,...renderer.info.memory};').replace(retire,'const lastFloor=performance.now();'+retire+'window.teardownMs=performance.now()-lastFloor;')
           .replace('lens.draw(scene, camera, true,','window.submitStart=performance.now();lens.draw(scene, camera, true,')
           .replace(line,'const buildStart=performance.now();'+line+'window.floorBuildMs=performance.now()-buildStart;')
       }

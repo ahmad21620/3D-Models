@@ -60,8 +60,22 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      if(first){
        attachDepth(sun.shadow)
        hardwareSun(root,sun)
+       // A reflected draw can be the first consumer of directDepth.
+       // Populate it before any material samples the comparison texture.
+       // The light sees all casters, the scratch camera sees no district.
+       const away=new T.PerspectiveCamera(30,1,.1,1)
+       away.position.set(0,300,0)
+       const scratch=new T.WebGLRenderTarget(1,1)
+       try{
+         renderer.setRenderTarget(scratch)
+         renderer.shadowMap.needsUpdate=true
+         renderer.render(scene,away)
+       }finally{
+         renderer.setRenderTarget(old)
+         scratch.dispose()
+       }
      }
-     renderer.shadowMap.needsUpdate=first
+     renderer.shadowMap.needsUpdate=false
      renderer.autoClear=true
      frame.beforeRender(gather?()=>gather(null,true):null)
      renderer.setRenderTarget(target.canvasPass?null:target)
