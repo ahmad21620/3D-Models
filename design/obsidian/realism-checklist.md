@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 24.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 25.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -180,7 +180,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when repeated floor changes stabilize in memory, no model appears abruptly and the chosen version improves measured cost without losing visible detail. [Khronos compression guide](https://github.com/KhronosGroup/3D-Formats-Guidelines/blob/main/subpages/KTXArtistGuide_glTF-Transform.md) · [Three.js device support detection](https://threejs.org/docs/pages/KTX2Loader.html)
 
-- [ ] **24 · Verify the whole application.** Repeat the route and timing protocol. Run the existing [regression suites](../../README.md#verification), [outdoor travel](../../tests/travel-world.mjs) and [portal checks](../../tests/portal-visibility.mjs). Include both stair cores, every plan, camera turns at windows, mobile controls, keyboard, fallback, reduced motion, undo, save/reload, comparison and checkout.
+- [x] **24 · Verify the whole application.** Repeat the route and timing protocol. Run the existing [regression suites](../../README.md#verification), [outdoor travel](../../tests/travel-world.mjs) and [portal checks](../../tests/portal-visibility.mjs). Include both stair cores, every plan, camera turns at windows, mobile controls, keyboard, fallback, reduced motion, undo, save/reload, comparison and checkout.
+
+  **Verified** · `8984ce6` · `evidence/realism/24/` · Primary HD 630 gate passed on AC Balanced, Chrome 159.0.8154.113, fixed 4x MSAA. 1366 x 768 street 50.98-51.41 FPS, office and stairs 54.85-55.26, worst warm p95 33.48 ms. One 116.63 ms exit gap. Five minutes 55.23 FPS, 16 crossings, zero rebuilds. Secondary 1920 x 1080 averaged 34.72-35.09 and 45.31-45.69, stairs 51.07-51.78. Secondary street p95 50.02 ms missed 40 ms, worst 116.72 ms at interior turn, two roughly 100 ms office pans. Build and README workflows passed including cold entry timing, 320 and 390 px desktop emulation. Reviewed 208-frame clip, 189 moving comparisons, 240 stair pairs, 12 round trips and 69,497 rays. See presented, release and evidence/obsidian/group4-* tests. First Walk on fresh input pages took 7.06-19.09 seconds. The cold action and visible canvas share a 30-second test timeout.
 
   **Pass** when the checks pass on the final build and the dry routes meet the agreed frame budget. Review real desktop and 390 px and 320 px layouts. A mobile viewport on the PC tests layout only.
 
