@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 25.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**All 25 items complete.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -50,7 +50,7 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when furniture contacts its support to within a proposed 2 mm on flat surfaces, including after moving onto wood. Inspect the top diagonal and both stair cores in section. No exterior slivers through opaque walls, duplicate frames, coincident surfaces or changes to walkable routes.
 
-- [x] **04 · Test one chair and one tree from model to browser.** Use a trial chair and tree in Blender or equivalent. Keep this first import small. Finish the artwork in 05–06. Keep source files, metre dimensions, pivots, UVs, editable finish slots, collision proxies, source URL and redistribution rights. Export glTF/GLB. Map assets to stable project IDs and reuse geometry across instances. Preserve selection and existing save semantics. Keep the old implementation selectable during the trial. The current [GLB export](../../tests/export-obsidian.mjs) is a useful baseline. It recreates materials by color and cannot serve as the editable source for the new work.
+- [x] **04 · Test one chair and one tree from model to browser.** Use a trial chair and tree in Blender or equivalent. Keep this first import small. Finish the artwork in 05–06. Keep source files, metre dimensions, pivots, UVs, editable finish slots, collision proxies, source URL and redistribution rights. Export glTF/GLB. Map assets to stable project IDs and reuse geometry across instances. Preserve selection and existing save semantics. Keep the old implementation selectable during the trial. The original exporter used colour to infer materials. See item 25 for the [current GLB export](../../tests/export-obsidian.mjs) and editable source.
 
   **Verified** · `d82dca2` · `evidence/realism/04/` · The original chair and maple passed the import trial. `reference/` compares isolated WebGL and Cycles silhouettes, chair 99.46-99.62% overlap and tree 90.50-92.66%. `import/` verifies old and new named saves, editing, three fallbacks, matched map and Walk masks and 129 unchanged tree proxies. All 50 repeated camera comparisons and six first-frame pairs matched. See `verified.json`. Short HD 630 runs reached 25.64 / 17.60 FPS at 1366 with 4x MSAA. Worst stair gap 1383 ms. Leaf density and caster shadows need further work.
 
@@ -186,7 +186,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the checks pass on the final build and the dry routes meet the agreed frame budget. Review real desktop and 390 px and 320 px layouts. A mobile viewport on the PC tests layout only.
 
-- [ ] **25 · Preserve the building.** Keep editable models, texture sources, asset rights and a repeatable export recipe. Extend [the default GLB exporter](../../tests/export-obsidian.mjs) to preserve explicit materials, named objects and floor hierarchy. Separate fixed building fabric from furnishings. Define what the portable version omits, including live illumination, editing and animation.
+- [x] **25 · Preserve the building.** Keep editable models, texture sources, asset rights and a repeatable export recipe. Extend [the default GLB exporter](../../tests/export-obsidian.mjs) to preserve explicit materials, named objects and floor hierarchy. Separate fixed building fabric from furnishings. Define what the portable version omits, including live illumination, editing and animation.
+
+  **Verified** · `84ec63b` · `evidence/realism/25/` · Khronos zero errors and warnings. Checked instancing separately. Babylon.js 9.40.0 and Blender 4.5.18 imported 117 panes, seven correct elevations, 126 areas and independent floor controls. Reviewed the cafe detail in Babylon. Reopened the Blender file with 164 packed images, 1381 furnishing pivots, 253 fixtures and 12 stair assemblies. Cafe and task chairs retained 2336 and 8884 triangles respectively. Repeated GLB export matched all accessor and image bytes with a different image storage order. See [asset guide](assets/README.md) for reproduction and limits. Performance results and the secondary 1080p frame pacing exception are recorded in 24.
 
   **Pass** when validation, an independent viewer and a Blender reimport confirm metre scale, seven levels, 126 areas, material assignments, controls for hiding floors in the source model, and visible fine detail. Check instancing support in the intended viewer. [Khronos validator](https://github.khronos.org/glTF-Validator/)
 
