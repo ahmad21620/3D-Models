@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 23.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 24.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -174,7 +174,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
 ## 23–25 · Performance, preservation and release
 
-- [ ] **23 · Reduce measured costs.** Batch repeated geometry by material and spatial cell. Track overdraw in foliage, shadow casters, draw submissions, texture memory, shader compilation, uploads and floor rebuilds. Compare compressed GLBs with the source at the target screen size. Trial KTX2 with UASTC for normals and packed occlusion, roughness and metalness. Compare ETC1S for color. Inspect leaf edges before committing to a codec. Preload before a view opens, retain a continuous visible representation and release unused resources.
+- [x] **23 · Reduce measured costs.** Batch repeated geometry by material and spatial cell. Track overdraw in foliage, shadow casters, draw submissions, texture memory, shader compilation, uploads and floor rebuilds. Compare compressed GLBs with the source at the target screen size. Trial KTX2 with UASTC for normals and packed occlusion, roughness and metalness. Compare ETC1S for color. Inspect leaf edges before committing to a codec. Preload before a view opens, retain a continuous visible representation and release unused resources.
+
+  **Verified** · `49ee369` · `evidence/realism/23/` · Lossless assets 7,551,160 to 5,664,980 bytes, three identical renders. Rejected KTX2 leaf changes. Street draws 200 to 146, 31 mirror matches, 60 focused stair and 26 doorway pairs. Seven 2048-square R8 targets save 84 MiB of logical colour storage, with 13 matching pairs. The upper window submission dropped from 854 to 10 ms after priming. 2,366 geometries and 457 textures remained stable. No new compiles or texture uploads on the repeat circuit. Invalid, delayed and fallback imports passed.
 
   **Pass** when repeated floor changes stabilize in memory, no model appears abruptly and the chosen version improves measured cost without losing visible detail. [Khronos compression guide](https://github.com/KhronosGroup/3D-Formats-Guidelines/blob/main/subpages/KTXArtistGuide_glTF-Transform.md) · [Three.js device support detection](https://threejs.org/docs/pages/KTX2Loader.html)
 
