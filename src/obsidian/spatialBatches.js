@@ -25,11 +25,24 @@ export function spatialBatches(group,site=false){
    }
    matrices.setUsage(T.DynamicDrawUsage)
    colors.setUsage(T.DynamicDrawUsage)
-   batches.push({o,runs,pose:matrices.array.slice(),tint:colors.array.slice()})
+   // A previous draw may still be reading its instance data on the GPU.
+   // Cycle four pairs only when the visible set changes. Keep each pair
+   // on the owning geometry so Three uploads it during warm-up and frees
+   // it on disposal, even if it is not the mesh's last active pair.
+   const slots=[]
+   for(let i=0;i<4;i++){
+     const matrix=i?matrices.clone():matrices,color=i?colors.clone():colors
+     const key='batch'+o.id+'_'+i
+     o.geometry.setAttribute(key+'Matrix',matrix)
+     o.geometry.setAttribute(key+'Color',color)
+     slots.push({matrix,color})
+   }
+   batches.push({o,runs,slots,activeSlot:0,pose:matrices.array.slice(),tint:colors.array.slice()})
  })
  const vp=new T.Matrix4(),f=new T.Frustum()
  return function update(projection,all=false){
-   for(const {o,runs,pose,tint} of batches){
+   for(const batch of batches){
+     const {o,runs,pose,tint,slots}=batch
      if(!all){
        let parent=o
        while(parent&&parent.visible)parent=parent.parent
@@ -42,7 +55,10 @@ export function spatialBatches(group,site=false){
        if(r.active!==visible){r.active=visible;dirty=true}
      }
      if(!dirty)continue
-     const m=o.instanceMatrix,c=o.instanceColor
+     batch.activeSlot=(batch.activeSlot+1)%slots.length
+     const {matrix:m,color:c}=slots[batch.activeSlot]
+     o.instanceMatrix=m
+     o.instanceColor=c
      let n=0
      for(const {a,b,active} of runs)if(active){
        m.array.set(pose.subarray(a*16,b*16),n*16)

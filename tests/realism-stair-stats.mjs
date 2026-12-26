@@ -9,12 +9,13 @@ const read=file=>JSON.parse(readFileSync(join(dir,file+'.json'),'utf8'))
 const {timings}=read('summary')
 const stats={}
 const round=n=>Number(n.toFixed(2))
-for(const key of Object.keys(timings).filter(k=>/-(office-\d+|soak)$/.test(k))){
+for(const key of Object.keys(timings).filter(k=>/-(first-office|office-\d+|soak)$/.test(k))){
  const run=read(key)
  const {rows,trace,repeat}=run
  const times=[...new Set(trace.present)]
  const gaps=[],flights=[]
- // The soak loads its starting camera from the pier at t=0.
+ // The first office pass and soak can switch to the starting floor at t=0.
+ // Count only crossings during the actual flight.
  const changes=rows.filter((r,i)=>i>0&&r.rebuild)
  let start
  for(const r of rows){

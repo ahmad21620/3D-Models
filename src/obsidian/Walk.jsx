@@ -10,8 +10,8 @@ import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
 import {eyeHeight} from './site'
-import {rearPlane,hasWindow,viewWidth} from './enclosure'
-import {cafeGlazing} from './cafeGlazing'
+import {rearPlane,hasWindow,viewWidth,receptionScreen,transom} from './enclosure'
+import {cafeGlazing,receptionGlass} from './cafeGlazing'
 import {makeDistrict} from './districtWorld'
 import {structure} from './structure'
 import {VillageInset} from './VillageInset'
@@ -20,7 +20,7 @@ import {illuminate} from './solar'
 import {daylight} from './daylight'
 import React,{useEffect,useRef,useState,useLayoutEffect} from 'react'
 import * as T from 'three'
-import {setup,V,kit,PI} from './model'
+import {setup,V,kit,PI,joinSlabEdges} from './model'
 import {dispose} from './Atlas'
 import {plans,levels,outline,rise} from './plans'
 import {cores,sample,lightsArt,stairOpenings} from './spatial'
@@ -73,7 +73,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
  if(h?i<6:i>0)s.holes.push(...stairOpenings())
- const floor=new T.Mesh(new T.ShapeGeometry(s).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
+ const floor=new T.Mesh(joinSlabEdges(new T.ShapeGeometry(s)).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
  floor.material.userData.finishID=h?surfaceID.plaster:surfaceID.concrete
  // The structural skins sit behind the finish layer. Draw last so the
  // depth test rejects covered areas before the expensive lighting shader.
@@ -132,14 +132,19 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    lamps.userData.luminaires=true
    daylight(room,q,time,true,live,false,weather)
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
-   if(q.key==='1-5')plaque(group,'Lifts   →     /     Forum   ↗',5.716,1.65,.18,2.28,-Math.PI/2)
+   if(receptionScreen(q))plaque(group,'←   Lifts     /     Forum   ↖',q.w/2+.074,3.073,1.79,1.10,Math.PI/2)
    group.add(room)
    g.add(group)
    const bounds=new T.Box3().setFromObject(group)
    const contents=room.children.filter(m=>m.userData.interiorContents)
    for(const mesh of contents)mesh.userData.walkBounds=new T.Box3().setFromObject(mesh)
    const aperture=(width,z)=>new T.Box3(new V(-width,-.1,z-.14),new V(width,3.4,z+.14)).applyMatrix4(group.matrixWorld)
-   g.userData.rooms.push({q,room,group,bounds,contents,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
+   let sideWindow
+   if(receptionScreen(q)){
+     const {half,bottom,top}=transom
+     sideWindow=new T.Box3(new V(q.w/2-.16,bottom,-half),new V(q.w/2,top,half)).applyMatrix4(group.matrixWorld)
+   }
+   g.userData.rooms.push({q,room,group,bounds,contents,sideWindow,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
  }
  const shell=i&&sharedShell||structure(i,book,archive)
  g.userData.shell=shell
@@ -179,9 +184,10 @@ export function Walk({path,go,studio}){
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
  const lens=makeLens(renderer,true)
  const glassPass=new T.Scene(),cafeGlass=cafeGlazing(studio.time)
- glassPass.add(cafeGlass)
- const crop=portalScissor()
- let windowVisible=false,lastRoom,lastStatus,lastSide
+ const reception=receptionGlass()
+ glassPass.add(cafeGlass,reception)
+ const crop=portalScissor(),siteOpenings=[]
+ let liveVista=false,lastRoom,lastStatus,lastSide
  const frustum=new T.Frustum(),vp=new T.Matrix4(),exitBounds=new T.Box3()
  const gate={scissor:new T.Vector4()}
  renderer.shadowMap.autoUpdate=false
@@ -245,6 +251,19 @@ export function Walk({path,go,studio}){
    scene.fog.near=h.near
    scene.fog.far=h.far
    scene.matrixWorldAutoUpdate=false
+   // Queue WebGL links before drawing forces a wait on reflection,
+   // uniform and attribute locations. Build the storeys while the
+   // driver compiles the site and the shared interior programs.
+   await nextTask()
+   if(cancelled)return
+   renderer.compile(district.scene,district.camera)
+   renderer.compile(glassPass,camera)
+   for(let i=0;i<levels.length;i++){
+     await nextTask()
+     if(cancelled)return
+     switchFloor(i)
+     renderer.compile(scene,camera)
+   }
    const old=renderer.getViewport(new T.Vector4())
    for(let i=-1;i<levels.length;i++){
      await nextTask()
@@ -254,6 +273,7 @@ export function Walk({path,go,studio}){
      try{
        if(i<0){district.prime();continue}
        switchFloor(i)
+       renderer.shadowMap.needsUpdate=true
        world.traverseVisible(o=>{
          if(o.geometry&&o.frustumCulled){restore.push(o);o.frustumCulled=false}
        })
@@ -307,16 +327,24 @@ export function Walk({path,go,studio}){
    }
  }
  const hiddenExit=shaft&&pos.z<17.7&&(!open||!frustum.intersectsBox(exitBounds))
- const seesHall=!hiddenExit&&(!enclosed||frustum.intersectsBox(enclosed.door))
- windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
- const seesDistrict=windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls))
+ const sideView=enclosed?.sideWindow&&frustum.intersectsBox(enclosed.sideWindow)
+ const seesHall=!hiddenExit&&(!enclosed||sideView||frustum.intersectsBox(enclosed.door))
+ const windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
+ // On the three full-width office floors, a corridor can see the site
+ // only through these facade openings. The narrower floors and the
+ // stair exit retain their own visibility and projection rules.
+ siteOpenings.length=0
+ const corridor=!enclosed&&current>=3&&current<=5&&(!shaft||pos.z>=17.7)
+ const seesDistrict=windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,corridor&&siteOpenings))
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.
  const sealed=(hiddenExit||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
  showShell(world.userData.shell,frustum,sealed,renderer.shadowMap.needsUpdate)
- visibleRooms(world,pos,frustum,q,enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
+ // Door-only culling cannot bound the second sightline into the cafe.
+ visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
  world.userData.prime(!pos.outside)
  if(current>0)gather(vp,renderer.shadowMap.needsUpdate)
+ liveVista=false
  lens.draw(scene,camera,true,0,target=>{
    if(current===0||!seesDistrict)return
    if(shaft&&pos.z<17.6){
@@ -331,7 +359,9 @@ export function Walk({path,go,studio}){
        if(!crop(target,vp,exitBounds))return
      }
    }
-   if(enclosed&&!crop(target,vp,seesHall&&enclosed.door,windowVisible&&enclosed.window))return
+   if(enclosed&&!crop(target,vp,seesHall&&enclosed.door,windowVisible&&enclosed.window,sideView&&enclosed.sideWindow))return
+   if(siteOpenings.length&&!crop(target,vp,...siteOpenings))return
+   liveVista=true
    try{district.behind(camera,current,target,elapsed)}
    finally{
      target.scissorTest=false
@@ -342,8 +372,9 @@ export function Walk({path,go,studio}){
  // still bound. A window seen through the cafe must not overwrite the film.
  if(current>0&&!sealed){
    cafeGlass.position.y=rise[1]-rise[current]
-   cafeGlass.updateMatrixWorld()
-   if(frustum.intersectsObject(cafeGlass)){
+   reception.position.y=transom.bottom+(transom.top-transom.bottom)/2+cafeGlass.position.y
+   glassPass.updateMatrixWorld()
+   if(frustum.intersectsObject(cafeGlass)||frustum.intersectsObject(reception)){
      const clear=renderer.autoClear
      renderer.autoClear=false
      try{renderer.render(glassPass,camera)}finally{renderer.autoClear=clear}
@@ -360,7 +391,7 @@ export function Walk({path,go,studio}){
  }
  const has=(...names)=>names.some(key=>keys.has(key))?1:0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let lastOutside=0
+ let nextVista=0
  function tick(time){
  const dt=Math.min(.055,(time-prev)/1000);prev=time
  const forward=has('w','arrowup')-has('s','arrowdown')-stick.current[1],side=has('d')-has('a')+stick.current[0],turn=has('arrowleft')-has('arrowright')
@@ -376,8 +407,13 @@ export function Walk({path,go,studio}){
  }
  const animate=!path.paused&&!reduced.matches&&!document.hidden
  if(animate)elapsed+=dt
- if(side||forward||turn||tilt||dirty||animate&&(pos.outside||windowVisible)&&time-lastOutside>=30){
-   render();lastOutside=time
+ // The district can be visible through several rooms, even when the
+ // viewer is standing in a hall. Keep these views alive at rest and
+ // carry fractional time across refreshes on variable-rate displays.
+ const input=side||forward||turn||tilt||dirty
+ if(input||animate&&liveVista&&time>=nextVista-.5){
+   render()
+   nextVista=(input?time:Math.max(time-1000/30,nextVista))+1000/30
  }
  raf=requestAnimationFrame(tick)
  }

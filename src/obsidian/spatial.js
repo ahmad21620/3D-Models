@@ -1,5 +1,6 @@
 import {finish,veneer,concrete,steel} from './finishLibrary'
-import {partition,rearLimit,outerWalls} from './enclosure'
+import {receptionGlass} from './cafeGlazing'
+import {partition,rearLimit,outerWalls,receptionScreen} from './enclosure'
 export {partition}
 import {supportedLights} from './support'
 import {joinery} from './joinery'
@@ -134,6 +135,7 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  roomFloor(k,q,true)
  if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,concrete('#bea17f'))
  joinery(k,q,walk,rear)
+ if(!walk&&receptionScreen(q))r.add(receptionGlass(true))
  k.finish()
  if(items){
    // Furniture can be culled independently of the portal, walls and ceiling.

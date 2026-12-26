@@ -34,9 +34,13 @@ assert.equal(nodes('windows').reduce((n,o)=>{
 },0),117)
 assert.equal(g.materials.filter(m=>m.normalTexture&&m.pbrMetallicRoughness.baseColorTexture&&
   m.pbrMetallicRoughness.metallicRoughnessTexture).length,8)
-for(const name of ['Cafe film left','Cafe film right','Curtain glass','Drinking glass']){
+for(const name of ['Cafe film left','Cafe film right','Reception glass','Curtain glass','Drinking glass']){
   assert(g.materials.some(m=>m.name===name&&m.alphaMode==='BLEND'),name)
 }
+const pane=g.nodes.find(n=>n.name==='Reception glass')
+const fixed=g.nodes.find(n=>n.name==='Fixed 1-5')
+assert(fixed.children.includes(g.nodes.indexOf(pane)))
+assert.equal(g.materials[g.meshes[pane.mesh].primitives[0].material].name,'Reception glass')
 for(const {primitives} of g.meshes)for(const p of primitives){
   if(g.materials[p.material].normalTexture)assert('TANGENT' in p.attributes)
 }
@@ -50,16 +54,18 @@ const server=createServer((req,res)=>{
     createReadStream(file).pipe(res)
   }else if(req.url==='/'){
     res.writeHead(200,{'Content-Type':'text/html'})
-    res.end('<style>body{margin:0}canvas{width:100%;height:100%}</style><canvas></canvas>')
+    res.end('<link rel="icon" href="data:,"><style>body{margin:0}canvas{width:100%;height:100%}</style><canvas></canvas>')
   }else res.writeHead(404).end()
 })
 try{
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
   const page=await browser.newPage({viewport:{width:1366,height:768}})
-  page.on('pageerror',console.error)
-  page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(0,200))})
-  page.on('crash',()=>console.error('Viewer process crashed'))
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))})
+  page.on('response',r=>{if(!r.ok())errors.push([r.status(),r.url()])})
+  page.on('crash',()=>errors.push('Viewer process crashed'))
   await page.goto('http://127.0.0.1:'+server.address().port+'/')
   for(const name of ['babylonjs/babylon.js','babylonjs-loaders/babylonjs.loaders.min.js'])
     await page.addScriptTag({path:resolve(modules,name)})
@@ -83,6 +89,7 @@ try{
     const floors=all.filter(n=>n.name.startsWith('Floor '))
     const windows=asset.meshes.filter(m=>m.material?.name==='Curtain glass')
     const thin=windows.map(m=>m.thinInstanceCount)
+    const screens=asset.meshes.filter(m=>m.material?.name==='Reception glass')
     const tests=floors.map(f=>{
       f.setEnabled(false)
       const isolated=asset.meshes.every(m=>m.isEnabled()!==m.isDescendantOf(f))
@@ -93,7 +100,7 @@ try{
     const seating=asset.meshes.filter(m=>m.name.startsWith('1-0f4 '))
     const result={version:B.Engine.Version,heights:floors.map(f=>f.position.y),
       areas:all.filter(n=>n.name.startsWith('Area ')).length,
-      thin,tests,chair:seating.map(m=>[m.material?.name,m.getTotalIndices()/3])}
+      thin,tests,screens:screens.map(m=>m.parent?.name),chair:seating.map(m=>[m.material?.name,m.getTotalIndices()/3])}
     scene.render()
     await scene.whenReadyAsync()
     scene.render()
@@ -102,6 +109,8 @@ try{
   await page.screenshot({path:resolve(dir,'babylon.png')})
   console.log(result)
   await writeFile(resolve(dir,'babylon.json'),JSON.stringify(result,null,2))
+  assert.deepEqual(errors,[])
+  assert.deepEqual(result.screens,['Fixed 1-5'])
   assert.deepEqual(result.heights,rise)
   assert.equal(result.areas,126)
   assert.equal(result.thin.reduce((sum,n)=>sum+n,0),117)

@@ -84,7 +84,7 @@ function canSee(walls,eye,q,door,window){
 
 export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow,height=1.62){
  for(const entry of world.userData.rooms){
-   const {q,group,bounds,door,window,contents}=entry
+   const {q,group,bounds,door,window,contents,sideWindow}=entry
    const own=q===occupied
    const clip=world.userData.walls&&!shadow&&!own&&(height>.08&&height<3.19||eye.flight&&eye.z<17.6)
    const visible=shadow||own||(seesHall&&frustum.intersectsBox(bounds)&&throughFlight(eye,bounds)&&
@@ -98,9 +98,10 @@ export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow,hei
    const all=shadow||own||q.open||q.type==='garage'||eye.outside||eye.flight
    // Other closed rooms on the same convex floor face out through their
    // rear windows. Inside the building we see them through their door.
-   const show=all||(frustum.intersectsBox(door)&&(!room||throughDoor(eye,occupied,door)))||
+   const side=sideWindow&&frustum.intersectsBox(sideWindow)&&(!clip||!hidden(world.userData.walls,eye,sideWindow))
+   const show=all||side||(frustum.intersectsBox(door)&&(!room||throughDoor(eye,occupied,door)))||
      (frustum.intersectsBox(window)&&local(q,eye.x,eye.z)[1]<-q.d*.5)
-   const draw=!!show&&(!clip||q.open||q.type==='garage'||canSee(world.userData.walls,eye,q,door,window))
+   const draw=!!show&&(!clip||side||q.open||q.type==='garage'||canSee(world.userData.walls,eye,q,door,window))
    for(const mesh of contents){
      const box=mesh.userData.walkBounds
      mesh.visible=draw&&(shadow||!box||frustum.intersectsBox(box)&&

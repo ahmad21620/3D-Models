@@ -49,17 +49,20 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
  const gather=!includeTower&&spatialBatches(root,true)
  const projection=new T.Matrix4(),clip=apertureCull(root)
- let first=true,local
+ let first=true
+ // Register both direct-light variants before shader compilation. The
+ // local shadow is filled only once, immediately before the first use.
+ const local=!includeTower&&light.direct?approachShadow(renderer,scene,root,sun,light.dir):null
+ attachDepth(sun.shadow)
+ hardwareSun(root,sun)
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
    const frame=world.prepare(0,target.width,target.height,0,view,target)
    let restore
    try{
-     if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)
      if(first){
-       attachDepth(sun.shadow)
-       hardwareSun(root,sun)
+       local?.bake()
        // A reflected draw can be the first consumer of directDepth.
        // Populate it before any material samples the comparison texture.
        // The light sees all casters, the scratch camera sees no district.

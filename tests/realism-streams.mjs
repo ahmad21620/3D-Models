@@ -1,0 +1,50 @@
+import * as T from 'three'
+import assert from 'node:assert/strict'
+import {spatialBatches} from '../src/obsidian/spatialBatches.js'
+
+// The pose and its colour must follow the same stable index through
+// partial views, full reflections, an empty frame and slot wraparound.
+const root=new T.Group()
+function field(){
+  const o=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),93)
+  for(let i=0;i<o.count;i++){
+    o.setMatrixAt(i,new T.Matrix4().makeTranslation(i-46,0,0))
+    o.setColorAt(i,new T.Color(i/93,1,0))
+  }
+  root.add(o)
+  return o
+}
+const source=field(),mapped=field()
+mapped.geometry.setAttribute('finishIndex',new T.InstancedBufferAttribute(new Uint8Array(93),1))
+root.updateMatrixWorld(true)
+const update=spatialBatches(root)
+const projection=new T.Matrix4(),slots=new Set()
+function verify(x,first,count,all=false){
+  projection.makeOrthographic(x-1,x+1,1,-1,-1,1)
+  update(projection,all)
+  assert.equal(mapped.count,93)
+  assert.equal(source.count,count)
+  const {instanceMatrix:m,instanceColor:c}=source
+  const attributes=Object.values(source.geometry.attributes)
+  assert(attributes.includes(m)&&attributes.includes(c))
+  const version=m.version
+  update(projection,all)
+  assert.equal(source.instanceMatrix,m)
+  assert.equal(source.instanceColor,c)
+  assert.equal(m.version,version)
+  for(let i=0;i<count;i++){
+    assert.equal(m.array[16*i+12],first+i-46)
+    assert.equal(c.array[3*i],Math.fround((first+i)/93))
+  }
+  slots.add(m)
+}
+for(let j=0;j<3;j++){
+  verify(-42,0,20)
+  verify(45,80,13)
+  verify(100,0,0)
+  verify(0,0,93,true)
+  verify(0,40,20)
+  verify(-26,0,40)
+}
+assert.equal(slots.size,4)
+console.log('Stable instance order, four slot reuse, empty, partial and full views passed')

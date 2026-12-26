@@ -28,8 +28,13 @@ export function kit(root,walk=false){
  const chairs=chairBatch(root)
  const bins=new Map(),tmp=new T.Object3D()
  let seed=217, rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- const geo=walk?{b:mould('b',()=>new T.BoxGeometry()),c:mould('c',()=>new T.CylinderGeometry(.5,.5,1,12)),s:mould('s',()=>new T.IcosahedronGeometry(.5,1)),p:mould('p',()=>new T.ConeGeometry(.5,1,10))}:
-   {b:new T.BoxGeometry(),c:new T.CylinderGeometry(.5,.5,1,20),s:new T.IcosahedronGeometry(.5,1),p:new T.ConeGeometry(.5,1,10)}
+ const primitive=(kind,build)=>walk?mould(kind,build):build()
+ const geo={
+   b:primitive('b',()=>new T.BoxGeometry()),
+   c:primitive('c',()=>new T.CylinderGeometry(.5,.5,1,walk?12:20)),
+   s:primitive('s',()=>new T.IcosahedronGeometry(.5,1)),
+   p:primitive('p',()=>new T.ConeGeometry(.5,1,10))
+ }
  function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null,finishID=color.finishID??0){
   color=color.tint??color
   // Use rolled edges on substantial joinery, with square joints retained
@@ -44,13 +49,15 @@ export function kit(root,walk=false){
  function finish(){
  for(let [key,items] of bins){
  const kind=key[0]
- if(!geo[kind]&&kind>='A'&&kind<='Z')geo[kind]=conferenceShape(kind)
+ // Each room keeps its own instance data, but repeated desktops, chairs,
+ // folded leaves and fittings share immutable vertex and index buffers.
+ if(!geo[kind]&&kind>='A'&&kind<='Z')geo[kind]=primitive(kind,()=>conferenceShape(kind))
  if(key[0]==='h')geo.h=geo[key]
- if(key[0]==='l')geo.l??=leafBlade()
- if(key[0]==='m')geo.m??=new T.PlaneGeometry()
- if(key[0]==='g')geo.g??=new T.CylinderGeometry(.5,.46,1,20,1,true)
- if(key[0]==='t')geo.t??=new T.TorusGeometry(.44,.06,6,walk?16:24)
- if(key[0]==='f')geo.f??=new T.CylinderGeometry(.32,.5,1,walk?16:24)
+ if(kind==='l')geo.l??=primitive(kind,leafBlade)
+ if(kind==='m')geo.m??=primitive(kind,()=>new T.PlaneGeometry())
+ if(kind==='g')geo.g??=primitive(kind,()=>new T.CylinderGeometry(.5,.46,1,20,1,true))
+ if(kind==='t')geo.t??=primitive(kind,()=>new T.TorusGeometry(.44,.06,6,walk?16:24))
+ if(kind==='f')geo.f??=primitive(kind,()=>new T.CylinderGeometry(.32,.5,1,walk?16:24))
  if(key[0]==='r')geo.r??=walk?mould('r',()=>mergeVertices(new RoundedBoxGeometry(1,1,1,1,.103))):mergeVertices(new RoundedBoxGeometry(1,1,1,2,.103))
  if(key[0]==='u'&&!geo.u){
    const lumbar=()=>{
@@ -90,12 +97,56 @@ export function kit(root,walk=false){
  }
  return {put,box,ball,cyl,finish,rnd,relief,chair:chairs.chair}
 }
+// The two stair openings have aligned corners. A triangulator can bridge
+// them with one long edge on one side and three edges on the other. Those
+// round differently on screen. Split only horizontal cap edges at existing
+// corners, keeping winding, UVs, hard side normals and the exact opening.
+export function joinSlabEdges(g){
+ const p=g.attributes.position
+ const indices=g.index?.array
+ const count=indices?.length??p.count
+ const caps=g.groups[0]
+ const end=caps?.count??count
+ const out=[]
+ function face(a,b,c){
+   for(let j=0;j<3;j++){
+     if(p.getY(a)===p.getY(b)){
+       const x=p.getX(a),u=p.getX(b)
+       for(let i=0;i<end;i++){
+         const k=indices?indices[i]:i
+         if((p.getX(k)-x)*(p.getX(k)-u)>=0||p.getY(k)!==p.getY(a)||p.getZ(k)!==p.getZ(a))continue
+         face(a,k,c)
+         face(k,b,c)
+         return
+       }
+     }
+     const next=a
+     a=b;b=c;c=next
+   }
+   out.push(a,b,c)
+ }
+ for(let i=0;i<end;i+=3){
+   if(indices)face(indices[i],indices[i+1],indices[i+2])
+   else face(i,i+1,i+2)
+ }
+ if(out.length!==end){
+   if(caps){
+     for(const side of g.groups.slice(1))side.start+=out.length-end
+     caps.count=out.length
+   }
+   for(let i=end;i<count;i++)out.push(indices?indices[i]:i)
+   g.setIndex(out)
+ }
+ return g
+}
+
 export function slab(root,pts,y,height,color,holes=[]){
  const finishID=color.finishID??0
  color=color.tint??color
  const s=new T.Shape(pts.map(([x,z])=>new T.Vector2(x,-z)))
  s.holes.push(...holes)
  const g=new T.ExtrudeGeometry(s,{depth:height,bevelEnabled:false})
+ if(holes.length>1)joinSlabEdges(g)
  g.rotateX(-PI/2);const m=new T.Mesh(g,new T.MeshStandardMaterial({color}))
  m.material.userData.finishID=finishID
  m.position.y=y;m.castShadow=m.receiveShadow=true;root.add(m);return m

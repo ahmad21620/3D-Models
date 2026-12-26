@@ -2,21 +2,48 @@
 // transitions in both cores. No data migration or browser flag is needed.
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
-import {Matrix4,Scene,Vector3,Box3} from 'three'
+import {Matrix4,Scene,Vector3,Box3,Shape,ShapeGeometry,Vector2} from 'three'
 import {writeFile} from 'node:fs/promises'
 const server=await createServer({server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true}})
 try{
  const load=key=>server.ssrLoadModule('/src/obsidian/'+key+'.js')
- const {facades,glazing,outerWalls,partition,rearPlane,rearLimit,hasWindow,partyWall,entry}=await load('enclosure')
+ const {facades,glazing,outerWalls,partition,rearPlane,rearLimit,hasWindow,partyWall,entry,receptionScreen,transom}=await load('enclosure')
  const {plans,world,outline,rise}=await load('plans')
  const {village}=await load('model')
  const {curtainWall}=await load('curtainWall')
  const {districtPosition,floorPosition,floorHeight,scale,eyeHeight,metres}=await load('site')
  const {stair,flightGeometry,balusters}=await load('stairs')
  const {step,halfStair,villagePosition}=await load('travel')
- const {cores}=await load('spatial')
+ const {cores,stairOpenings}=await load('spatial')
  const {portico}=await load('portico')
- const {kit}=await load('model')
+ const {kit,slab,joinSlabEdges}=await load('model')
+ // Every boundary edge occurs once and every interior edge twice.
+ // In particular, the cap must actually include both aligned hole edges.
+ for(const level of [1,3,6]){
+   const shape=new Shape(outline(level).map(([x,z])=>new Vector2(x,-z)))
+   shape.holes.push(...stairOpenings())
+   const skin=joinSlabEdges(new ShapeGeometry(shape))
+   const body=slab(new Scene(),outline(level),0,.17,'#ffffff',stairOpenings()).geometry
+   for(const g of [skin,body]){
+     const p=g.attributes.position
+     const cap=g.groups[0]?.count??g.index.count
+     const edges=new Map()
+     const point=i=>[p.getX(i),p.getY(i),p.getZ(i)].join(',')
+     for(let i=0;i<cap;i+=3)for(let j=0;j<3;j++){
+       const a=point(g.index.getX(i+j)),b=point(g.index.getX(i+(j+1)%3))
+       const key=[a,b].sort().join('/')
+       edges.set(key,(edges.get(key)??0)+1)
+     }
+     const copies=g===skin?1:2
+     assert.equal(cap,14*3*copies)
+     assert.equal([...edges.values()].filter(n=>n===1).length,12*copies)
+     assert.ok([...edges.values()].every(n=>n===1||n===2))
+     if(g===body){
+       assert.equal(g.groups[1].start,cap)
+       assert.equal(cap+g.groups[1].count,g.index.count)
+     }
+   }
+ }
  const {sill,head}=glazing
  const close=(x,y,n=1e-5)=>assert.ok(Math.abs(x-y)<n,x+' != '+y)
  const report={openings:0,roundTrips:0,partyWalls:0,panelPoints:0,diagonal:[],levelCounts:plans.map(rows=>rows.length),cores:[],dimensions:{}}
@@ -90,6 +117,17 @@ try{
      for(const s of [-1,1]){
        const x=Q*s
        close(f.axis.dist(world(q,x,f.at(x))),0)
+       if(s===1&&receptionScreen(q)){
+         const panels=walk.filter(([color])=>color==='#e6d9c4')
+         assert.equal(panels.length,2)
+         const [left,right]=panels
+         for(const [,u,,,w,h] of panels){close(u-w*.5,Q-.134);close(h,3.24)}
+         close(left[3]-left[6]/2,f.at(Q)-.001)
+         close(left[3]+left[6]/2,-transom.half)
+         close(right[3]-right[6]/2,transom.half)
+         close(right[3]+right[6]/2,q.d/2-.0515)
+         continue
+       }
        const [,u,,z,w,h,d]=walk.find(([color])=>color===(s===1?'#e6d9c4':'#c3ab93'))
        close(Math.abs(u)-w*.5,Q-.134)
        close(z+d/2,q.d/2-.0515)

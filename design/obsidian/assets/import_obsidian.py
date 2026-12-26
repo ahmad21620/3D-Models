@@ -58,6 +58,9 @@ for obj in objects:
             old.objects.unlink(obj)
 print('Imported panes', len(panes), flush=True)
 assert len(panes) == 117
+reception = bpy.data.objects['Reception glass']
+assert reception.parent.name == 'Fixed 1-5'
+assert reception.active_material.name == 'Reception glass'
 for floor in floors:
     level = layers[floor]['floor']
     level.hide_viewport = True

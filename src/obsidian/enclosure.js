@@ -6,6 +6,10 @@ import {plans,world,local,outline,rise} from './plans'
 export const glazing={sill:.38,head:3.01,transom:2.4,bay:1.55,post:.072}
 export const entry={level:1,edge:1,centre:22.6,width:3.2,x:42}
 export const cafeScreen=q=>q.key==='1-0'
+// Fixed four-light screen on the corridor side of Reception. Dimensions
+// are in room coordinates. It remains a collision boundary in travel.js.
+export const receptionScreen=q=>q.key==='1-5'
+export const transom={half:2.56,bottom:.29,top:2.855,inset:.067}
 export const viewWidth=q=>cafeScreen(q)?q.w/2:1
 const eps=1e-6
 const inside=q=>['gallery','foyer','forum'].includes(q.type)||q.name==='Lounge'
@@ -194,7 +198,17 @@ export function partition(k,q,H=3.24,cut=false,localSpace=false,shell=false){
    const party=walk&&partyWall(q,side)
    const thickness=party ? .032 : .134
    const color=side===1?'#e6d9c4':'#c3ab93'
-   box(color,side*(W-.134+thickness/2),h/2,(z0+z1)/2,thickness,h,z1-z0)
+   if(side===1&&receptionScreen(q)){
+     const {half,bottom,top,inset}=transom
+     const panel=(a,b,low,high,tint=color)=>{
+       high=Math.min(high,h)
+       if(high>low)box(tint,W-inset,(low+high)*.5,(a+b)*.5,thickness,high-low,b-a)
+     }
+     panel(z0,-half,0,h)
+     panel(half,z1,0,h)
+     panel(-half,half,0,bottom,'#a39484')
+     panel(-half,half,top,h,'#815538')
+   }else box(color,side*(W-.134+thickness/2),h/2,(z0+z1)/2,thickness,h,z1-z0)
    box('#635649',side*(W-.146),.092,(z0+z1)/2,.024,.15,z1-z0)
    if(front){
      const width=W-.9025

@@ -1,6 +1,42 @@
 import * as T from 'three'
 import {plans} from './plans'
-import {cafeScreen} from './enclosure'
+import {cafeScreen,receptionScreen,transom} from './enclosure'
+
+// A single sheet behind the four real metal frames. Keep the two glass
+// layers in the same transparent queue so they sort in either direction.
+export function receptionGlass(local=false){
+ const q=plans[1].find(receptionScreen)
+ const {half,bottom,top,inset}=transom
+ const pane=new T.Mesh(new T.PlaneGeometry(half*2,top-bottom),
+   new T.ShaderMaterial({
+     transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,
+     vertexShader:`
+       varying vec3 viewRay;
+       varying vec3 axis;
+       void main(){
+         vec4 p=modelViewMatrix*vec4(position,1.);
+         viewRay=-p.xyz;
+         axis=normalMatrix*normal;
+         gl_Position=projectionMatrix*p;
+       }`,
+     fragmentShader:`
+       varying vec3 viewRay;
+       varying vec3 axis;
+       void main(){
+         float f=1.-abs(dot(normalize(axis),normalize(viewRay)));
+         gl_FragColor=vec4(.34,.40,.42,.055+.46*f*f*f*f*f);
+         #include <colorspace_fragment>
+       }`
+   }))
+ pane.name='Reception glass'
+ pane.rotation.y=Math.PI/2
+ pane.position.set(q.w/2-inset,(top+bottom)*.5,0)
+ if(!local){
+   pane.position.applyAxisAngle(new T.Vector3(0,1,0),q.a).add(new T.Vector3(q.x,0,q.z))
+   pane.rotation.y+=q.a
+ }
+ return pane
+}
 
 // The open centre remains the only passage. Mark the fixed side panes with
 // a pair of overlapping rounded decals and a band of etched diagonal lines.

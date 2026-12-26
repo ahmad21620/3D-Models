@@ -34,6 +34,13 @@ function press(back){
  return g
 }
 export const publicShapes={
+ // A turned cast foot, eased rim and flared socket. Keep the two
+ // faces of the black edging and the veneer top separate above it.
+ M:()=>new T.LatheGeometry([
+   [0,0],[.231,0],[.233,.004],[.241,.005],[.246,.009],[.246,.017],
+   [.243,.022],[.238,.024],[.072,.03],[.059,.033],[.047,.042],[.037,.056],
+   [.037,.677],[.043,.689],[.056,.696],[.136,.696],[.14,.699],[.14,.718],[0,.718]
+ ].map(v=>new T.Vector2(...v)),40),
  J:()=>mergeGeometries([press(false),press(true)]),
  L:()=>mergeGeometries([-1,1].flatMap(s=>[
    leg([[.224*s,.014,-.259],[.216*s,.39,-.154],[.21*s,.651,-.165],[.16*s,.747,-.172],[0,.765,-.219]]),
@@ -55,10 +62,7 @@ export function publicPiece(o,make,dye){
        c(metal,.159*s,.761,-.185,.015,.022,.015,0,Math.PI/2)
      }
    }else{
-     c(coal,0,.014,0,.492,.028,.492)
-     f(coal,0,.036,0,.207,.023,.207)
-     c(coal,0,.372,0,.074,.666,.074)
-     c(coal,0,.707,0,.28,.022,.28)
+     make('M')(coal,0,0,0,1,1,1)
      make('O')(coal,0,.724,0,.997,.46,.997)
      make('O')(ash,0,.739,0,1,.73,1)
    }

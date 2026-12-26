@@ -25,10 +25,9 @@ export function portalScissor(){
      if((u<0)!==(v<0))include(point.lerpVectors(a,b,u/(u-v)))
    }
  }
- return (target,vp,door,windowBox)=>{
+ return (target,vp,...boxes)=>{
    left=bottom=1;right=top=-1
-   if(door)opening(door,vp)
-   if(windowBox)opening(windowBox,vp)
+   for(const box of boxes)if(box)opening(box,vp)
    const {width:w,height:h}=target
    const x=Math.max(0,Math.floor((left+1)*w*.5)-3)
    const y=Math.max(0,Math.floor((bottom+1)*h*.5)-3)

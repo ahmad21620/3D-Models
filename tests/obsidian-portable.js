@@ -7,12 +7,12 @@ import {hallway} from '../src/obsidian/Walk'
 import {levels,rise} from '../src/obsidian/plans'
 import {presets} from '../src/obsidian/project'
 import {itemName} from '../src/obsidian/objects'
-import {facades,glazing} from '../src/obsidian/enclosure'
+import {facades,glazing,receptionScreen} from '../src/obsidian/enclosure'
 import {portableFinishes,projectFinish} from '../src/obsidian/portableFinishes'
 import {prepareSurfaces} from '../src/obsidian/surfaces'
 import {finish,finishes} from '../src/obsidian/finishLibrary'
 import {prepareModels,modelParts} from '../src/obsidian/models'
-import {cafeGlazing} from '../src/obsidian/cafeGlazing'
+import {cafeGlazing,receptionGlass} from '../src/obsidian/cafeGlazing'
 
 function group(parent,name,role,extra={}){
   const g=new T.Group()
@@ -296,6 +296,12 @@ export async function archive(){
       input.traverse(o=>{if(o.userData.model==='task-chair')counts.chairParts+=o.count})
       partition(kit,input,built,targets)
       if(q.key==='1-0')cafe(built,q)
+      if(receptionScreen(q)){
+        const pane=receptionGlass(true)
+        pane.material.dispose()
+        pane.material=glass(pane.name,.075)
+        built.add(pane)
+      }
     }
     const stairs=storey.children.filter(o=>o.isGroup&&cores.includes(o.position.x)&&!areas.has(o))
     if(stairs.length!==(i===levels.length-1?0:cores.length))throw Error('Stair count on '+i)

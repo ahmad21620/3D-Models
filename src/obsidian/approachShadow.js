@@ -62,30 +62,31 @@ export function approachShadow(renderer,scene,root,sun,dir){
      s.fragmentShader='uniform sampler2D arrivalDepth; varying vec4 arrivalCoord;\n'+s.fragmentShader.replace('#include <lights_fragment_begin>',sunlight)
    }
  })
- // Use a camera looking away from the entire district. Only the light's
- // orthographic frustum populates the depth map. No colour pass is retained.
- const saved=sun.shadow,at=sun.target.position.clone(),from=sun.position.clone()
- const mass=envelope(),away=new T.PerspectiveCamera(30,1,.1,1)
- away.position.set(0,300,0)
- const target=renderer.getRenderTarget(),scratch=new T.WebGLRenderTarget(1,1)
- try{
-   scene.add(mass)
-   sun.shadow=local
-   sun.target.position.set(15.8,.27,-7.635)
-   sun.position.copy(sun.target.position).addScaledVector(dir,72)
-   renderer.setRenderTarget(scratch)
-   renderer.shadowMap.needsUpdate=true
-   renderer.render(scene,away)
-   source.value=local.map.depthTexture
- }finally{
-   renderer.setRenderTarget(target)
-   scratch.dispose()
-   sun.position.copy(from)
-   sun.target.position.copy(at)
-   sun.shadow=saved
-   scene.remove(mass)
-   mass.children[0].material.dispose()
-   for(const m of mass.children)m.geometry.dispose()
- }
- return local
+ return {dispose:()=>local.dispose(),bake(){
+   // Use a camera looking away from the entire district. Only the light's
+   // orthographic frustum populates the depth map. No colour pass is retained.
+   const saved=sun.shadow,at=sun.target.position.clone(),from=sun.position.clone()
+   const mass=envelope(),away=new T.PerspectiveCamera(30,1,.1,1)
+   away.position.set(0,300,0)
+   const target=renderer.getRenderTarget(),scratch=new T.WebGLRenderTarget(1,1)
+   try{
+     scene.add(mass)
+     sun.shadow=local
+     sun.target.position.set(15.8,.27,-7.635)
+     sun.position.copy(sun.target.position).addScaledVector(dir,72)
+     renderer.setRenderTarget(scratch)
+     renderer.shadowMap.needsUpdate=true
+     renderer.render(scene,away)
+     source.value=local.map.depthTexture
+   }finally{
+     renderer.setRenderTarget(target)
+     scratch.dispose()
+     sun.position.copy(from)
+     sun.target.position.copy(at)
+     sun.shadow=saved
+     scene.remove(mass)
+     mass.children[0].material.dispose()
+     for(const m of mass.children)m.geometry.dispose()
+   }
+ }}
 }

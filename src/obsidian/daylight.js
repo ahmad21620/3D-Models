@@ -103,18 +103,37 @@ const lighting=`
    irr+=beamRadiance*light*max(0.,dot(localSun,N));
  }
  irr+=texture2D(lampBounce,floorUV).rgb*(.62-.39*N.y);
+ vec3 V=normalize(vViewPosition);
+ float f=1.-clamp(dot(normal,V),0.,1.);
+ float edge=f*f*f*f*f;
+ vec3 F=mix(mix(vec3(.04),diffuseColor.rgb,finishMetal),vec3(1.),edge);
+ #ifdef MOVEABLE
+   // The static room atlas cannot see an editable lamp. Evaluate the
+   // local reflection cone only for the furniture and fittings pass.
+   vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
+   R.xz=roomTurn*R.xz;
+   vec3 highlights=vec3(0.);
+   float alpha=finishRough*finishRough;
+ #endif
  for(int i=0;i<lampCount;i++){
    vec3 delta=bulbs[i].xyz-localPos;
    float d2=dot(delta,delta);
    vec3 L=delta*inversesqrt(max(d2,.00001));
    float cone=smoothstep(aim[i].w,tint[i].w,dot(-L,aim[i].xyz));
-   irr+=tint[i].rgb*max(0.,dot(N,L))*cone/(d2+bulbs[i].w);
+   float inv=1./(d2+bulbs[i].w);
+   vec3 flux=tint[i].rgb*(max(0.,dot(N,L))*cone*inv);
+   irr+=flux;
+   #ifdef MOVEABLE
+     // Broaden the lobe by the apparent angular radius of the diffuser.
+     float width=.009+alpha*alpha+bulbs[i].w*inv;
+     float denom=width+max(0.,1.-dot(L,R));
+     highlights+=flux*(width/(denom*denom));
+   #endif
  }
- vec3 V=normalize(vViewPosition);
- float f=1.-clamp(dot(normal,V),0.,1.);
- float edge=f*f*f*f*f;
  vec3 spec=specularZone(inverseTransformDirection(reflect(-V,normal),viewMatrix),finishRough);
- vec3 F=mix(mix(vec3(.04),diffuseColor.rgb,finishMetal),vec3(1.),edge);
+ #ifdef MOVEABLE
+   spec+=.21*(1.-alpha)*highlights;
+ #endif
  vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.91*finishMetal)+spec*F*(1.-.68*finishRough);
  if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.32*sqrt(edge);
 `

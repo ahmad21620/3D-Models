@@ -26,17 +26,33 @@ export function contact(root,q,items,walk=false,lights=[]){
    light.addColorStop(1,'rgba(29,20,12,0)')
    ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore()
  }
+ if(o.t==='round'&&o.role==='bistro'){
+   // Resolve the 492 mm foot and the wider penumbra of the top separately.
+   pool(0,0,.61,.61,.37)
+   pool(0,0,.315,.315,.82)
+   ctx.fillStyle='rgba(20,14,9,.48)'
+   ctx.beginPath();ctx.arc(0,0,.251,0,Math.PI*2);ctx.fill()
+   ctx.restore()
+   continue
+ }
  if(o.t==='chair'){
    pool(0,0,.43,.43,o.role==='bistro'?.24:.67)
    if(o.role==='bistro'){
      for(const s of [-1,1]){
        pool(.224*s,-.259,.062,.067,.98)
        pool(.229*s,.235,.062,.067,.98)
+       // Each bent tube lands on a small glide. The soft contact grows
+       // toward the seat as the steel moves away from the floor.
+       for(const end of [-1,1]){
+         const x=s*(end<0?.224:.229),z=end<0?-.259:.235
+         pool(x,z,.023,.023,.93)
+         pool(x*.96,z*.85,.046,.09,.43)
+       }
      }
    }else if(o.role==='theatre'){
      for(const s of [-1,1])pool(.252*s,0,.074,.29,.88)
    }else for(let j=0;j<5;j++){
-     const a=j*Math.PI*.4,actual=/^3-1f[1-6]$/.test(o.id)
+     const a=j*Math.PI*.4,actual=o.role==='work'||/^3-1f[1-6]$/.test(o.id)
      const x=Math.sin(a)*(actual?.245:.235),z=Math.cos(a)*(actual?-.245:.235)
      pool(x,z,.135,.105,.91)
      if(actual){

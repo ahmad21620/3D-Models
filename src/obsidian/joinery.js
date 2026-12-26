@@ -1,7 +1,7 @@
 import {liftCeiling} from './arrival'
 import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
-import {cafeScreen} from './enclosure'
+import {cafeScreen,receptionScreen,transom} from './enclosure'
 import {mobile,gardenFrame,corridorPanels} from './gallery'
 import {gold,ink,white,tones} from './objects'
 
@@ -234,10 +234,36 @@ export function joinery(k,q,walk,rear=-q.d/2){
        const z=rear+i*spanZ/panelCount
        k.box('#58463a',-W+.14,1.69,z,.016,2.91,.013)
      }
-     if(q.key==='3-1')textileStudy(k,q)
+     if(receptionScreen(q))textiles(k,q)
+     else if(q.key==='3-1')textileStudy(k,q)
      else if(['meeting','lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
      else textiles(k,q)
    }
+ }
+ if(receptionScreen(q)){
+   const {half,bottom,top,inset}=transom
+   const x=W-inset,h=top-bottom,y=(bottom+top)*.5
+   // Rebated mullions with a narrower satin cap on each face. Match the
+   // corridor plinth, then turn the timber reveal into the light trough.
+   for(let j=-2;j<=2;j++){
+     const z=j*half*.5
+     k.box(ink,x,y,z,.144,h,.046)
+     for(const face of [-1,1])k.box(steel('#ac9e88'),x+face*.077,y,z,.01,h,.028)
+   }
+   for(const at of [bottom+.022,top-.022]){
+     k.box(ink,x,at,0,.142,.044,2*half)
+     for(const face of [-1,1])k.box(gold,x+face*.076,at,0,.01,.021,2*half)
+   }
+   for(const side of [-1,1]){
+     for(let j=0;j<6;j++)k.box(veneer(j%2?'#96613b':'#805134'),x,1.58,
+       side*(half+.052+j*.053),.18,2.64,.038)
+   }
+   k.box(stone,x+.081,.145,0,.028,.29,spanZ-.07)
+   for(const face of [-1,1]){
+     k.box(walnut,x+face*.10,3.073,0,.072,.296,spanZ-.154)
+     k.box(lightFor(q),x+face*.101,2.916,0,.066,.016,spanZ-.164)
+   }
+   return
  }
  if(!service){
    const end=spanZ-.22,n=Math.round(end/(q.i===2?.085:.113))
