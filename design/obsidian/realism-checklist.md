@@ -1,6 +1,6 @@
 # Obsidian and the village · Realism checklist
 
-**Start with 22.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
+**Start with 23.** Work in numerical order, one item at a time. Mark a box only after its visual test and the relevant regression checks pass. Record the commit and evidence folder beside it. Keep captures and timings in ignored `evidence/`.
 
 **Decision.** Rebuild the visual content and lighting in small, complete scenes. Keep Three.js and WebGL 2 for the first trials. Keep the floor plans, editor, navigation, saves, shopping and comparison behavior. Use real buildings, botanical specimens and measured surfaces as the visual standard. STRADA is one reference. Rain is out of scope. Leave existing weather controls intact.
 
@@ -166,7 +166,9 @@ Audit of `feature/vesper-landscape` at `52e3b60`. Counts come from the default p
 
   **Pass** when the bottom is readable looking down in shallow water, distant water reflects the sky, and the shoreline, rocks and pier meet the water convincingly. Reject screen-locked glitter, opaque turquoise edges and identical pool and lake motion. [GPU Gems water simulation](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-1-effective-water-simulation-physical-models) · [Filament material properties](https://google.github.io/filament/Materials.html)
 
-- [ ] **22 · Connect sky, distance and time of day.** Match horizon brightness, shadow direction, reflections and atmospheric contrast to the same lighting preset. Preserve detail in bright windows and shaded wood. Use distance-dependent haze where the scene needs depth. Check the dimmest stair landing and the brightest outdoor turn.
+- [x] **22 · Connect sky, distance and time of day.** Match horizon brightness, shadow direction, reflections and atmospheric contrast to the same lighting preset. Preserve detail in bright windows and shaded wood. Use distance-dependent haze where the scene needs depth. Check the dimmest stair landing and the brightest outdoor turn.
+
+  **Verified** · `b6868b4` · `evidence/realism/22/` · 36 views across four presets including the basement landing, cafe and street. Sun direction error zero. Constant exposure, mean doorway brightness shift below 0.54/255 over two centimetres, identical return view. Paused and reduced-motion clocks stopped and resumed. Reviewed the illuminated avenue. All twelve glazing and parallax checks passed.
 
   **Pass** when entering or leaving the building produces no exposure jump or change of sun direction. Check sunrise, day, sunset and night from the same markers, including pause and reduced motion.
 
