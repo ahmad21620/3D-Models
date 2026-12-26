@@ -2,10 +2,11 @@ import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
 import {depthShell,finishDepth} from './depthShell'
+import {optics,diffuserGlow} from './air'
 import {attachDepth,hardwareSun} from './hardwareSun'
 import {cropProjection,spatialBatches} from './spatialBatches'
 import {seeSite,showShell,storeyBounds} from './visibility'
-import {visibleRooms} from './visibleRooms'
+import {visibleRooms,chairVisibility} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
@@ -158,12 +159,13 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
      const {half,bottom,top}=transom
      sideWindow=new T.Box3(new V(q.w/2-.16,bottom,-half),new V(q.w/2,top,half)).applyMatrix4(group.matrixWorld)
    }
-   g.userData.rooms.push({q,room,group,bounds,contents,sideWindow,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
+   g.userData.rooms.push({q,room,group,bounds,contents,chairs:!archive&&chairVisibility(contents),sideWindow,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
  }
  if(!i)approach(g)
  const shell=i&&sharedShell||structure(i,book,archive)
  g.userData.shell=shell
  if(!archive){
+   diffuserGlow(g)
    const depth=depthShell(i)
    // Prime depth with the *same* slab triangles, including the openings.
    // The shaded floor still draws last, behind the architectural finishes.
@@ -181,6 +183,29 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  g.add(shell)
  return g
 }
+// The retaining walls reach above the street. From inside the lane,
+// everything in the parking rooms must be seen between their inner
+// ends. Project the whole box to a slightly wider opening. The outside
+// viewer can also see over a side rail, so never use this off the lane.
+function rampRooms(basement,eye){
+ const {z,foot,half,lintel}=ramp
+ const across=eye.z-z
+ if(eye.x<lintel+.18||Math.abs(across)>half-.06)return
+ const d=eye.x-foot
+ const left=(half+.09+across)/d,right=(half+.09-across)/d
+ const through=box=>{
+   const dx=Math.max(d,eye.x-box.min.x)
+   return box.max.z>=eye.z-left*dx&&box.min.z<=eye.z+right*dx
+ }
+ for(const {group,bounds,contents} of basement.userData.rooms){
+   if(!group.visible)continue
+   if(!through(bounds)){group.visible=false;continue}
+   for(const mesh of contents){
+     if(mesh.visible&&mesh.userData.walkBounds&&!through(mesh.userData.walkBounds))mesh.visible=false
+   }
+ }
+}
+
 function locationName(pos,current,room){
  if(!current&&rampLane(pos.x,pos.z))return 'Garage ramp · East exit'
  if(pos.flight){
@@ -267,6 +292,7 @@ export function Walk({path,go,studio}){
      if(levelsInUse.size)sun.shadow=sun.shadow.clone()
      world=hallway(current,scene,studio.book,studio.time,false,path.weather||0,shell)
      hardwareSun(world,sun)
+     optics(world)
      if(!i)storeyBounds(world.userData.shell)
      entry={world,shadow:sun.shadow}
      levelsInUse.set(i,entry)
@@ -399,7 +425,7 @@ export function Walk({path,go,studio}){
  // Door-only culling cannot bound the second sightline into the cafe.
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
  world.userData.prime(!pos.outside)
- if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate)
+ if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
  const basement=levelsInUse.get(0).world
  const drive=basement.userData.approach
  if(current>0){
@@ -418,10 +444,7 @@ export function Walk({path,go,studio}){
    if(below&&!garagePreview){
      garagePreview=basement
      scene.add(garagePreview)
-     for(const e of basement.userData.rooms){
-       e.group.visible=true
-       for(const m of e.contents)m.visible=true
-     }
+     for(const e of basement.userData.rooms)e.chairs?.(null,null,null,true)
      basement.userData.prime(false)
      basement.userData.shell.visible=true
      for(const m of basement.userData.shell.children)m.visible=true
@@ -435,6 +458,15 @@ export function Walk({path,go,studio}){
    if(visible&&drive.position.y!==y){drive.position.y=y;drive.updateMatrixWorld(true)}
  }else if(drive.parent!==world){
    world.add(drive);drive.visible=true;drive.position.y=0;drive.updateMatrixWorld(true)
+ }
+ if(!current||garagePreview){
+   // Active rooms are refreshed by visibleRooms. The street preview
+   // shares the same meshes and needs its own reset for each heading.
+   if(garagePreview)for(const e of basement.userData.rooms){
+     e.group.visible=true
+     for(const m of e.contents)m.visible=true
+   }
+   if(!renderer.shadowMap.needsUpdate)rampRooms(basement,camera.position)
  }
  liveVista=false
  lens.draw(scene,camera,true,0,target=>{
@@ -498,7 +530,10 @@ export function Walk({path,go,studio}){
  for(let j=0;j<3;j++)step(pos,dx/3,dz/3,studio.book)
  if(old!==pos.i||wasRoof!==!!pos.roof)go({page:'walk',level:pos.i,...pos.outside?{outside:1}:{},...pos.roof?{roof:1}:{},weather:path.weather||0,paused:+!!path.paused},true)
  }
- const animate=!path.paused&&!reduced.matches&&!document.hidden
+ // Two visible browser windows can otherwise submit two live districts
+ // to the same adapter. Keep the last full-resolution frame on blur.
+ // Input, resizes and texture completion still invalidate it immediately.
+ const animate=!path.paused&&!reduced.matches&&!document.hidden&&document.hasFocus()
  if(animate)elapsed+=dt
  // The district can be visible through several rooms, even when the
  // viewer is standing in a hall. Keep these views alive at rest and

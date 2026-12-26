@@ -15,6 +15,12 @@ try{
      assert.notEqual(body,src)
      await r.fulfill({response,body})
    })
+   await p.route(/\/src\/obsidian\/slabVisibility\.js(?:\?.*)?$/,async r=>{
+     const response=await r.fetch(),src=await response.text()
+     const body=src.replace(/function behindSlab\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return false;')
+     assert.notEqual(body,src)
+     await r.fulfill({response,body})
+   })
    await p.route(/\/src\/obsidian\/visibility\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
      const body=src.replace(/function seeSite\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return true;')
@@ -31,15 +37,21 @@ try{
  },{
  script:`
  window.occlusion=(pose,depth)=>{
+   pos.roof=false
    window.shotCamera({pose,seconds:0})
    const wall=world.getObjectByName('solid-wall-depth')
    wall.visible=depth
    window.noClip=!depth
-   const info=window.shotCamera({pose,seconds:0})
+   let info
+   if(pose.terrace){
+     Object.assign(pos,pose.terrace,{i:6,roof:true,y:3.75,flight:null,outside:false})
+     render()
+   }else info=window.shotCamera({pose,seconds:0})
    return {count:world.userData.rooms.reduce((n,r)=>n+(r.group.visible?r.contents.filter(m=>m.visible).length:0),0),png:renderer.domElement.toDataURL().split(',')[1],info}
  }`})
  const stats=[]
- const poses=[...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots)]
+ const poses=[...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots),
+   ...[0,1.57,-1.57,3.14,-2.09,.47].map(a=>({...shots.mullions,terrace:{x:10.85,z:20.1,a,pitch:-.39}}))]
  for(const pose of poses){
    const counts=[]
    const render=async d=>{

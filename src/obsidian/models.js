@@ -18,7 +18,7 @@ export async function prepareModels(){
   const stop=new AbortController()
   let timer
   const cutoff=new Promise(resolve=>{
-    timer=setTimeout(()=>{stop.abort();resolve(null)},2400)
+    timer=setTimeout(()=>{stop.abort();resolve(null)},6500)
   })
   const fetchAll=async()=>{
     const modules=Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),
@@ -123,7 +123,7 @@ export function streetTree(root,env,x,z){
     mapleMaterial(mat,env)
     const mesh=new T.Mesh(geometry,mat)
     mesh.castShadow=mesh.receiveShadow=true
-    if(mat.alphaToCoverage)cutout(mesh)
+    if(mat.alphaToCoverage)cutout(mesh,env)
     mesh.userData.vegetation=true
     mesh.name=geometry.name
     tree.add(mesh)

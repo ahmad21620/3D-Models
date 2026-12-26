@@ -52,9 +52,15 @@ const shared=`
 // selects the MSAA samples, but must not punch a second hole in each
 // covered sample when Chrome composites the canvas onto the page. Keep
 // its RGB unweighted and accumulate opacity over the existing surface.
-export function cutout(mesh){
+export function cutout(mesh,env){
  const mat=mesh.material
  mesh.renderOrder=1
+ // Coverage still selects all four samples in hardware. Only the alpha
+ // accumulation for transparent browser compositing can be omitted.
+ if(env?.opaqueCanvas){
+   mat.blending=T.NoBlending
+   return
+ }
  mat.blending=T.CustomBlending
  mat.blendSrc=T.OneFactor
  mat.blendDst=T.ZeroFactor
@@ -105,40 +111,45 @@ export function mapleMaterial(mat,env){
    `)
    if(wood)return
    if(shoot)coverage(s,true)
-   const link='varying vec4 openSky; varying float sunPath;\n'
+   // The six captured optical depths already integrate self-shadow
+   // along the sun vector. Resolve this and the sky term in the vertex
+   // stage, leaving the full-resolution lamina, normal and gloss here.
+   const link='varying vec3 skyBend,canopyLight; varying float sunPath;\n'
    s.vertexShader=shared+link+`
      attribute vec3 _lightpos,_lightneg;
      attribute float _bend;
    `+s.vertexShader.replace('#include <project_vertex>',`
      vec3 beam=normalize(leafSun*mat3(modelMatrix));
      vec3 access=mix(_lightneg,_lightpos,step(vec3(0.),beam));
-     sunPath=dot(access,beam*beam);
+     sunPath=.16+.84*dot(access,beam*beam);
      vec3 slope=_lightpos-_lightneg;
-     openSky=vec4(mat3(modelMatrix)*slope/length(modelMatrix[0].xyz),
-       .5*_lightpos.y+.125*(_lightpos.x+_lightneg.x+_lightpos.z+_lightneg.z));
+     vec3 n=normalize(mat3(modelMatrix)*slope/length(modelMatrix[0].xyz)+vec3(0.,.21,0.));
+     float openness=.5*_lightpos.y+.125*(_lightpos.x+_lightneg.x+_lightpos.z+_lightneg.z);
+     canopyLight=mix(leafEarth,leafSky,.68+.31*n.y)*(.54+.7*openness);
+     skyBend=mat3(viewMatrix)*n;
      #include <project_vertex>
    `)
-   s.fragmentShader=shared+link+s.fragmentShader.replace('#include <lights_physical_fragment>',`
-     vec3 skyNormal=normalize(openSky.xyz+vec3(0.,.21,0.));
-     vec3 macro=mat3(viewMatrix)*skyNormal;
-     vec3 fine=normal;
-     normal=normalize(normal+.46*macro);
-     #include <lights_physical_fragment>
-   `).replace('#include <opaque_fragment>',`
+   // One distant source and a dielectric wax layer. Use a normalized
+   // roughness-dependent lobe for this material only. Preserve the real
+   // texture derivatives, two-sided normals and multisample coverage.
+   const start=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
+   const end=s.fragmentShader.indexOf('#include <opaque_fragment>',start)
+   if(start<0||end<0)throw Error('Leaf material chunks changed')
+   s.fragmentShader=shared+link+s.fragmentShader.slice(0,start)+`
      vec3 ray=mat3(viewMatrix)*leafSun;
+     vec3 V=normalize(vViewPosition);
+     float back=max(0.,-dot(normal,ray));
+     vec3 N=normalize(normal+.46*skyBend);
+     float nl=max(0.,dot(N,ray));
+     float through=max(0.,-dot(V,ray));
      float scatter=${shoot?'texelRoughness.r':'.865'};
-     // View-facing leaf normal gives a signed cosine on both sides.
-     // Broad forward scattering is strongest looking back toward the sun.
-     float back=max(0.,-dot(fine,ray));
-     float through=max(0.,-dot(normalize(vViewPosition),ray));
-     float direct=.16+.84*sunPath;
-     vec3 skylight=mix(leafEarth,leafSky,.68+.31*skyNormal.y);
-     vec3 ambient=skylight*(.54+.7*openSky.w);
-     vec3 glow=leafBeam*scatter*vec3(1.13,1.26,.68)*(.18+.58*back+through*through*.87);
-     outgoingLight=(reflectedLight.directDiffuse+totalSpecular)*direct+
-        diffuseColor.rgb*(ambient+glow*direct);
-     #include <opaque_fragment>
-   `)
+     vec3 transmitted=vec3(1.13,1.26,.68)*scatter*(.18+.58*back+through*through*.87);
+     float power=clamp(2./max(.012,roughnessFactor*roughnessFactor)-2.,2.,128.);
+     vec3 H=normalize(V+ray);
+     float spec=.005*(power+2.)*pow(max(0.,dot(N,H)),power);
+     vec3 outgoingLight=diffuseColor.rgb*canopyLight+leafBeam*sunPath*
+       (diffuseColor.rgb*(nl+transmitted)+spec*nl);
+   `+s.fragmentShader.slice(end)
  }
 }
 

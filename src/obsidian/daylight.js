@@ -63,6 +63,27 @@ const frag=`
  uniform vec4 bulbs[32],aim[32],tint[32];
  uniform int lampCount;
  vec3 probe(float f,vec2 uv){return texture2D(transferAtlas,zoneUV(f,uv)).rgb;}
+ // The projection of a view segment onto the glazing along the sun
+ // vector is affine. Intersect that segment with the clear opening.
+ // A single integral replaces marching the air at screen resolution.
+ float windowAir(vec3 p,float depth){
+   vec3 eye=cameraPosition;
+   eye.xz=roomTurn*(eye.xz-roomOrigin);
+   float d=eye.z-opening.x-opening.y*eye.x;
+   float inside=min(min(d,roomSpan.y*.5-eye.z),roomSpan.x*.5-abs(eye.x));
+   if(inside<=0.||depth<0.||cut.w<=cut.z)return 0.;
+   vec2 start=eye.xy+d*throughGlass.xy;
+   vec2 span=p.xy+depth*throughGlass.xy-start;
+   vec2 inv=1./(mix(vec2(-1.),vec2(1.),step(vec2(0.),span))*max(abs(span),vec2(.0001)));
+   vec2 lo=(vec2(.134-roomSpan.x*.5,cut.z)-start)*inv;
+   vec2 hi=(vec2(roomSpan.x*.5-.134,cut.w)-start)*inv;
+   vec2 a=min(lo,hi),b=max(lo,hi);
+   float path=max(0.,min(1.,min(b.x,b.y))-max(0.,max(a.x,a.y)));
+   vec3 v=p-eye;
+   float len=max(.01,length(v));
+   float sun=max(0.,dot(localSun,v)/len);
+   return smoothstep(.0,.37,inside)*path*min(6.,len)*(.0029+.0078*sun*sun);
+ }
  vec3 specularZone(vec3 r,float rough){
    r.xz=roomTurn*r.xz;
    r/=dot(abs(r),vec3(1.));
@@ -135,6 +156,10 @@ const lighting=`
    spec+=.21*(1.-alpha)*highlights;
  #endif
  vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.91*finishMetal)+spec*F*(1.-.68*finishRough);
+ if(activeBeam>.5){
+   outgoingLight+=beamRadiance*windowAir(localPos,depth);
+   if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;
+ }
  if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.32*sqrt(edge);
 `
 function uniforms(q,time,walking,lights,weather,old){

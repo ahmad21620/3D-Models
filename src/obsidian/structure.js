@@ -31,7 +31,9 @@ export function structure(level,book,archive=false,reuse=false,time=1){
      }
      if(reuse){
        contents.finish()
+       interior.renderOrder=2
        part.userData={floor:i,interior}
+       interior.userData.slabBase=rise[i]
        part.add(interior)
      }
    }

@@ -331,7 +331,18 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
 const spares=[null,null]
 export function setup(slot,walk=false){
  const index=Number(walk)
- const renderer=spares[index]||new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:!walk})
+ let renderer=spares[index]
+ if(!renderer){
+   if(walk){
+     // Three requests an alpha channel on contexts it creates, even for
+     // alpha:false. Walk covers the viewport with opaque surfaces and sky.
+     // Request the actual drawing buffer and verify it before using it.
+     const canvas=document.createElement('canvas')
+     const context=canvas.getContext('webgl2',{alpha:false,antialias:true,preserveDrawingBuffer:false})
+     if(context)renderer=new T.WebGLRenderer({canvas,context})
+   }
+   renderer??=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:!walk})
+ }
  spares[index]=null
  const canvas=renderer.domElement
  slot.appendChild(canvas)

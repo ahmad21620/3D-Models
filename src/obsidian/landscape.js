@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {streetMaps,hardscape} from './streets'
-import {datum,districtToFloorGLSL} from './site'
+import {datum,districtToFloorGLSL,floorHeight,floorPosition} from './site'
+import {behindSlab} from './slabVisibility'
 import {meadowMaterial,retainGround} from './turf'
 import {grow} from './sward'
 import {foliageLight,uniforms} from './foliage'
@@ -9,9 +10,6 @@ import {cropProjection} from './spatialBatches'
 import {siteGlass} from './siteGlass'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
-import {courtyard} from './scenery'
-// Evaluate the nearest recessed foot, including the side courts.
-const feet=courtyard.map(([x,z,r])=>'pot=min(pot,length(sitePos.xz-vec2('+x.toFixed(3)+','+z.toFixed(3)+'))-'+(r*.84).toFixed(4)+');').join('\n')
 function grainMap(){
   const N=256, bytes=new Uint8Array(N*N*4)
   let seed=942
@@ -151,7 +149,7 @@ function finishes(material,env,solid){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone,cover; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
@@ -212,9 +210,8 @@ function finishes(material,env,solid){
             float shade=smoothstep(-1.,4.,eave);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.54,.61),shade)*(1.-.52*exp(-abs(wall)*1.32));
             vec2 entry=sitePos.xz-vec2(9.6,-7.635);
-            float pot=100.;
-            ${feet}
-            diffuseColor.rgb*=1.-.69*exp(-max(0.,pot)*5.8);
+            float pot=texture2D(cover,sitePos.xz/vec2(108.,76.)+.5).b;
+            diffuseColor.rgb*=1.-.69*pot;
             float path=abs(entry.y);
             diffuseColor.rgb*=1.-.6*smoothstep(1.1,1.12,path)*(1.-smoothstep(1.17,1.19,path));
             diffuseColor.rgb+=vec3(.073,.043,.015)*exp(-abs(path-.94)*2.-abs(entry.x+1.62));
@@ -260,7 +257,7 @@ export function facade(root,env){
   const releaseStreet=streetMaps(env)
   env.horizon.value.colorSpace=T.SRGBColorSpace
   root.traverse(m=>{
-    if(!m.isMesh)return
+    if(!m.isMesh||m.userData.limestone)return
     if(m.name==='residential-glass'){
       m.material.dispose()
       const {x,z}=m.parent.position
@@ -329,7 +326,19 @@ export function landscape(surface,root,env){
   const releaseFacade=facade(root,env)
   const mirror=reflections(scene,cam,renderer,env)
   let beds=[]
-  const releaseGround=retainGround(root,env,(root,env,data)=>{beds=grow(root,env,data)})
+  const releaseGround=retainGround(root,env,(root,env,data)=>{
+    beds=grow(root,env,data)
+    // Bounds already contain the maximum wind excursion. Convert them
+    // once to the absolute building coordinate system for the slab test.
+    for(const bed of beds){
+      const b=bed.geometry.boundingBox.clone()
+      for(const p of [b.min,b.max]){
+        const [x,z]=floorPosition(p.x,p.z)
+        p.set(x,floorHeight(p.y),z)
+      }
+      bed.userData.floorBounds=b
+    }
+  })
   const roads=asphalt(env,mirror)
   root.traverse(m=>{
     if(!m.isMesh)return
@@ -403,7 +412,9 @@ export function landscape(surface,root,env){
         vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
         if(target?.scissorTest)cropProjection(vp,target)
         frustum.setFromProjectionMatrix(vp)
-        for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)
+        const eye=target?.walkEye
+        for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)&&
+          (!eye||!behindSlab(bed.userData.floorBounds,0,eye,target.level))
         mirror.capture(camera,waterMask(camera,r),reset)
         wasCropped=!!target?.scissorTest
         pose.copy(camera.matrixWorld)

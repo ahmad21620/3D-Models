@@ -2,7 +2,7 @@
 // New Chrome profile, no weather, native resolution, no user data.
 // --access measures the east ramp and the two-way roof stair at both sizes.
 // Use --quick to exercise routes and instrumentation before a long run.
-// Add --1080p for a 1920x1080 quick check. A full run always covers both.
+// Add --1080p to measure only the 1920x1080 buffer at either duration.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {access,mkdir,writeFile} from 'node:fs/promises'
@@ -12,7 +12,8 @@ import {loadWalk,shots} from './realism-camera.mjs'
 
 const accessRun=process.argv.includes('--access')
 const quick=process.argv.includes('--quick')
-const quickWidth=quick&&process.argv.includes('--1080p')?1920:1366
+const fullHD=process.argv.includes('--1080p')
+const quickWidth=fullHD?1920:1366
 const output=process.argv.find(s=>s.startsWith('--output='))?.slice(9)
 assert.ok(output,'Specify --output=... (use a new folder for each set)')
 const save=(name,data)=>writeFile(join(output,name+'.json'),JSON.stringify(data))
@@ -69,6 +70,9 @@ function benchmark(){
   const debug=gl.getExtension('WEBGL_debug_renderer_info')
   const now=()=>performance.now()
   const state=()=>({
+    alpha:gl.getContextAttributes().alpha,
+    maple:!!district.scene.getObjectByName('field-maple-maple-shoot'),
+    chairs:!!levelsInUse.get(3)?.world.getObjectByName('task-chair-fabric'),
     screen:[screen.width,screen.height],viewport:[innerWidth,innerHeight],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
     samples:gl.getParameter(gl.SAMPLES),gpu:gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
     timer:!!ext,visible:document.visibilityState,focus:document.hasFocus(),error:gl.getError()
@@ -263,12 +267,12 @@ async function trace(page,params){
 
 assert.ok(!await access(output).then(()=>true,()=>false),'Use a new folder to preserve earlier runs')
 await mkdir(output,{recursive:true})
-const metadata={power:power(),quick,quickWidth,routes,started:new Date()}
+const metadata={power:power(),quick,fullHD,quickWidth,routes,started:new Date()}
 const browser=await chromium.launch({channel:'chrome',headless:false,args:['--enable-gpu','--window-size=1420,880'],timeout:90000})
 try{
   metadata.chrome=browser.version()
   await save('config',metadata)
-  for(const [width,height] of quick?[[quickWidth,quickWidth===1920?1080:768]]:[[1366,768],[1920,1080]]){
+  for(const [width,height] of quick||fullHD?[[quickWidth,quickWidth===1920?1080:768]]:[[1366,768],[1920,1080]]){
     const viewport={width,height}
     const {page,errors,loadMs}=await loadWalk(browser,1,viewport,undefined,{
       script:';('+benchmark.toString()+')();',
@@ -298,6 +302,7 @@ try{
       assert.deepEqual(errors,[])
       for(const check of [before,after]){
         assert.match(check.gpu,/HD Graphics 630/)
+        assert.ok(check.maple&&check.chairs,'Detailed maple or chair missing. Rejecting fallback performance.')
         assert.deepEqual(check.viewport,[width,height])
         assert.deepEqual(check.buffer,check.viewport)
         assert.equal(check.samples,4)
@@ -316,6 +321,7 @@ try{
     }
     if(accessRun){
       for(const id of ['ramp','roof','arrival','office']){
+        if(process.argv.includes('--profile'))await record('profile-'+id,id,{mode:'query',seconds:10,splitGround:true})
         const r=await record(id+'-1',id,{seconds:quick?9:routes[id].points.at(-1)[0]})
         const frames=[...new Set(r.trace.present)]
         const gaps=frames.slice(1).map((v,j)=>v-frames[j]).sort((a,b)=>a-b)

@@ -177,7 +177,7 @@ export function grow(root,env,{cells,stems}){
    g.boundingBox=bounds
    g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere())
    const mesh=new T.Mesh(g,id===4?card:solid)
-   if(id===4)cutout(mesh)
+   if(id===4)cutout(mesh,env)
    mesh.userData.vegetation=true
    mesh.userData.kind=id
    mesh.userData.skipMirror=true

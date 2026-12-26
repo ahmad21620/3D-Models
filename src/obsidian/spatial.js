@@ -1,3 +1,4 @@
+import {cores} from './access'
 import {finish,veneer,concrete,steel} from './finishLibrary'
 import {receptionGlass} from './cafeGlazing'
 import {partition,rearLimit,outerWalls,receptionScreen} from './enclosure'
@@ -92,7 +93,7 @@ export function roomFloor(k,q,local=false,selected=false){
  boards(rugW,right,Math.max(back,-rugD),rugD)
  boards(left,right,Math.max(back,rugD),front)
 }
-export const cores=[9.7,39.4]
+export {cores}
 export function stairOpenings(){
  return cores.map(cx=>{
    const hole=new T.Path()

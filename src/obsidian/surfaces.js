@@ -211,6 +211,16 @@ const sheen=`
  float skyFill=smoothstep(-.4,.74,bounceDir.y);
  float gloss=1.-finishRough*.72;
  gl_FragColor.rgb+=fresnel*mix(.09,.45,skyFill)*gloss*gloss;
+ #if NUM_DIR_LIGHTS > 0
+   if(kind==9.){
+     vec3 L=directionalLights[0].direction;
+     float back=max(0.,-dot(normal,L));
+     float scatter=max(0.,-dot(sight,L));
+     float thin=.5+.5*finishUV.y;
+     gl_FragColor.rgb+=diffuseColor.rgb*vec3(.94,1.14,.55)*directionalLights[0].color*
+       thin*(.042+.14*back+.13*scatter*scatter);
+   }
+ #endif
  if(kind==2.||kind==3.)gl_FragColor.rgb+=diffuseColor.rgb*.24*sqrt(edgeLight);
 `
 
@@ -243,14 +253,25 @@ export function texture(root){
      o.geometry.setAttribute('finishIndex',new T.InstancedBufferAttribute(surface,1))
    }
    retain(m)
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v3-'+(m.userData.finishID!=null?'slot':'batch')
+   // A blade batch always uses its lamina UV, never box projection,
+   // textile edges or the scanned finish arrays. Specialize at link time.
+   const blades=o.isInstancedMesh&&o.userData.finishes?.length&&o.userData.finishes.every(id=>id===9)
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v4-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
      s.uniforms.finishBase=base
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}
-     s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',project)
-     s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',color)
+     const mapping=blades?`
+       #include <project_vertex>
+       surfaceID=9.;
+       finishUV=vec4(uv,1.,0.);
+       grainAxis=vec3(0.);
+       rugHalf=vec2(0.);
+     `:project
+     s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
+     s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',
+       blades?color.replace('float kind=surfaceID;','const float kind=9.;'):color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')
        .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=finishMetal;')
        .replace('#include <normal_fragment_maps>',bump)

@@ -9,7 +9,14 @@ try{
  const {page,errors}=await loadWalk(b,1,undefined,async p=>{
    await p.route(/\/src\/obsidian\/spatialBatches\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
-     const body=src.replace(/function aperture\([^)]*\)\s*\{/,'$& if(globalThis.unrestricted)return restore;')
+     const body=src.replace(/function update\([^)]*\)\s*\{/,'$& if(globalThis.unrestricted)all=true;')
+       .replace(/function aperture\([^)]*\)\s*\{/,'$& if(globalThis.unrestricted)return restore;')
+     assert.notEqual(body,src)
+     await r.fulfill({response,body})
+   })
+   await p.route(/\/src\/obsidian\/slabVisibility\.js(?:\?.*)?$/,async r=>{
+     const response=await r.fetch(),src=await response.text()
+     const body=src.replace(/function behindSlab\([^)]*\)\s*\{/,'$& if(globalThis.unrestricted)return false;')
      assert.notEqual(body,src)
      await r.fulfill({response,body})
    })

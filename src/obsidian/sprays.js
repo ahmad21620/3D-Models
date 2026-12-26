@@ -121,7 +121,7 @@ export function leafyEdges(root,parts,env){
   const thin=new T.InstancedBufferAttribute(new Float32Array(count),1)
   if(crown){local.setAttribute('crown',crown);local.setAttribute('thinning',thin)}
   const mesh=new T.InstancedMesh(local,mat,count)
-  cutout(mesh)
+  cutout(mesh,env)
   mesh.receiveShadow=false
   mesh.castShadow=!grass
   let i=0

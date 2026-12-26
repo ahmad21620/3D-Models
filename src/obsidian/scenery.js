@@ -1,3 +1,4 @@
+import {breakwater} from './limestone'
 import {streets} from './streets'
 import {swayWood} from './foliage'
 import {streetTree} from './models'
@@ -76,6 +77,15 @@ function foliage(root, env, rnd){
       for(const [d,a] of [[0,1],[.21,.84],[.45,.43],[.75,.09],[1,0]])g.addColorStop(d,'rgba(0,255,0,'+a+')')
       ctx.fillStyle=g
       ctx.fillRect(x-radius,z-radius,2*radius,2*radius)
+    }
+    // Bake the planter contact falloff in the unused blue channel.
+    // The animation and normal maps remain independent of this atlas.
+    for(const [x,z,r] of courtyard){
+      const size=r*.84+1.15
+      const g=ctx.createRadialGradient(x,z,r*.84,x,z,size)
+      for(let j=0;j<=16;j++)g.addColorStop(j/16,'rgba(0,0,255,'+Math.exp(-1.15*5.8*j/16)+')')
+      ctx.fillStyle=g
+      ctx.fillRect(x-size,z-size,2*size,2*size)
     }
     const cover=new T.CanvasTexture(c)
     cover.flipY=false
@@ -168,23 +178,25 @@ export function landscape(root,env,kit){
  streets(root)
  // Granite apron joining the west junction to the Lake House terrace.
  for(let k=0;k<8;k++)box('#b0a893',-21.25,.075,7.25+k*.5,1.5,.15,.47)
+ const shoreRock=breakwater(root)
  // Lake edge, piled limestone and grass above the tideline.
  for(const [x0,z0,dx,dz,n] of [[-54,-3,1,0,6],[-48,-3,0,1,28],[-48,25,1,0,32],[-16,25,0,1,13]]){
   for(let k=.3;k<n;k+=.58){
    const x=x0+k*dx,z=z0+k*dz
    if(x>-37&&x<-28&&z===25)continue
    const w=.47+rnd()*.76
-   ball(pick(stone),x,-.48,z,w,.69+rnd()*.74,w*.95,k,.12,rnd()*.8)
-   ball(pick(stone),x-dz,-.8,z+dx,.51,.44,.47,k)
+   shoreRock.place(pick(stone),x,-.48,z,w,.69+rnd()*.74,w*.95,k,.12,rnd()*.8)
+   shoreRock.place(pick(stone),x-dz,-.8,z+dx,.51,.44,.47,k)
    for(let j=0;j<4;j++){
     const u=Math.sin(j*2.38+k*73),v=Math.cos(j*2.38+k*73)
-    ball(stone[j],x+u*.44-dz*.74,-.62+u*.15,z+v*.44+dx*.74,.23+v*.09,.24+u*.16,.31,j,k)
+    shoreRock.place(stone[j],x+u*.44-dz*.74,-.62+u*.15,z+v*.44+dx*.74,.23+v*.09,.24+u*.16,.31,j,k)
    }
    if(rnd()<.45||x< -53||Math.abs(z-9)<2.8||Math.abs(x+19)<2.4)continue
    tuft(pick(woods),x+dz*.42,.23,z-dx*.42,1,.75,.9)
    for(let i=0;i<4;i++)box('#767737',x-dz*.54+rnd()*.45,-.17,z+dx*.6+rnd()*.45,.013,.83+rnd()*.63,.014,k,(rnd()-.5)*.8)
   }
  }
+ shoreRock.finish()
  for(let i=0;i<24;i++)box(pick([wood,'#986538','#b98b59']),-32.5,-.17,22.2+i*.42,7,.21,.39)
  for(let x of [-36,-29])for(let z of [23,27,31.8]){
   cyl('#624433',x,-.19,z,.32,1.52,.32)

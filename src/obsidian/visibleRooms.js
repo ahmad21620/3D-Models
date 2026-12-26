@@ -1,3 +1,4 @@
+import * as T from 'three'
 import {local} from './plans'
 import {viewWidth} from './enclosure'
 
@@ -82,6 +83,47 @@ function canSee(walls,eye,q,door,window){
  return !hidden(walls,eye,door)
 }
 
+// A row of chairs can straddle a jamb even when most individual seats
+// are hidden. The four glTF material draws share one visibility decision.
+// Keep original indices in storage so a turn or a shadow refresh restores
+// exactly the same poses, fabrics and order.
+export function chairVisibility(contents){
+ const parts=contents.filter(m=>m.userData.model==='task-chair')
+ if(!parts.length)return
+ const count=parts[0].count,pose=new T.Matrix4(),local=new T.Box3()
+ const streams=parts.map(m=>{
+   if(!m.geometry.boundingBox)m.geometry.computeBoundingBox()
+   local.union(m.geometry.boundingBox)
+   m.instanceMatrix.setUsage(T.DynamicDrawUsage)
+   m.instanceColor.setUsage(T.DynamicDrawUsage)
+   return {m,matrices:m.instanceMatrix.array.slice(),colors:m.instanceColor.array.slice()}
+ })
+ const bounds=Array.from({length:count},(_,i)=>{
+   parts[0].getMatrixAt(i,pose)
+   return local.clone().applyMatrix4(pose.premultiply(parts[0].matrixWorld))
+ })
+ const active=new Uint8Array(count).fill(1)
+ return function select(frustum,eye,walls,all){
+   let changed=false
+   for(let i=0;i<count;i++){
+     const b=bounds[i]
+     const show=all||frustum.intersectsBox(b)&&throughFlight(eye,b)&&(!walls||!hidden(walls,eye,b))
+     if(active[i]!==+show){active[i]=+show;changed=true}
+   }
+   if(!changed)return
+   for(const {m,matrices,colors} of streams){
+     let n=0
+     for(let i=0;i<count;i++)if(active[i]){
+       m.instanceMatrix.array.set(matrices.subarray(i*16,i*16+16),n*16)
+       m.instanceColor.array.set(colors.subarray(i*3,i*3+3),n*3)
+       n++
+     }
+     m.count=n
+     m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true
+   }
+ }
+}
+
 export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow,height=1.62){
  for(const entry of world.userData.rooms){
    const {q,group,bounds,door,window,contents,sideWindow}=entry
@@ -102,6 +144,7 @@ export function visibleRooms(world,eye,frustum,occupied,room,seesHall,shadow,hei
    const show=all||side||(frustum.intersectsBox(door)&&(!room||throughDoor(eye,occupied,door)))||
      (frustum.intersectsBox(window)&&local(q,eye.x,eye.z)[1]<-q.d*.5)
    const draw=!!show&&(!clip||side||q.open||q.type==='garage'||canSee(world.userData.walls,eye,q,door,window))
+   if(draw&&entry.chairs)entry.chairs(frustum,eye,clip&&world.userData.walls,shadow)
    for(const mesh of contents){
      const box=mesh.userData.walkBounds
      mesh.visible=draw&&(shadow||!box||frustum.intersectsBox(box)&&

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {kit,slab} from './model'
 import {stairOpenings,cores} from './spatial'
-import {outline} from './plans'
+import {outline,rise} from './plans'
 import {roofBlocks,beds,lounges,shadePosts,plantRoom,roofHeight} from './access'
 import {concrete,veneer,steel,powder,linen,soil,bark,leaf} from './finishLibrary'
 import {indirectHall} from './indirectHall'
@@ -9,8 +9,8 @@ import {plaque,texture} from './finish'
 
 const frame=powder('#343937'),cap=steel('#ad9171'),wood=veneer('#9b6742')
 const light='!#ffdaa2',stone=concrete('#c2b9a6')
-function planter(k,x,z,w,d,n){
- const {box:b,cyl}=k
+function planter(k,plants,x,z,w,d,n){
+ const {box:b}=k,{cyl}=plants
  b(frame,x,.12,z,w-.19,.2,d-.18)
  b(concrete('#ada393'),x,.41,z,w,.53,d)
  b(soil('#483021'),x,.678,z,w-.12,.022,d-.12)
@@ -25,7 +25,7 @@ function planter(k,x,z,w,d,n){
    const u=x+(rnd()-.5)*(w-.27),v=z+(rnd()-.5)*.8,h=.24+.39*rnd()
    for(let j=0;j<7;j++){
      const a=j*2.4+i
-     k.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,.058,h,.067,a,0,(rnd()-.5)*1.6)
+     plants.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,.058,h,.067,a,0,(rnd()-.5)*1.6)
    }
  }
  const u=x+w*(n%2?.23:-.23)
@@ -41,7 +41,7 @@ function planter(k,x,z,w,d,n){
      for(let l=0;l<7;l++){
        const t=.25+.75*l/6,r=.54+.14*t
        const spread=.23+.17*rnd()
-       k.put('l',leaf(['#486338','#818949','#304f32','#59733c'][l%4]),u+dx*r+xx*span*t,.68+h+lift*t+rnd()*.15,z+dz*r+zz*span*t,spread*.68,spread*1.29,spread*.67,dir+l,.2+rnd(),l%2?1.09:-.96)
+       plants.put('l',leaf(['#486338','#818949','#304f32','#59733c'][l%4]),u+dx*r+xx*span*t,.68+h+lift*t+rnd()*.15,z+dz*r+zz*span*t,spread*.68,spread*1.29,spread*.67,dir+l,.2+rnd(),l%2?1.09:-.96)
      }
    }
  }
@@ -97,7 +97,7 @@ export function terrace(parent,archive,time){
  parent.add(g)
  const k=kit(g,true),b=k.box,points=outline(6)
  const deck=slab(g,points,-.46,.46,concrete('#aca08e'),stairOpenings())
- if(!archive)contact(deck)
+ if(!archive){contact(deck);deck.renderOrder=-1}
  for(let i=0;i<points.length;i++){
    const [x,z]=points[i],[X,Z]=points[(i+1)%points.length]
    const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x),n=Math.ceil(w/1.35)
@@ -152,7 +152,18 @@ export function terrace(parent,archive,time){
    }
    for(let j=-19;j<=19;j++)b(wood,x+j*.197,3.167,z,.102,.22,5.82,0,0,.19)
  }
- beds.forEach((v,i)=>planter(k,...v,i))
+ // Keep each tree's original leaf UVs and bark phase fixed. A bed can
+ // leave the view without rewriting thousands of instance matrices.
+ beds.forEach((v,i)=>{
+   const tree=new T.Group(),plants=kit(tree,true)
+   planter(k,plants,...v,i)
+   plants.finish()
+   if(!archive){
+     tree.userData.bedBounds=new T.Box3().setFromObject(tree)
+     tree.userData.slabBase=rise[6]+roofHeight
+   }
+   g.add(tree)
+ })
  for(const v of lounges)suite(k,...v)
  const [x,z,w,d]=plantRoom
  for(const s of [-1,1]){

@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {behindSlab} from '../src/obsidian/slabVisibility.js'
+import {cores,ramp,roofHeight} from '../src/obsidian/access.js'
+import {rise} from '../src/obsidian/plans.js'
 import assert from 'node:assert/strict'
 import {spatialBatches} from '../src/obsidian/spatialBatches.js'
 
@@ -47,4 +50,20 @@ for(let j=0;j<3;j++){
   verify(-26,0,40)
 }
 assert.equal(slots.size,4)
+const extent=(x,z)=>new T.Box3(new T.Vector3(x-.3,.2,z-.3),new T.Vector3(x+.3,1.4,z+.3))
+const above=rise[6]+roofHeight
+const eye=new T.Vector3(22,1.62,23)
+assert(behindSlab(extent(22,23),above,eye,1))
+assert(!behindSlab(extent(22,23),0,eye,1))
+assert(behindSlab(extent(22,23),0,new T.Vector3(22,roofHeight+1.62,23),6))
+assert(!behindSlab(extent(65,13),above,new T.Vector3(86,1.62,27),1))
+assert(!behindSlab(extent(ramp.head,ramp.z),0,new T.Vector3(ramp.foot,1.62,ramp.z),0))
+for(const x of cores){
+  // The actual reverse view over the top landing exposed a thin strip
+  // of foliage in the opening. A flat cap test cannot reject this ray.
+  assert(!behindSlab(extent(x+5.7,23),above,new T.Vector3(x-1.12,2.58,14.5),6))
+  // From outside the shaft, a sight line through its hole also stays open.
+  assert(!behindSlab(extent(x,15),above,new T.Vector3(x,1.62,20),6))
+}
+console.log('Slabs, ramp clearance and both roof landing apertures passed')
 console.log('Stable instance order, four slot reuse, empty, partial and full views passed')

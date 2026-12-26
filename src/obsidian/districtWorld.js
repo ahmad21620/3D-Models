@@ -1,4 +1,5 @@
 import {apertureCull,spatialBatches} from './spatialBatches'
+import {air} from './air'
 import {approachShadow} from './approachShadow'
 import {attachDepth,hardwareSun} from './hardwareSun'
 import * as T from 'three'
@@ -21,6 +22,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  Object.assign(sun.shadow.camera,{left:-72,right:72,top:72,bottom:-72,near:.5,far:195})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015
+ env.opaqueCanvas=renderer.getContext().getContextAttributes()?.alpha===false
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
  // Walk renders the tower in a separate metre-scale scene. Its exterior
@@ -55,6 +57,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  const local=!includeTower&&light.direct?approachShadow(renderer,scene,root,sun,light.dir):null
  attachDepth(sun.shadow)
  hardwareSun(root,sun)
+ if(!includeTower)air(scene,env,root.userData.trees)
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
@@ -90,7 +93,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      }
      if(gather){
        projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
-       if(!first&&target.scissorTest)restore=clip(projection,target)
+       if(!first)restore=clip(projection,target)
        gather(projection,first)
      }
      renderer.autoClear=!keepDepth
@@ -123,7 +126,10 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    camera.far=eye.far*scale
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
-   render(camera,target,true,elapsed)
+   target.walkEye=level>1?eye.position:null
+   target.level=level
+   try{render(camera,target,true,elapsed)}
+   finally{target.walkEye=null}
  }
  return {scene,camera,render,behind,prime,trees:root.userData.trees,dispose(){
    if(onReady)window.removeEventListener('vesper:finish-ready',onReady)

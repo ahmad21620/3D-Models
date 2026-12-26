@@ -1,12 +1,14 @@
 import * as T from 'three'
+import {behindSlab} from './slabVisibility.js'
 
 // Static, opaque batches only. Unchanged instance order keeps coplanar
 // tie-breaking stable. Never repack shaders that derive UVs from instance ID.
 // Each run is a contiguous slice, usually the parts of one piece of joinery.
 export function spatialBatches(group,site=false){
- const batches=[]
+ const batches=[],beds=[]
  const m=new T.Matrix4(),tmp=new T.Box3()
  group.traverse(o=>{
+   if(o.userData.bedBounds)beds.push(o)
    if(site&&!o.userData.siteBatch)return
    if(!o.isInstancedMesh||o.count<48||!o.instanceColor||!o.material.isMeshStandardMaterial||
      o.material.transparent||o.geometry.attributes.finishIndex||o.name||o.material.userData.finishID!=null)return
@@ -37,10 +39,15 @@ export function spatialBatches(group,site=false){
      o.geometry.setAttribute(key+'Color',color)
      slots.push({matrix,color})
    }
-   batches.push({o,runs,slots,activeSlot:0,pose:matrices.array.slice(),tint:colors.array.slice()})
+   batches.push({o,base:o.parent.userData.slabBase,runs,slots,activeSlot:0,pose:matrices.array.slice(),tint:colors.array.slice()})
  })
  const vp=new T.Matrix4(),f=new T.Frustum()
- return function update(projection,all=false){
+ return function update(projection,all=false,eye,level,closed=false){
+   for(const tree of beds){
+     const {bedBounds,slabBase}=tree.userData
+     if(!all)f.setFromProjectionMatrix(vp.multiplyMatrices(projection,tree.matrixWorld))
+     tree.visible=all||(!closed&&f.intersectsBox(bedBounds)&&!behindSlab(bedBounds,slabBase,eye,level))
+   }
    for(const batch of batches){
      const {o,runs,pose,tint,slots}=batch
      if(!all){
@@ -51,7 +58,8 @@ export function spatialBatches(group,site=false){
      }
      let dirty=false
      for(const r of runs){
-       const visible=all||f.intersectsBox(r.bounds)
+       const visible=all||f.intersectsBox(r.bounds)&&
+         (batch.base==null||!eye||!behindSlab(r.bounds,batch.base,eye,level))
        if(r.active!==visible){r.active=visible;dirty=true}
      }
      if(!dirty)continue
@@ -89,11 +97,27 @@ export function cropProjection(vp,target){
 }
 export function apertureCull(root){
  const frustum=new T.Frustum(),removed=[]
+ // A sphere around a roadside strip can reach across the entire street.
+ // Use the full canopy before thinning, expanded for leaf growth and wind.
+ const vegetation=[]
+ root.updateMatrixWorld(true)
+ root.traverse(o=>{
+   if(o.name!=='sprays'&&o.name!=='verge'&&!o.userData.vegetation||o.name==='sward')return
+   if(!o.isMesh)return
+   const padding=o.userData.crown?.size*.22||0
+   vegetation.push({o,bounds:new T.Box3().setFromObject(o).expandByScalar(.24+padding)})
+ })
  const restore=()=>{for(const o of removed)o.visible=true;removed.length=0}
  return function aperture(vp,target){
-   if(!target.scissorTest)return restore
-   cropProjection(vp,target)
+   if(target.scissorTest)cropProjection(vp,target)
    frustum.setFromProjectionMatrix(vp)
+   for(const {o,bounds} of vegetation){
+     if(o.visible&&!frustum.intersectsBox(bounds)){
+       removed.push(o)
+       o.visible=false
+     }
+   }
+   if(!target.scissorTest)return restore
    root.traverseVisible(o=>{
      if(o.isMesh&&o.frustumCulled&&!frustum.intersectsObject(o)){
        removed.push(o)
