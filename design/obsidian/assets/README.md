@@ -189,3 +189,20 @@ Run `tests/realism-residency.mjs` and `tests/realism-shadow-storage.mjs` with an
 Prepare the village, both dry mirrors, and the seven cached floors before revealing Walk. Between passes the renderer restores the viewport and [yields to browser tasks](https://web.dev/articles/optimize-long-tasks) so Escape and navigation can interrupt preparation. Initial loading is separate from movement. Automation records the full transition and allows 30 seconds from the first input until the canvas becomes visible. The 30 FPS gate starts with the timed route.
 
 Run the README verification commands and `tests/realism-input.mjs`, `tests/realism-stair-view.mjs`, `tests/realism-edges.mjs`, `tests/realism-motion.mjs` with fresh output directories. `tests/realism-startup.mjs` takes a JSON path and checks cancellation and re-entry. For a full measurement use `node tests/village-gpu.mjs --dry --output=evidence/realism/24/presented` with an unused path, then run `tests/realism-report.mjs`, `tests/realism-stair-stats.mjs` and `tests/realism-timeline.mjs` against that directory. Count distinct [Chrome compositor presentation timestamps](https://chromium.googlesource.com/chromium/src/+/HEAD/components/viz/service/display/display.cc). The [frame classifications](https://developer.chrome.com/docs/devtools/performance/reference) can include partial visual updates. This is browser feedback and includes overlays. It does not instrument the physical screen. The 24 Hz review video uses a separate deterministic camera clock.
+
+### Editable building and portable scene
+
+Start Vite on port 4174 or set VESPER_URL to its local origin. Run the following from the project root using Chrome, Node and Blender 4.5 LTS. Use a fresh output directory for each archive. The optional argument to the exporter and validation script defaults to `evidence/Obsidian.glb`.
+
+```powershell
+node tests/export-obsidian.mjs evidence/realism/25/Obsidian.glb
+npm install --prefix evidence/realism/25/tools --no-save --ignore-scripts --no-audit --no-fund gltf-validator@2.0.0-dev.3.10 babylonjs@9.40.0 babylonjs-loaders@9.40.0
+node tests/realism-archive.mjs evidence/realism/25/Obsidian.glb
+blender --background --factory-startup --python-exit-code 1 --python design/obsidian/assets/import_obsidian.py -- evidence/realism/25/Obsidian.glb
+```
+
+[Export](../../../tests/export-obsidian.mjs) opens a fresh browser context with the default layouts. Local saves are untouched. [Assembly](../../../tests/obsidian-portable.js) uses the Walk floor plans, the asset recipes above and the same explicit finish slots. It combines parts by local pivot and material, shares repeated geometry, embeds maps and signs, and bakes the café film face on. See [Three.js GLTFExporter](https://threejs.org/docs/pages/GLTFExporter.html). The source and redistribution terms above still apply.
+
+The GLB is in metres. The window arrays use [EXT_mesh_gpu_instancing](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Vendor/EXT_mesh_gpu_instancing/README.md). [Validation](../../../tests/realism-archive.mjs) checks the schema with Khronos, then checks the extension separately in Babylon.js with all 117 panes, floor isolation, elevations and café seating. Inspect `babylon.png` under the test lights. [Blender import](import_obsidian.py) creates a sibling .blend with packed images and an Outliner collection per level. Toggle its eye to isolate floors, or toggle building fabric, lighting and furnishings separately. Move the named object parent to preserve the alignment of its finish meshes. Make shared mesh data single-user before sculpting an individual copy.
+
+The archive contains Obsidian alone. It omits village scenery, navigation, live lighting, light controls, procedural shading, contact overlays, moving reflections, weather, animation, saved custom layouts and the in-app editor. Fixtures retain their geometry. Set up lights and an environment in the destination renderer. The GLB and .blend are independent outputs and changes in Blender do not update the application.
