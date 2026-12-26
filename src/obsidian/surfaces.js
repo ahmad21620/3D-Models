@@ -1,10 +1,10 @@
 import * as T from 'three'
-import {mapped,tileSize as n} from './finishLibrary'
+import {mapped,tileSize} from './finishLibrary'
 
 // Three WebGL2 texture arrays keep adjacent materials out of each other's
 // mip chains. Array layers are registered once per page and shared by every
 // room. The source bytes survive floor and renderer changes.
-const depth=mapped.length
+const n=tileSize,depth=mapped.length
 function layer(data,colour){
  const w=data?n:1
  if(!data){
@@ -22,8 +22,22 @@ function layer(data,colour){
  return map
 }
 const base={value:layer(null,true)},detail={value:layer(null,false)}
+// An independent linear, mipmapped scan array for large surfaces. R is
+// the deviation from mean reflectance. G/B are tangent-space slopes.
+function architectural(bytes){
+ const n=bytes?1024:1
+ const a=new T.DataArrayTexture(bytes||new Uint8Array(12).fill(128),n,n,3)
+ a.wrapS=a.wrapT=T.RepeatWrapping
+ a.minFilter=T.LinearMipmapLinearFilter
+ a.magFilter=T.LinearFilter
+ a.generateMipmaps=true
+ a.anisotropy=4
+ a.needsUpdate=true
+ return a
+}
+const relief={value:architectural()}
 let pending,refs=0
-async function decode(file){
+async function decode(file,n=tileSize,depth=mapped.length){
  const img=new Image()
  img.src='/finishes/'+file+'.jpg'
  await img.decode()
@@ -38,7 +52,9 @@ async function decode(file){
  return new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data.buffer)
 }
 export function prepareSurfaces(){
- if(!pending)pending=Promise.all(['albedo','normal-roughness'].map(decode)).then(([rgb,nr])=>{
+ if(!pending)pending=Promise.all([decode('albedo'),decode('normal-roughness'),
+   decode('architecture',1024,3).catch(()=>null)]).then(([rgb,nr,arch])=>{
+   if(arch){relief.value.dispose();relief.value=architectural(arch)}
    base.value.dispose();detail.value.dispose()
    base.value=layer(rgb,true);detail.value=layer(nr,false)
    window.dispatchEvent(new Event('vesper:finish-ready'))
@@ -60,7 +76,7 @@ function retain(material){
    // During a level change the next room is built in this very task.
    // Defer retirement so that it reuses the full-resolution GPU allocation.
    if(!--refs)queueMicrotask(()=>{
-     if(!refs){base.value.dispose();detail.value.dispose();stitch.value.dispose()}
+     if(!refs){base.value.dispose();detail.value.dispose();relief.value.dispose();stitch.value.dispose()}
    })
  }
  material.addEventListener('dispose',release)
@@ -133,7 +149,7 @@ const project=`
  vec3 V=top?axes[2]:axes[1];
  grainAxis=normalize(along?V:U);
  float flip=sign(dot(cross(U,V),transformedNormal))*(along?-1.:1.);
- vec2 repeatScale=density[clamp(int(surfaceID)-1,0,${depth-1})];
+ vec2 repeatScale=surfaceID==0.?vec2(.3125):density[clamp(int(surfaceID)-1,0,${depth-1})];
  vec2 uvSurface=(along?plane.yx:plane)*repeatScale+phase*vec2(1.21,.84);
  if(surfaceID==6.)uvSurface=plane*repeatScale;
  if(surfaceID==9.)uvSurface=uv;
@@ -143,6 +159,7 @@ const project=`
 `
 const fragment=varying+`
  uniform sampler2D stitch;
+ uniform highp sampler2DArray relief;
  uniform highp sampler2DArray finishBase;
  uniform highp sampler2DArray finishDetail;
 `
@@ -152,13 +169,32 @@ const color=`
  float finishRough=.81;
  float finishMetal=kind==4.?1.:0.;
  vec2 slope=vec2(0.);
- if(kind>=1.&&kind<=${depth}.){
+ if(kind==0.){
+   vec3 plaster=texture(relief,vec3(finishUV.xy,0.)).rgb-.5;
+   diffuseColor.rgb*=1.+.87*plaster.r;
+   slope=.56*plaster.gb;
+   finishRough=.77-.18*plaster.r;
+ }else if(kind>=1.&&kind<=${depth}.){
    vec3 uvw=vec3(finishUV.xy,kind-1.);
    vec3 grain=texture(finishBase,uvw).rgb;
    vec3 data=texture(finishDetail,uvw).rgb;
    diffuseColor.rgb*=grain*1.58;
    finishRough=data.b;
    slope=data.rg*2.-1.;
+   if(kind==1.){
+      // A second cut across the veneer resolves pores independently of
+      // the broader walnut figure. Preserve the editable stain colour.
+      vec3 wood=texture(relief,vec3(finishUV.xy*1.2,1.)).rgb-.5;
+      diffuseColor.rgb*=vec3(.91,.935,.96)*(1.+1.47*wood.r);
+      slope=slope*.61+.94*wood.gb;
+      finishRough=clamp(.325+.58*(finishRough-.4)-.29*wood.r,.18,.55);
+   }
+   if(kind==6.){
+      vec3 grit=texture(relief,vec3(finishUV.xy*1.04,2.)).rgb-.5;
+      diffuseColor.rgb*=.94+.72*grit.r;
+      slope=.52*slope+.46*grit.gb;
+      finishRough=clamp(.39+.53*(finishRough-.66)-.28*grit.r,.24,.63);
+   }
    if(kind==2.&&finishUV.w>.9){
       vec2 coord=finishUV.xy*vec2(.31478,.3901);
       vec2 rim=rugHalf-abs(coord);
@@ -173,10 +209,14 @@ const color=`
       vec2 p=finishUV.xy*2.08/vec2(1.2,.6);
       vec2 edge=abs(fract(p)-.5);
       vec2 aa=max(vec2(.0001),fwidth(p));
-      vec2 joint=clamp((edge-.5+vec2(.0015,.003))/aa+.5,0.,1.)*min(vec2(1.),vec2(.003,.006)/aa);
+      vec2 joint=clamp((edge-.5+vec2(.0022,.0044))/aa+.5,0.,1.)*min(vec2(1.),vec2(.0044,.0088)/aa);
       float grout=max(joint.x,joint.y);
+      // A recessed, eased quarry-tile arris catches a grazing highlight.
+      vec2 bevel=1.-smoothstep(vec2(.002),vec2(.009,.018),.5-edge);
+      slope+=.13*sign(fract(p)-.5)*bevel*min(vec2(1.),vec2(.021,.042)/aa);
       float slab=fract(dot(floor(p),vec2(.371,.61)));
-      diffuseColor.rgb*=(.92+.135*slab)*(1.-.4*grout);
+      slope+=.085*sign(fract(p)-.5)*joint;
+      diffuseColor.rgb*=(.907+.167*slab)*(1.-.59*grout);
       finishRough+=.12*grout;
    }
  }else if(kind==9.){
@@ -210,7 +250,7 @@ const sheen=`
  vec3 fresnel=mix(f0,vec3(1.),edgeLight);
  float skyFill=smoothstep(-.4,.74,bounceDir.y);
  float gloss=1.-finishRough*.72;
- gl_FragColor.rgb+=fresnel*mix(.09,.45,skyFill)*gloss*gloss;
+ gl_FragColor.rgb+=fresnel*mix(.035,.21,skyFill)*gloss*gloss;
  #if NUM_DIR_LIGHTS > 0
    if(kind==9.){
      vec3 L=directionalLights[0].direction;
@@ -256,9 +296,10 @@ export function texture(root){
    // A blade batch always uses its lamina UV, never box projection,
    // textile edges or the scanned finish arrays. Specialize at link time.
    const blades=o.isInstancedMesh&&o.userData.finishes?.length&&o.userData.finishes.every(id=>id===9)
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v4-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v5-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
+     s.uniforms.relief=relief
      s.uniforms.finishBase=base
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}

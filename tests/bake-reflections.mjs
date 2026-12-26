@@ -14,7 +14,7 @@ try{
      const {makeDistrict}=await import('/src/obsidian/districtWorld.js')
      const {plots}=await import('/src/obsidian/model.js')
      const local=makeDistrict(renderer,1,undefined,0,true)
-     await Promise.all(['lake.webp','stone.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
+     await Promise.all(['finishes/montorfano.webp','finishes/deck.jpg','finishes/reflections/streets.webp','stone.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
      const scene=local.scene
      const root=scene.children[0]
      const sites=root.children.filter(c=>c.userData.site!==undefined)

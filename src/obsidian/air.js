@@ -9,7 +9,10 @@ const grade=`
    vec3 rgbGrade=gl_FragColor.rgb;
    float keyGrade=dot(rgbGrade,vec3(.2126,.7152,.0722));
    vec3 biasGrade=mix(vec3(-.052,-.014,.063),vec3(.039,.011,-.051),min(1.,keyGrade*1.52));
-   gl_FragColor.rgb=rgbGrade+rgbGrade*(1.-rgbGrade)*biasGrade+.032*(keyGrade-rgbGrade);
+   // Gentle toe for graphite, and cooler skylight in indirect shadows.
+   vec3 grainCurve=rgbGrade*(1.-rgbGrade);
+   vec3 response=rgbGrade+grainCurve*(biasGrade*.52+.15*(rgbGrade-.36));
+   gl_FragColor.rgb=.004+.994*mix(response,vec3(keyGrade),.136);
  #endif
 `
 

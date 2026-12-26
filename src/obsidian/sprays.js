@@ -2,7 +2,7 @@ import {cutout,sprayMaterial} from './foliage'
 import * as T from 'three'
 
 // Generate a branch silhouette once. The same cutout is shared by the tree crowns.
-function sprite(grass,rand,family){
+export function sprite(grass,rand,family){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=256
  const ctx=canvas.getContext('2d')
@@ -37,6 +37,14 @@ function sprite(grass,rand,family){
    ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
    ctx.bezierCurveTo(-width*.94,-length*.54,-width*.95,-length*.27,0,0)
    ctx.fillStyle=tint
+   ctx.fill()
+   // The shaded half tapers back to the midrib. Preserve the cutout
+   // silhouette, random stream and calibrated coverage of each species.
+   ctx.globalCompositeOperation='source-atop'
+   ctx.beginPath()
+   ctx.moveTo(0,0)
+   ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
+   ctx.fillStyle='rgba(65,70,56,.21)'
    ctx.fill()
    ctx.restore()
   }

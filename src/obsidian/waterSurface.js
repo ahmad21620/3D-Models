@@ -30,7 +30,7 @@ export function rippleMap(){
 export function surfaceMaterial(layer,env,ripples){
   return new T.ShaderMaterial({
     defines:layer.name==='pool'?{BASIN:1}:{},
-    uniforms:{...env,vista:env.horizon,ripples:{value:ripples},reflectTex:layer.reflect,mirrorVP:layer.matrix},
+    uniforms:{...env,vista:env.horizon,ripples:{value:ripples},reflectTex:layer.reflect,mirrorVP:layer.matrix,parallelEye:layer.view},
     vertexShader:`
       varying vec3 world;
       void main(){
@@ -42,6 +42,7 @@ export function surfaceMaterial(layer,env,ripples){
       uniform float time;
       uniform sampler2D grain,reflectTex,ripples;
       uniform mat4 mirrorVP;
+      uniform vec3 parallelEye;
       varying vec3 world;
       #ifdef BASIN
         const vec2 halfSize=vec2(7.98,1.48);
@@ -71,7 +72,7 @@ export function surfaceMaterial(layer,env,ripples){
         }
       #else
         const vec3 extinction=vec3(2.6,1.48,1.33);
-        const vec3 scatter=vec3(.017,.068,.071);
+        const vec3 scatter=vec3(.012,.052,.059);
         const float strength=1.;
         float edge(vec2 p){
           // Distance to the two banks of the L-shaped inlet.
@@ -96,21 +97,46 @@ export function surfaceMaterial(layer,env,ripples){
                   +vec2(-.009,.022)*sin(dot(p,vec2(-2.2,5.4))-t*3.5);
         vec2 fine=texture2D(ripples,p*.43-t*vec2(.062,.021)).rg
                  +texture2D(ripples,p.yx*.76+t*vec2(.039,.032)).gr-1.;
-        vec2 slope=(swell+fine*.116)*strength*smoothstep(.0,.36,bank);
+        // The moving front shares its direction, speed and epoch with
+        // the leafy gust field. Longer waves lose energy in shallow water.
+        float gustPower=.85+.24*sin(dot(p,vec2(.34,.19))-.74*time)+.27*rain;
+        vec2 slope=(swell*smoothstep(.0,.61,bank)+fine*.126*gustPower)*strength*smoothstep(.0,.17,bank);
         vec3 n=normalize(vec3(slope.x,1.,slope.y));
-        vec3 eye=normalize(cameraPosition-world);
+        vec3 eye=isOrthographic?parallelEye:normalize(cameraPosition-world);
         vec3 ray=refract(-eye,n,1./1.33);
         float travel;
         vec3 bed=bottom(p,ray,bank,travel);
         float wave=texture2D(ripples,(p+travel*ray.xz)*.27+t*.024).r;
-        bed*=1.+beamStrength*.27*smoothstep(.59,.82,wave+fine.x*.32);
+        float focus=1.-smoothstep(.0,.103,abs(wave+fine.x*.28-.65));
+        bed*=1.+beamStrength*.38*focus*focus;
         vec3 below=mix(scatter,bed,exp(-extinction*(travel-ray.y*travel)))*lightLevel*(1.-cloud*.36);
         vec4 q=mirrorVP*vec4(world,1.);
-        vec2 uv=q.xy/q.w*.5+.5+clamp(slope*.148,vec2(-.014),vec2(.014));
+        // Project the difference between the flat and tilted reflection.
+        // Keep distortion inside the mirror scissor's twelve-pixel guard.
+        vec3 direction=reflect(-eye,n);
+        vec3 delta=direction-vec3(-eye.x,eye.y,-eye.z);
+        vec4 change=mirrorVP*vec4(delta,0.);
+        vec2 ndc=q.xy/q.w;
+        vec2 distortion=(change.xy-ndc*change.w)*(isOrthographic?.56:.094);
+        vec2 guard=min(vec2(.014),10./vec2(textureSize(reflectTex,0)));
+        vec2 uv=ndc*.5+.5+clamp(distortion,-guard,guard);
         vec4 reflection=texture2D(reflectTex,uv);
-        vec3 above=reflection.rgb+skyRadiance(reflect(-eye,n))*(1.-reflection.a);
+        vec3 above=reflection.rgb+skyRadiance(direction)*(1.-reflection.a);
         float f=.02006+.97994*pow(1.-clamp(dot(n,eye),0.,1.),5.);
-        gl_FragColor=vec4(mix(below,above,f),1.);
+        float access=.68+.32*smoothstep(.0,.31,bank);
+        #ifndef BASIN
+          vec2 offset=abs(p-vec2(-32.5,26.98));
+          float edgeDistance=length(max(offset-vec2(3.5,5.),0.));
+          access*=.53+.47*smoothstep(.0,.57,edgeDistance);
+        #endif
+        vec3 radiance=mix(below,above,f)*access;
+        #ifndef BASIN
+          // The local reflection plane terminates in open water on the
+          // north and west sides. Match the distant lake before this cut.
+          float rim=min(p.x+54.,38.-p.y);
+          if(rim<4.)radiance=mix(skyRadiance(-eye),radiance,smoothstep(.0,4.,rim));
+        #endif
+        gl_FragColor=vec4(radiance,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`

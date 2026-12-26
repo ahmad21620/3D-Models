@@ -1,3 +1,4 @@
+import {roomVolume} from './roomVolume'
 import {supportedLights} from './support'
 import {illuminate} from './solar'
 import {daylight} from './daylight'
@@ -79,6 +80,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  const room=sample(q,null)
  scene.add(room)
  const shade=contact(room,q,[])
+ const field=roomVolume(q)
  let current,contents,fixtures,view,lamps,drag,raf,a=-.61,tilt=.54
  function draw(){
  raf=null
@@ -100,9 +102,10 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  fixtures=hang(lamps)
  }
  if(current?.time!==data.time||rearrange||current?.lights!==data.lights){
-   daylight(room,q,data.time,false,lamps)
-   daylight(contents,q,data.time,false,lamps,true)
-   daylight(fixtures,q,data.time,false,lamps,true)
+   if(rearrange)field.update(room,contents)
+   daylight(room,q,data.time,false,lamps,false,0,field)
+   daylight(contents,q,data.time,false,lamps,true,0,field)
+   daylight(fixtures,q,data.time,false,lamps,true,0,field)
  }
  current=data
  if(camera!==undefined)a=-camera*PI/180
@@ -202,7 +205,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  if(resetRef)resetRef.current=()=>{a=-.61;tilt=.54;update()}
  const ro=new ResizeObserver(update);ro.observe(el);draw()
  window.addEventListener('vesper:finish-ready',update)
- return ()=>{window.removeEventListener('vesper:finish-ready',update);window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);view?.dispose();dispose(scene);env.release()}
+ return ()=>{window.removeEventListener('vesper:finish-ready',update);window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);view?.dispose();field.dispose();dispose(scene);env.release()}
  },[q.key])
  useLayoutEffect(()=>api.current?.update(),[items,lights,furniture,item,mode,camera,time,selected])
  const bind=(id,aim)=>({onPointerDown:e=>api.current?.start(e,id,aim),onPointerMove:e=>api.current?.move(e),onPointerUp:e=>api.current?.finish(e),onLostPointerCapture:e=>api.current?.finish(e),onPointerCancel:e=>api.current?.finish(e)})

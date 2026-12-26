@@ -7,7 +7,7 @@ import * as T from 'three'
 
 // A small repeating relief pattern shared by every tapered branch.
 function branchMaterial(){
- const mat=new T.MeshLambertMaterial({color:'#82725d'})
+ const mat=new T.MeshLambertMaterial({color:'#b09e8a',emissive:'#1f1b18'})
  if(typeof document==='undefined')return mat
  const canvas=document.createElement('canvas')
  canvas.width=128;canvas.height=256
@@ -17,7 +17,7 @@ function branchMaterial(){
  const next=()=> (seed=seed*16807%2147483647)/2147483647
  for(let k=0;k<1150;k++){
   const x=next()*128,y=next()*256,w=next()*1.7,h=4+next()*75
-  ctx.strokeStyle=k%3?'#3c322853':'#fff7dd88'
+  ctx.strokeStyle=k%3?'#40332b71':'#eadbc676'
   ctx.lineWidth=w
   for(let offset of [0,-256]){
    ctx.beginPath()
@@ -60,9 +60,9 @@ function foliage(root, env, rnd){
       const x=m.elements[12],h=m.elements[13],z=m.elements[14]
       if(h<1.38)continue
       size.setFromMatrixScale(m)
-      const radius=Math.max(size.x,size.z)*1.12
+      const radius=Math.max(size.x,size.z)*1.31
       const shadow=ctx.createRadialGradient(x,z,0,x,z,radius)
-      shadow.addColorStop(0,'rgba(255,0,0,.52)')
+      shadow.addColorStop(0,'rgba(255,0,0,.48)')
       shadow.addColorStop(1,'rgba(255,0,0,0)')
       ctx.fillStyle=shadow
       ctx.fillRect(x-radius,z-radius,2*radius,2*radius)
@@ -104,7 +104,7 @@ export function landscape(root,env,kit){
  const canopy=foliage(root,env,rnd)
  const {tuft}=canopy
  const pick=arr=>arr[Math.floor(rnd()*arr.length)]
- const woods=['#576c44','#828952','#536a55','#64794b','#798054','#885939']
+ const woods=['#50694a','#8e8a56','#4a6056','#697949','#7e7953','#93643e']
  const stone=['#62594e','#6d6960','#7e735f','#4b4a47']
  const wood='#a87645'
  // Keep crown radii clear of the tower slab, house roofs and pavilions.
@@ -197,7 +197,12 @@ export function landscape(root,env,kit){
   }
  }
  shoreRock.finish()
- for(let i=0;i<24;i++)box(pick([wood,'#986538','#b98b59']),-32.5,-.17,22.2+i*.42,7,.21,.39)
+ // Split each wide module into three planks. Preserve support height,
+ // timber seed count and the original pier footprint.
+ for(let i=0;i<24;i++){
+   const tone=pick([wood,'#986538','#b98b59'])
+   for(let j=-1;j<=1;j++)box(tone,-32.5,-.17,22.2+i*.42+j*.14,7,.21,.13)
+ }
  for(let x of [-36,-29])for(let z of [23,27,31.8]){
   cyl('#624433',x,-.19,z,.32,1.52,.32)
   cyl('#dfca9a',x,.53,z,.36,.15,.36)
@@ -247,7 +252,7 @@ export function landscape(root,env,kit){
   const stem=new T.Vector3(x+dx*.79,h*.57,z+dz*.79)
   limb(base,fork,.21)
   limb(fork,stem,.19)
-  const leaves=pick(['#707e47','#4d6144','#737949','#526642'])
+  const leaves=pick(['#75804c','#456055','#898052','#586845'])
   for(let i=0;i<6;i++){
    const angle=i*2.39+x+z*.37,across=Math.sin(angle)*2.1
    const reach=1.96+Math.cos(angle)*1.58

@@ -5,8 +5,8 @@ import {hasWindow,rearPlane} from './enclosure'
 // astronomical claim about the site's latitude. Night has no direct sun.
 export const hours=[
  {vector:[79,27,-26],beam:0xffcf99,sky:0xd9e6ff,level:.78,exposure:1.26,haze:0xe6ccbc},
- {vector:[-26,74,40],beam:0xffefda,sky:0xe4efff,level:1.12,exposure:1.21,haze:0xd9e4ec},
- {vector:[-78,21,-24],beam:0xffb676,sky:0xd6e0ff,level:.72,exposure:1.32,haze:0xe3baa3},
+ {vector:[-26,74,40],beam:0xfff3e5,sky:0xd9eaff,level:1.12,exposure:1.11,haze:0xd9e4ec},
+ {vector:[-78,21,-24],beam:0xffc28f,sky:0xd1e3ff,level:.77,exposure:1.23,haze:0xe3baa3},
  {vector:[-37,34,-74],beam:0xadc4ff,sky:0x9caee0,level:.118,exposure:1.57,haze:0x18283a}
 ]
 export function environment(time,cloud=0,rain=0){
@@ -29,8 +29,8 @@ export function illuminate(renderer,sun,sky,time,rotation=0,weather=0){
  sun.color.copy(h.sunlight)
  sun.intensity=h.direct
  sky.color.set(h.sky)
- sky.groundColor.set(0xb7a18d)
- sky.intensity=h.diffuse
+ sky.groundColor.set(0xaaa19a)
+ sky.intensity=h.diffuse*(weather||time===3?.9:.66)
  return h
 }
 export function solar(q,time,weather=0){

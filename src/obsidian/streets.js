@@ -122,20 +122,23 @@ export function hardscape(mat,kerb,env){
      #include <project_vertex>
      siteP=(instanceMatrix*vec4(transformed,1.)).xyz;
      segment=vec3(position.x,position.z,fract(float(gl_InstanceID)*.33843));`)
-   s.fragmentShader='varying vec3 siteP; varying vec3 segment; uniform sampler2D castStone,paver,grain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+   s.fragmentShader='varying vec3 siteP; varying vec3 segment; uniform sampler2D castStone,paver,grain,cover; uniform float rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 axis=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));
      vec2 world=axis.y>.71?siteP.xz:vec2(siteP.x+siteP.z,-siteP.y);
      vec4 scan=texture2D(${kerb?'castStone':'paver'},world/${kerb?1.23*scale:1.8*scale}+segment.z);
-     float stain=texture2D(grain,world*.072).g;
+     vec3 deposits=texture2D(grain,world*.134).rgb;
+     float stain=.71*deposits.g+.29*deposits.b;
+     float shade=texture2D(cover,siteP.xz/vec2(108.,76.)+.5).r;
      float f=1.-smoothstep(.0,.062,.5-abs(segment.x));
      float side=1.-smoothstep(.0,.078,.5-abs(segment.y));
-     diffuseColor.rgb=vec3(.385,.353,.309)*scan.r*2.*(.73+.34*stain+.15*segment.z);
-     diffuseColor.rgb*=.64+.36*smoothstep(.094,.181,siteP.y);
+     diffuseColor.rgb=vec3(.314,.303,.276)*scan.r*2.*(.59+.48*stain+.22*segment.z);
+     diffuseColor.rgb*=(.43+.57*smoothstep(.09,.182,siteP.y+.014*(deposits.b-.5)))*(1.-.29*shade-.22*rain);
+     diffuseColor.rgb*=mix(vec3(1.),vec3(.68,.62,.49),side*stain);
      diffuseColor.rgb*=1.-${kerb?'.24*f+.12*side':'.16*side'};
-   `).replace('#include <roughnessmap_fragment>','float roughnessFactor=.48+.50*scan.a;')
+   `).replace('#include <roughnessmap_fragment>','float roughnessFactor=.32+.58*scan.a-.29*rain;')
      .replace('#include <normal_fragment_maps>',`
-       vec2 slope=(scan.gb-.5)*.49;
+       vec2 slope=(scan.gb-.5)*.85;
        normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));`)
  }
 }

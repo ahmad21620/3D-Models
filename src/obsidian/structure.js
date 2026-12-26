@@ -1,3 +1,4 @@
+import {veneer,concrete} from './finishLibrary'
 import * as T from 'three'
 import {terrace} from './roof'
 import {portico} from './portico'
@@ -5,7 +6,7 @@ import {kit,slab} from './model'
 import {outline,rise,plans} from './plans'
 import {furnish,roomFloor,stairOpenings} from './spatial'
 import {outerWalls,partition,entry} from './enclosure'
-import {plaque} from './finish'
+import {plaque,texture} from './finish'
 import {presets} from './project'
 
 // Reuse the footprint and room placements on every storey. The active
@@ -43,9 +44,10 @@ export function structure(level,book,archive=false,reuse=false,time=1){
      portico(part,kit,entry.x,entry.centre)
      plaque(part,'EXIT    /    Village',entry.x-.24,2.86,entry.centre,2.33,-Math.PI/2)
      // Timber soffit follows the sloping edge of the projecting upper floors.
+     const colonnade=new T.Group(),edge=kit(colonnade,true)
      for(let x=42.4;x<68.9;x+=.31){
        const end=46.8-x*32.5/69
-       k.box('#805536',x,7.57,end/2,.27,.12,end)
+       edge.box(veneer('#ad7e56'),x,7.57,end/2,.27,.12,end)
      }
      for(const x of [44,49,54,59,64]){
        for(let z=2;z<46-x*32.5/69;z+=4){
@@ -54,10 +56,35 @@ export function structure(level,book,archive=false,reuse=false,time=1){
        }
      }
      for(const z of [3,11,16]){
-       k.cyl('#7d766c',63,3.8,z,.58,7.6)
+       edge.cyl(concrete('#938e83'),63,3.8,z,.58,7.6)
        k.cyl('#524b44',63,.16,z,.76,.32)
        k.cyl('!#ffe0ab',63,.34,z,.69,.04)
      }
+     edge.finish()
+     if(!archive){
+       texture(colonnade)
+       for(const mesh of colonnade.children){
+         const m=mesh.material,prior=m.onBeforeCompile,key=m.customProgramCacheKey()
+         m.customProgramCacheKey=()=>key+'-covered-return'
+         m.onBeforeCompile=function(s,r){
+           prior.call(this,s,r)
+           s.vertexShader='varying vec3 canopyP;\n'+s.vertexShader.replace('#include <project_vertex>',
+             '#include <project_vertex>\ncanopyP=(instanceMatrix*vec4(transformed,1.)).xyz;')
+           s.fragmentShader='varying vec3 canopyP;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+             vec2 delta=canopyP.xz-vec2(44.,2.);
+             float col=clamp(floor(delta.x*.2+.5),0.,4.);
+             float last=floor((44.-(44.+col*5.)*.471)*.25);
+             delta-=vec2(5.*col,4.*clamp(floor(delta.y*.25+.5),0.,last));
+             delta.y=max(0.,abs(delta.y)-.77);
+             float pool=1./(1.+8.*dot(delta,delta));
+             float edge=smoothstep(0.,4.,canopyP.z-43.+canopyP.x*.471);
+             outgoingLight+=diffuseColor.rgb*mix(vec3(.35,.32,.27),vec3(.51,.57,.65),edge);
+             outgoingLight+=diffuseColor.rgb*vec3(2.,1.35,.8)*pool;
+             #include <opaque_fragment>`)
+         }
+       }
+     }
+     part.add(colonnade)
    }
    k.finish()
    shell.add(part)

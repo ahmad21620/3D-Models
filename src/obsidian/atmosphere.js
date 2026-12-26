@@ -1,26 +1,36 @@
+// The same full azimuth is sampled by the dome, the window probes and
+// the water. Lower the distant bank to meet the local lake at the horizon.
+// The source is daylight, graded in linear space for the solar presets.
 export const skyGLSL=`
     uniform sampler2D vista;
     uniform float cloud,rain,lightLevel,beamStrength;
     uniform vec3 sunDir,sunTint,hazeColor;
     vec3 skyRadiance(vec3 d){
-      float u=atan(d.z,d.x)/6.2831853;
-      float v=.337+d.y*.92;
-      // Break the repeating mountain silhouette without a visible wrap seam.
-      float roll=sin(18.84956*u+.2)*.058+sin(43.9823*u)*.021;
-      float elevation=v+smoothstep(.32,.54,v)*roll;
-      vec2 uv=vec2(.33+.65*abs(fract(u*2.+.56)*2.-1.),clamp(elevation,.0,.82));
-      vec3 photo=texture2D(vista,uv).rgb;
-      vec3 top=vec3(.11,.29,.58);
-      vec3 sky=mix(pow(photo,vec3(.87))*1.31+vec3(.093,.10,.106),top,smoothstep(.62,.84,v));
-      float luma=dot(sky,vec3(.25,.62,.13));
-      sky=mix(sky,vec3(luma),.27);
-      float haze=exp(-abs(d.y)*5.);
-      sky*=mix(vec3(1.),sunTint,.21+.23*haze);
-      sky=mix(sky,hazeColor/max(.06,lightLevel),.31*haze);
+      float u=atan(d.z,d.x)*.15915494+.09;
+      float v=.5+asin(clamp(d.y,-1.,1.))*.31830989;
+      // Do not display the foreground rocks at the panorama's tripod.
+      // Below the far shoreline the view sees distant lake, not a row
+      // of clamped panorama texels. Reflect the bank about the waterline.
+      float water=1.-smoothstep(-.004,.003,d.y);
+      vec2 uv=vec2(u,.503+abs(v-.5));
+      float ripple=sin(d.y*713.+d.x*13.)*.00083*water;
+      uv+=vec2(ripple,ripple*.61);
+      // Sampling the wrapped U coordinate with implicit gradients creates
+      // a blurred vertical line across the atan seam.
+      vec2 dx=dFdx(uv),dy=dFdy(uv);
+      dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+      vec3 photo=textureGrad(vista,uv,dx,dy).rgb;
+      float air=exp(-abs(d.y)*6.5);
       float sun=max(0.,dot(d,sunDir));
-      sky+=beamStrength*sunTint*(6.*pow(sun,890.)+.66*pow(sun,11.));
+      float lowSun=1.-smoothstep(.19,.62,sunDir.y);
+      vec3 sky=photo*(vec3(.99,1.04,1.09)+smoothstep(.31,.78,photo.g)*.62);
+      sky*=mix(vec3(1.),sunTint,lowSun*(.41+.36*air));
+      sky=mix(sky,hazeColor,.15*air);
+      vec3 lake=mix(vec3(.033,.073,.082),sky*.85,.48*air+.04);
+      sky=mix(sky,lake,water);
+      sky+=beamStrength*sunTint*(7.*pow(sun,1220.)+.64*pow(sun,19.)+.34*lowSun*air);
       vec3 mist=vec3(.29,.37,.45)*(1.-rain*.41);
-      sky=mix(sky,mist,.75*cloud);
+      sky=mix(sky,mist,cloud*(.38+.28*air));
       return sky*lightLevel;
     }
 `

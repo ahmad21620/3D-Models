@@ -197,7 +197,7 @@ export function partition(k,q,H=3.24,cut=false,localSpace=false,shell=false){
    const z1=front?D-.0515:D
    const party=walk&&partyWall(q,side)
    const thickness=party ? .032 : .134
-   const color=side===1?'#e6d9c4':'#c3ab93'
+   const color=side===1?'#d8d6cf':'#c9c4ba'
    if(side===1&&receptionScreen(q)){
      const {half,bottom,top,inset}=transom
      const panel=(a,b,low,high,tint=color)=>{
@@ -220,7 +220,7 @@ export function partition(k,q,H=3.24,cut=false,localSpace=false,shell=false){
          box('#83776b',side*t,H*.44,D,.052,H*.88,.119)
          box('#c1b09a',side*t,H*.44,D-.064,.027,H*.88,.011)
        }
-     }else box('#d5c7b5',side*(W-width*.5),H/2,D,width,H,.103)
+     }else box('#d6d3cb',side*(W-width*.5),H/2,D,width,H,.103)
      box('#614631',side*.86,H*.44,D,.085,H*.88,.152)
    }
  }

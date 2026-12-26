@@ -155,13 +155,13 @@ function textiles(k,q){
 function ceiling(k,q){
  const W=q.w/2,D=q.d/2
  const light=lightFor(q)
- const stoneTone=q.i===2?'#f0ede3':'#e2d9bf'
- k.box(stoneTone,0,3.248,0,q.w,.016,q.d)
+ const stoneTone=q.i===2?'#e4e3de':'#dddcd5'
+ k.box('#6a6860',0,3.248,0,q.w,.016,q.d)
  const columns=Math.max(2,Math.round(q.w/1.26)),rows=Math.max(2,Math.round(q.d/1.26))
  const sx=(q.w-.52)/columns,sz=(q.d-.43)/rows
  for(let i=0;i<columns;i++)for(let j=0;j<rows;j++){
    const x=(i-(columns-1)/2)*sx,z=(j-(rows-1)/2)*sz
-   k.box((i+j)%3===0?'#d8cdbb':stoneTone,x,3.238,z,sx-.014,.019,sz-.014)
+   k.box((i+j)%3===0?'#d9d8d1':stoneTone,x,3.238,z,sx-.014,.019,sz-.014)
  }
  for(const side of [-1,1]){
    k.box(ink,side*(W-.19),3.225,0,.117,.023,q.d-.16)

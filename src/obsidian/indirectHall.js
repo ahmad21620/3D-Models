@@ -64,7 +64,9 @@ export function indirectHall(root,level,time){
          tint+=vec3(.43,.5,.56)*hallDay*exp(-drive*.38);
          tint+=vec3(.38,.25,.12)*exp(-abs(z-18.1)-a*.27);
        }`:``}
-       outgoingLight=outgoingLight*.78+diffuseColor.rgb*tint;
+       float seam=exp(-abs(site.y-.02)*8.)*(1.-abs(dot(normal,viewMatrix[1].xyz)));
+       outgoingLight=outgoingLight*.75+diffuseColor.rgb*tint;
+       outgoingLight*=1.-.32*seam;
        #include <opaque_fragment>`)
    }
  })

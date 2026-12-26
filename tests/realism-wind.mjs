@@ -10,7 +10,8 @@ function review(){
    const materials=tree.children.map(m=>m.material)
    materials.push(scene.getObjectByName('sprays').material,scene.getObjectByName('verge').material)
    const common=materials.map(m=>{
-     const s={vertexShader:'',fragmentShader:'',uniforms:{}}
+     const template=m.isMeshBasicMaterial?T.ShaderLib.basic:m.isMeshLambertMaterial?T.ShaderLib.lambert:T.ShaderLib.standard
+     const s={vertexShader:template.vertexShader,fragmentShader:template.fragmentShader,uniforms:{}}
      m.onBeforeCompile(s,renderer)
      return s.vertexShader.match(/uniform float windClock;[^}]+}/)?.[0]
    })

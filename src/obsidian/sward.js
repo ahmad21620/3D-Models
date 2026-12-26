@@ -92,20 +92,22 @@ function material(env,stems,card){
       vec3 p=vec3(record.x,0.,record.y)+vec3(offset.x,y,offset.y)*record.z;
       float flex=samplePoint.z;
       p+=gust(p,flex,1.)*min(1.,record.z*5.);
-      vec3 blade=mix(vec3(.057,.104,.022),vec3(.206,.253,.061),plant.x);
+      vec3 blade=mix(vec3(.052,.086,.029),vec3(.158,.194,.058),plant.x);
       if(species==2.)blade=mix(vec3(.027,.059,.013),vec3(.084,.153,.045),plant.x);
       if(plant.y>.5||species==1.)blade=vec3(.28,.183,.068)*(.66+plant.x*.7);
       if(species==3.)blade=mix(vec3(.127,.058,.021),vec3(.41,.218,.048),plant.x);
       #ifdef CARD
-        blade=mix(vec3(.076,.112,.038),vec3(.17,.214,.078),plant.x);
+        blade=mix(vec3(.06,.099,.042),vec3(.146,.172,.072),plant.x);
         if(plant.y>.5)blade=vec3(.225,.151,.078);
       #endif
       vec3 base=mix(rootAndSin.rgb,blade,smoothstep(.0,.56,samplePoint.y));
       if(species==0.)base*=.74+.63*fract(17.39*position.x+8.54*position.z+plant.x);
       float side=dot(offset,leafSun.xz);
-      float access=(1.-plant.z*.53)*(.53+.81*plant.x);
+      float access=(1.-plant.z*.61)*(.57+.76*plant.x);
       float back=max(0.,dot(normalize(p-cameraPosition),leafSun));
-      vec3 light=mix(leafEarth,leafSky,.81)+leafBeam*(.18+.61*max(0.,leafSun.y+side*.8)+.39*back*back);
+      float tip=smoothstep(.02,.84,samplePoint.y);
+      vec3 light=mix(leafEarth,leafSky,.58+.36*tip)
+        +leafBeam*(.11+.63*max(0.,leafSun.y+side*.8)+.46*back*back*tip)*(1.-.33*plant.z);
       colour=base*samplePoint.w*light*access;
       leaf=species;
       #ifdef CARD

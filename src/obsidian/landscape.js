@@ -36,14 +36,26 @@ function grainMap(){
 function asphalt(env,mirror){
   const mat=new T.MeshStandardMaterial({roughness:.92})
   mat.customProgramCacheKey=()=> 'streets'
+  const reflection=new T.TextureLoader().load('/finishes/reflections/streets.webp',()=>{
+    window.dispatchEvent(new Event('vesper:finish-ready'))
+  })
+  reflection.colorSpace=T.SRGBColorSpace
+  reflection.flipY=false
+  mat.addEventListener('dispose',()=>reflection.dispose())
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,env,{mirrorVP:mirror.matrix,reflectTex:mirror.reflect})
+    Object.assign(s.uniforms,env,{roadSky:{value:reflection},mirrorVP:mirror.matrix,reflectTex:mirror.reflect})
     s.vertexShader='attribute vec4 alignment; varying vec4 laneData; varying vec3 groundPos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       laneData=alignment;
       groundPos=(modelMatrix*vec4(transformed,1.)).xyz;`)
     s.fragmentShader=`
-      uniform sampler2D grain,reflectTex,cover,aggregate;
+      uniform sampler2D grain,reflectTex,cover,aggregate,roadSky;
+      // Match the octahedral upper hemispheres in street_reflections.mjs.
+      // Cross-fade along the centreline. Clamp the mip before crossing a guard.
+      vec3 roadProbe(float cell,vec2 projected,float blur){
+        vec2 uv=vec2(mod(cell,8.),floor(cell/8.))+.5+.475*projected;
+        return textureLod(roadSky,uv*.125,blur).rgb;
+      }
       varying vec4 laneData;
       float inkLine(float t,float w,float px){
         return clamp((w-t)/px+.5,0.,1.)*min(1.,2.*w/px);
@@ -69,10 +81,14 @@ function asphalt(env,mirror){
       vec4 aggregateSample=mix(a,b,smoothstep(.22,.74,n.g+.27*fine.r-.135));
       vec2 groundLight=texture2D(cover,p/vec2(108.,76.)+.5).rg;
       float canopy=groundLight.r;
-      float tracks=abs(abs(offset-halfRoad*.5)-.395);
+      // Cambered wheel paths polish the aggregate. Loose, warm dust
+      // gathers outside them and in the sheltered gutter below the kerb.
+      float tracks=abs(abs(offset-halfRoad*.5)-.395+.042*(n.g-.5));
       float tyre=1.-smoothstep(.043,.194,tracks+.037*(fine.r-.5));
       float grit=aggregateSample.r*2.*(.762+.32*fine.b+.29*n.r);
-      grit*=1.-.24*tyre-.31*canopy;
+      float abrasion=smoothstep(.22,.74,.62*n.b+.38*fine.g);
+      float binder=smoothstep(.29,.83,n.r*.72+.41*fine.r-.07);
+      grit*=.85+.22*abrasion-.17*tyre-.24*canopy;
       // A patched utility cut follows one side of the main avenue.
       vec2 cutDistance=abs(vec2(p.x-22.68,p.y+5.51)+.018*(fine.gb-.5))-vec2(.51,1.31);
       float seam=max(cutDistance.x,cutDistance.y);
@@ -80,14 +96,19 @@ function asphalt(env,mirror){
       grit=mix(grit, .54+.45*max(.35,aggregateSample.r),1.-smoothstep(-.044,-.017,seam));
       float gutter=1.-smoothstep(.005,.15,side);
       float paintRun=smoothstep(2.07,2.13,junction);
-      vec3 asphalt=vec3(.076,.079,.081)*grit*(1.-paintRun*gutter*.42);
+      float dust=paintRun*(1.-smoothstep(.04,.44,side+.17*(fine.r-.5)))*abrasion;
+      vec3 asphalt=mix(vec3(.073,.075,.078),vec3(.049,.052,.054),binder)*grit;
+      asphalt=mix(asphalt,vec3(.17,.14,.098)*grit,dust*.56);
+      asphalt*=1.-paintRun*(.29*gutter+.38*(1.-smoothstep(.0,.046,side)));
       // Coverage in metres for solid edges, broken centrelines and zebra stripes.
       float line=inkLine(offset,.048,dims.y)*inkLine(abs(mod(along,2.)-1.),.532,dims.x)*smoothstep(4.79,4.84,junction);
       float edge=inkLine(abs(side-.23),.033,dims.y)*smoothstep(3.88,3.98,junction);
       float zebra=inkLine(abs(junction-3.21),.55,dims.x)*inkLine(abs(mod(laneData.y+.255,.51)-.255),.136,dims.y)*smoothstep(.27,.323,side);
       float paint=max(max(line,edge),zebra);
-      float wear=smoothstep(.18,.44,aggregateSample.r+.32*fine.b-.18*tyre-.113*n.b);
-      vec3 surface=mix(asphalt,vec3(.65,.619,.539)*(.57+.41*aggregateSample.r),paint*wear);
+      // Flaking follows both aggregate pores and wider eroded patches.
+      float wear=smoothstep(.18,.53,aggregateSample.r+.27*fine.b-.17*tyre-.12*n.b);
+      wear*=.58+.42*smoothstep(.13,.5,fine.g+.25*fine.b-.14*n.g);
+      vec3 surface=mix(asphalt,vec3(.54,.527,.486)*(.39+.75*aggregateSample.r),paint*wear);
       float alongDrain=abs(mod(along+5.1,8.)-4.);
       float drain=inkLine(alongDrain,.196,dims.x)*inkLine(abs(side-.103),.096,dims.y)*paintRun;
       float slot=inkLine(abs(mod(along+.01,.038)-.019),.009,dims.x)*inkLine(abs(side-.103),.073,dims.y);
@@ -96,18 +117,35 @@ function asphalt(env,mirror){
       float puddle=smoothstep(.47,.81,n.r+.16*n.g-.09)*rain;
       diffuseColor.rgb=surface*(1.-puddle*.54);
     `).replace('#include <roughnessmap_fragment>',`
-      float roughnessFactor=clamp(.42+.51*aggregateSample.a-.133*tyre-.2*drain,.29,.98);
+      float polish=.092*tyre+.117*binder+.09*drain+.33*puddle;
+      float roughnessFactor=clamp(.325+.56*aggregateSample.a-polish,.24,.98);
     `).replace('#include <normal_fragment_maps>',`
-      vec2 xy=(aggregateSample.gb-.5)*(.94-.45*paint);
+      vec2 xy=(aggregateSample.gb-.5)*(1.37-.58*paint-.62*puddle);
       normal=normalize(normal+mat3(viewMatrix)*vec3(xy.x,0.,xy.y));
     `)
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
       vec4 projected=mirrorVP*vec4(p.x,groundPos.y,p.y,1.);
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=rain>0.?texture2D(reflectTex,uvWet+.008*(fine.rg-.5)):vec4(0.);
-      float skySheen=pow(1.-clamp(normalize(cameraPosition-groundPos).y,0.,1.),4.);
+      // A broad sky reflection stays visible even on dry asphalt at
+      // grazing angles. Estimate sky access along the reflected ray
+      // from the existing static canopy map, without another render.
+      vec3 Vroad=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-groundPos);
+      float skySheen=pow(1.-clamp(Vroad.y,0.,1.),4.);
+      float shaded=texture2D(cover,(p-Vroad.xz*3.1)/vec2(108.,76.)+.5).r;
+      float skyOpen=(1.-.63*canopy)*(1.-.67*shaded);
       outgoingLight+=diffuseColor.rgb*vec3(1.34,.77,.31)*groundLight.g*(1.-smoothstep(.15,.64,lightLevel));
-      outgoingLight+=vec3(.012,.019,.027)*skySheen*(.4+fine.g)*(1.-canopy*.74);
+      // Patches of worn binder return the local skyline, not an
+      // unbroken sky tint. This path costs two filtered reads in dry weather.
+      float cell=across>.5?(p.y>0.?13.*(p.x+21.)/75.:14.+(p.x+54.)/6.)
+                            :(p.x<0.?33.+11.*(p.y+38.)/63.:45.+13.*(p.y+38.)/76.);
+      vec3 reflected=reflect(-Vroad,normalize(vec3(xy.x*.18,1.,xy.y*.18)));
+      vec2 oct=vec2(reflected.x-reflected.z,reflected.x+reflected.z)/dot(abs(reflected),vec3(1.));
+      float smoothPatch=smoothstep(.32,.68,binder*.44+tyre*.19+fine.r*.48);
+      float lod=2.22-1.42*smoothPatch;
+      vec3 returnSky=mix(roadProbe(floor(cell),oct,lod),roadProbe(ceil(cell),oct,lod),fract(cell));
+      float coating=(.036+.275*smoothPatch)*skySheen*(.58+.42*skyOpen)*(1.-.81*paint);
+      outgoingLight+=returnSky*coating*lightLevel*(1.-rain*.83);
       outgoingLight=mix(outgoingLight,wet.rgb+vec3(.31,.41,.5)*(1.-wet.a),puddle*.32);
       #include <opaque_fragment>`)
   }
@@ -149,11 +187,15 @@ function finishes(material,env,solid){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone,cover; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone,cover,deckWood; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
       vec3 fleck=texture2D(grain,uvSite*.133).rgb;
+      vec3 siteSlope=vec3(0.);
+      float siteRoughness=roughness;
+      bool stone=diffuseColor.r>.49 && diffuseColor.g>.41;
+      bool timber=diffuseColor.r>diffuseColor.g*1.58;
       float glaze=${solid?'0.':'step(diffuseColor.r+.012,diffuseColor.b)'};
       if(abs(sitePos.y-.10)<.005 && diffuseColor.r>.75){
         vec3 wear=texture2D(grain,sitePos.xz*.61).rgb;
@@ -166,31 +208,75 @@ function finishes(material,env,solid){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.31,.39),band*.63);
         vec3 skyColor=mix(vec3(.82,.59,.36),vec3(.11,.34,.58),band);
         float sunSpot=pow(max(0.,dot(reflected,sunDir)),128.);
-        vec2 skyUv=vec2(.26+.72*abs(fract(atan(reflected.z,reflected.x)*.31831+.56)*2.-1.),clamp(.337+reflected.y*.91,.06,.85));
+        vec2 skyUv=vec2(.09+atan(reflected.z,reflected.x)/6.2831853,max(.501,.503+asin(clamp(reflected.y,-1.,1.))*.31831));
         vec3 landscape=texture2D(horizon,skyUv).rgb;
         float reflectance=.34+.6*pow(1.-abs(dot(eyeDir,siteNormal)),3.);
         diffuseColor.rgb=mix(diffuseColor.rgb,mix(landscape,skyColor,.16+.25*cloud),reflectance);
         diffuseColor.rgb+=landscape*.14;
         diffuseColor.rgb+=vec3(1.,.79,.52)*sunSpot*beamStrength*(1.-cloud);
       }else{
-        diffuseColor.rgb*=.78+.18*fleck.g+.24*fleck.b;
-        if(diffuseColor.r>diffuseColor.g*1.58){
-          vec3 grainWood=texture2D(grain,uvSite*vec2(.86,.053)).rgb;
-          diffuseColor.rgb*=.33+grainWood.g*.78+.51*grainWood.b;
+        diffuseColor.rgb*=.81+.16*fleck.g+.20*fleck.b;
+        if(timber){
+          // Deck boards span X. Fibres bend across the sawn faces,
+          // and end fixings are recessed into each weathered outer rail.
+          bool deck=sitePos.y<-.062 && sitePos.y>-.068 && abs(sitePos.x+32.5)<3.501 && abs(sitePos.z-27.)<5.04;
+          vec2 fibre=deck?uvSite.yx:uvSite;
+          fibre.x+=.026*(fleck.r-.5)+.011*(fleck.g-.5);
+          vec3 grainWood=texture2D(grain,fibre*vec2(1.46,.064)).rgb;
+          vec3 pores=texture2D(grain,vec2(fibre.x*4.9+.034*grainWood.g,fibre.y*.19)).rgb;
+          diffuseColor.rgb*=.43+.46*grainWood.g+.36*grainWood.b+.29*pores.g;
+          siteRoughness=.52+.30*pores.r;
+          vec3 tangent=deck?vec3(0.,0.,1.):vec3(siteNormal.z,0.,-siteNormal.x);
+          siteSlope=tangent*((pores.g-.5)*.24+(grainWood.b-.5)*.18);
+          if(deck){
+            // Five boards span the width of the scanned sample.
+            float acrossPlank=abs(mod(uvSite.y-21.99,.14)-.07);
+            vec2 cut=vec2((uvSite.y-21.99)/.70,uvSite.x/.765);
+            vec3 deckScan=texture2D(deckWood,cut).rgb;
+            float nearPost=abs(abs(uvSite.x+32.5)-3.19);
+            float pin=length(vec2(nearPost,acrossPlank-.041));
+            float aa=max(.0004,fwidth(pin));
+            float screw=1.-smoothstep(.007,.012+aa,pin);
+            float age=clamp(.24+.54*fleck.g+.14*grainWood.r,0.,1.);
+            vec3 weathered=mix(vec3(.335,.201,.106),vec3(.228,.216,.19),age);
+            diffuseColor.rgb=weathered*deckScan.r*(1.34+.42*pores.g);
+            diffuseColor.rgb*=1.-.39*smoothstep(.059,.066,acrossPlank)-.58*screw;
+            siteSlope=vec3(deckScan.b-.5,0.,deckScan.g-.5)*1.24;
+            siteRoughness=.86-.32*deckScan.r-.27*screw;
+          }
+        }else if(stone && abs(siteNormal.y)<.2 && sitePos.y>=.27){
+          // Lime render retains darker splashback above the plinth.
+          vec4 renderScan=texture2D(castStone,uvSite/.84);
+          diffuseColor.rgb*=.69+.45*renderScan.r+.09*fleck.r;
+          diffuseColor.rgb*=.66+.34*smoothstep(.23,.66,sitePos.y+.08*fleck.g);
+          siteSlope=vec3(siteNormal.z*(renderScan.g-.5),renderScan.b-.5,-siteNormal.x*(renderScan.g-.5))*.46;
+          siteRoughness=renderScan.a;
         }
-        if(abs(siteNormal.y)<.2&&sitePos.y<.27&&sitePos.y>0.&&diffuseColor.r>.49){
+        if(abs(siteNormal.y)<.2&&sitePos.y<.27&&sitePos.y>0.&&stone){
           vec4 castSurface=texture2D(castStone,uvSite/.6273);
           diffuseColor.rgb*=castSurface.r*(1.15+.81*smoothstep(.04,.278,sitePos.y));
         }
-        if(abs(siteNormal.y)>.95 && sitePos.y<.3 && diffuseColor.r>.49){
-          vec2 course=sitePos.xz/vec2(1.836,1.836);
-          vec2 seam=abs(fract(course)-.5);
-          float variation=texture2D(grain,floor(course)*.057).r;
-          vec4 mineral=texture2D(paver,sitePos.xz/.918);
+        if(abs(siteNormal.y)>.95 && sitePos.y<.3 && stone){
+          // The 1.8 metre capture contains six square flags on each axis.
+          // Align sand joints with the scan and settle fine grit at edges.
+          vec2 course=sitePos.xz/.153;
+          vec2 local=fract(course)-.5;
+          vec2 seam=.5-abs(local);
           vec2 aa=max(fwidth(course),vec2(.0001));
-          vec2 joint=clamp((seam-.4985)/aa+.5,0.,1.)*min(vec2(1.),.003/aa);
-          diffuseColor.rgb*=(.75+.25*variation)*(.19+1.47*mineral.r);
-          diffuseColor.rgb*=1.-.47*max(joint.x,joint.y);
+          vec2 joint=clamp((.006-seam)/aa+.5,0.,1.)*min(vec2(1.),.012/aa);
+          float batch=textureLod(grain,(floor(course)+.5)/128.,0.).b;
+          batch=mix(batch,.5,smoothstep(.15,.83,max(aa.x,aa.y)));
+          vec4 mineral=texture2D(paver,sitePos.xz/.918);
+          float weather=texture2D(grain,sitePos.xz*.036).g;
+          float grit=smoothstep(.21,.76,.49*weather+.31*fleck.g+.31*fleck.b);
+          float mortar=max(joint.x,joint.y);
+          vec3 patina=mix(vec3(.81,.825,.85),vec3(.63,.675,.73),grit);
+          diffuseColor.rgb*=patina*(.82+.27*batch)*(.046+1.74*mineral.r);
+          diffuseColor.rgb*=1.-.53*mortar;
+          vec2 bevel=sign(local)*(1.-smoothstep(vec2(.003),vec2(.033),seam));
+          vec2 slope=(mineral.gb-.5)*1.31+bevel*.18*clamp(1.-7.*aa,0.,1.);
+          siteSlope=vec3(slope.x,0.,slope.y);
+          siteRoughness=.24+.57*mineral.a+.104*grit-.26*rain;
           if(abs(sitePos.y-.22)<.002){
             // Weathering at the boundary of each residential terrace,
             // a saw-cut border and contact along the two staggered wings.
@@ -210,15 +296,19 @@ function finishes(material,env,solid){
             float shade=smoothstep(-1.,4.,eave);
             diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.54,.61),shade)*(1.-.52*exp(-abs(wall)*1.32));
             vec2 entry=sitePos.xz-vec2(9.6,-7.635);
-            float pot=texture2D(cover,sitePos.xz/vec2(108.,76.)+.5).b;
-            diffuseColor.rgb*=1.-.69*pot;
+            vec2 coverRB=texture2D(cover,sitePos.xz/vec2(108.,76.)+.5).rb;
+            diffuseColor.rgb*=(1.-.73*coverRB.y)*(1.-.20*coverRB.x);
             float path=abs(entry.y);
             diffuseColor.rgb*=1.-.6*smoothstep(1.1,1.12,path)*(1.-smoothstep(1.17,1.19,path));
             diffuseColor.rgb+=vec3(.073,.043,.015)*exp(-abs(path-.94)*2.-abs(entry.x+1.62));
           }
           diffuseColor.rgb*=.98-.23*rain;
         }
-      }` ).replace('#include <opaque_fragment>',`
+      }`).replace('#include <roughnessmap_fragment>',`
+        float roughnessFactor=siteRoughness;
+      `).replace('#include <normal_fragment_maps>',`
+        normal=normalize(normal+mat3(viewMatrix)*siteSlope);
+      `).replace('#include <opaque_fragment>',`
         if(glaze>.5)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.48);
         #include <opaque_fragment>`)
   }
@@ -253,9 +343,14 @@ function lamps(scene,positions,env){
 
 export function facade(root,env){
   env.grain??={value:grainMap()}
-  env.horizon={value:new T.TextureLoader().load('/lake.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
+  env.horizon={value:new T.TextureLoader().load('/finishes/montorfano.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))}
   const releaseStreet=streetMaps(env)
   env.horizon.value.colorSpace=T.SRGBColorSpace
+  env.horizon.value.wrapS=T.RepeatWrapping
+  const boards=new T.TextureLoader().load('/finishes/deck.jpg',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
+  boards.wrapS=boards.wrapT=T.RepeatWrapping
+  boards.anisotropy=4
+  env.deckWood={value:boards}
   root.traverse(m=>{
     if(!m.isMesh||m.userData.limestone)return
     if(m.name==='residential-glass'){
@@ -269,6 +364,7 @@ export function facade(root,env){
   })
   return ()=>{
     releaseStreet()
+    boards.dispose()
     env.horizon.value.dispose()
     env.cover?.value.dispose()
     env.grain.value.dispose()

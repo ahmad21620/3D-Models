@@ -36,11 +36,15 @@ export const wind=`
  vec3 gust(vec3 p,float tip,float blade){
    float t=windClock;
    float phase=dot(p,vec3(.69,.24,.47));
-   float envelope=.68+.32*sin(phase*.6-.79*t);
-   float swing=sin(phase-1.6*t)+.34*sin(phase*1.41-2.27*t);
-   float flex=sin(3.42*t-dot(p,vec3(3.84,.93,2.1)))+.42*sin(6.7*t-4.9*phase);
+   // The long front travels along the same axis as the wind ripples.
+   // Shorter eddies lag the main bend and fall away during a lull.
+   float envelope=.64+.36*sin(dot(p.xz,vec2(.34,.19))-.74*t);
+   float swing=sin(phase-1.54*t)+.31*sin(phase*1.47-2.19*t);
+   float flutter=sin(3.42*t-dot(p,vec3(3.84,.93,2.1)))+.38*sin(6.7*t-4.9*phase);
+   float flex=.38*swing+flutter*(.46+.47*envelope);
    float stem=smoothstep(.72,5.91,p.y)*(1.-blade);
-   vec2 drift=vec2(.056,.026)*stem*swing+vec2(.017,-.008)*tip*flex;
+   vec2 drift=vec2(.056,.03)*stem*swing+vec2(.017,.007)*tip*flex;
+   drift.y-=.009*tip*flutter;
    return vec3(drift.x,-.0035*tip*flex,drift.y)*envelope*smoothstep(0.,.75,t);
  }
 `
@@ -121,11 +125,13 @@ export function mapleMaterial(mat,env){
    `+s.vertexShader.replace('#include <project_vertex>',`
      vec3 beam=normalize(leafSun*mat3(modelMatrix));
      vec3 access=mix(_lightneg,_lightpos,step(vec3(0.),beam));
-     sunPath=.16+.84*dot(access,beam*beam);
+     sunPath=.095+.905*dot(access,beam*beam);
      vec3 slope=_lightpos-_lightneg;
      vec3 n=normalize(mat3(modelMatrix)*slope/length(modelMatrix[0].xyz)+vec3(0.,.21,0.));
      float openness=.5*_lightpos.y+.125*(_lightpos.x+_lightneg.x+_lightpos.z+_lightneg.z);
-     canopyLight=mix(leafEarth,leafSky,.68+.31*n.y)*(.54+.7*openness);
+     canopyLight=mix(leafEarth,leafSky,.7+.29*n.y)*(.38+.81*openness);
+     // A cool, low-saturation understorey below the younger warm shoots.
+     canopyLight*=mix(vec3(.86,.95,1.14),vec3(1.09,1.,.88),openness);
      skyBend=mat3(viewMatrix)*n;
      #include <project_vertex>
    `)
@@ -143,12 +149,13 @@ export function mapleMaterial(mat,env){
      float nl=max(0.,dot(N,ray));
      float through=max(0.,-dot(V,ray));
      float scatter=${shoot?'texelRoughness.r':'.865'};
-     vec3 transmitted=vec3(1.13,1.26,.68)*scatter*(.18+.58*back+through*through*.87);
+     vec3 transmitted=vec3(1.28,1.12,.65)*scatter*(.11+.53*back+through*through*.81);
      float power=clamp(2./max(.012,roughnessFactor*roughnessFactor)-2.,2.,128.);
      vec3 H=normalize(V+ray);
      float spec=.005*(power+2.)*pow(max(0.,dot(N,H)),power);
-     vec3 outgoingLight=diffuseColor.rgb*canopyLight+leafBeam*sunPath*
-       (diffuseColor.rgb*(nl+transmitted)+spec*nl);
+     vec3 tissue=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.23,.66,.11))),.195);
+     vec3 outgoingLight=tissue*canopyLight+leafBeam*sunPath*
+       (tissue*(nl+transmitted)+spec*nl);
    `+s.fragmentShader.slice(end)
  }
 }
@@ -177,17 +184,23 @@ export function sprayMaterial(mat,env,grass){
      p=mix(origin,p,scale);
      vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(uv.x-.5)*.81;
      vec3 n=normalize(radial+vec3(.0,(uv.y-.32)*.85,.0));
-     float access=crown.w*(.53+.47*uv.y);
+     float access=clamp(crown.w*(.40+.64*uv.y),.08,1.08);
      p+=gust(p,smoothstep(.11,1.,uv.y),0.);
      `}
      vec3 viewDir=normalize(cameraPosition-p);
      vec3 face=normalize(instanceMatrix[2].xyz);
      float sunlit=dot(n,leafSun);
      float back=max(0.,-dot(viewDir,leafSun));
-     float wrap=max(0.,.39+.61*sunlit);
-     float through=(.2+.65*back*back)*(.3+.7*abs(dot(face,leafSun)));
+     float wrap=max(0.,.24+.76*sunlit);
+     float through=(.12+.85*back*back)*(.26+.74*abs(dot(face,leafSun)));
      vec3 fill=mix(leafEarth,leafSky,.71+.29*n.y);
-     vColor.rgb*=fill*(.5+.69*access)+leafBeam*access*(wrap+through*vec3(1.09,1.22,.71));
+     float exposed=smoothstep(.18,.93,access);
+     vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
+     vColor.rgb*=fill*daylight*(.42+.69*access)+leafBeam*access*(wrap+through*vec3(1.24,1.12,.68));
+     // Suspend a neutral diffuse component in the thin leaves. Vegetation
+     // retains its luminance in shade without pushing green into cyan.
+     float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));
+     vColor.rgb=mix(vColor.rgb,vec3(1.,.972,.886)*luma,.39);
      vec4 mvPosition=modelViewMatrix*vec4(p,1.);
      gl_Position=projectionMatrix*mvPosition;
    `)

@@ -1,3 +1,4 @@
+import {stoneReturn} from './roomReflection'
 import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
@@ -135,6 +136,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  k.finish();scene.add(g)
  texture(g)
  indirectHall(g,i,time)
+ if(i===1&&!archive)stoneReturn(skins[0],'arrival',time)
  g.userData.rooms=[]
  for(const q of plans[i]){
    const data=book[q.key]||presets[q.key],group=new T.Group()
@@ -146,6 +148,9 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    room.add(lamps)
    lamps.userData.luminaires=true
    daylight(room,q,time,true,live,false,weather)
+   if(q.key==='1-13'&&!archive){
+     for(const m of room.children)if(m.userData.finishes?.includes(surfaceID.concrete)&&m.material.isMeshStandardMaterial)stoneReturn(m,'foyer',time)
+   }
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
    if(receptionScreen(q))plaque(group,'←   Lifts     /     Forum   ↖',q.w/2+.074,3.073,1.79,1.10,Math.PI/2)
    group.add(room)
@@ -241,7 +246,7 @@ export function Walk({path,go,studio}){
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
  const lens=makeLens(renderer,true)
  const glassPass=new T.Scene(),cafeGlass=cafeGlazing(studio.time)
- const reception=receptionGlass()
+ const reception=receptionGlass(false,studio.time)
  glassPass.add(cafeGlass,reception)
  const crop=portalScissor(),siteOpenings=[]
  let liveVista=false,lastRoom,lastStatus,lastSide
@@ -358,6 +363,8 @@ export function Walk({path,go,studio}){
  const visibleLevel=pos.flight?Math.min(6,pos.flight.base+(pos.x>pos.flight.cx?1:0)):pos.i
  if(current!==visibleLevel)switchFloor(visibleLevel)
  const onRoof=pos.roof||pos.flight?.base===6
+ const roofClock=shell.children.at(-1)?.userData.roofClock
+ if(roofClock)roofClock.value=elapsed
  const q=pos.outside||onRoof?undefined:atRoom(current,pos.x,pos.z)
  const status=locationName(pos,current,q)
  if(lastStatus!==status){report(status);lastStatus=status}
@@ -516,20 +523,28 @@ export function Walk({path,go,studio}){
  }
  const has=(...names)=>names.some(key=>keys.has(key))?1:0
  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
- let nextVista=0
+ let nextVista=0,stride=0,turnRate=0
  function tick(time){
- const dt=Math.min(.055,(time-prev)/1000);prev=time
+ const dt=prev?Math.min(.055,(time-prev)/1000):1/60;prev=time
  const forward=has('w','arrowup')-has('s','arrowdown')-stick.current[1],side=has('d')-has('a')+stick.current[0],turn=has('arrowleft')-has('arrowright')
  const tilt=has('pageup')-has('pagedown')
  if(tilt)pos.pitch=clamp(pos.pitch+tilt*dt*1.25,-1.17,1.05)
- if(turn)pos.a+=turn*dt*1.76
+ // Ease into a stride without adding drift to collisions or releases.
+ // Dragging stays one-to-one. Never change projection or buffer in motion.
+ if(!turn||turn*turnRate<0)turnRate=0
+ if(turn){
+   turnRate=reduced.matches?turn:turn*Math.min(1,Math.abs(turnRate)+dt/.115)
+   pos.a+=turnRate*dt*1.42
+ }
  if(side||forward){
- const len=Math.max(1,Math.hypot(forward,side)),speed=(has('shift')?5:3.3)*dt/len
+ const len=Math.max(1,Math.hypot(forward,side)),pace=has('shift')?4.2:1.93
+ stride=reduced.matches?pace:Math.min(pace,stride+dt*pace/.165)
+ const speed=stride*dt/len
  const dx=(side*Math.cos(pos.a)-forward*Math.sin(pos.a))*speed,dz=(-forward*Math.cos(pos.a)-side*Math.sin(pos.a))*speed
  const old=pos.i,wasRoof=!!pos.roof
  for(let j=0;j<3;j++)step(pos,dx/3,dz/3,studio.book)
  if(old!==pos.i||wasRoof!==!!pos.roof)go({page:'walk',level:pos.i,...pos.outside?{outside:1}:{},...pos.roof?{roof:1}:{},weather:path.weather||0,paused:+!!path.paused},true)
- }
+ }else stride=0
  // Two visible browser windows can otherwise submit two live districts
  // to the same adapter. Keep the last full-resolution frame on blur.
  // Input, resizes and texture completion still invalidate it immediately.
@@ -546,7 +561,7 @@ export function Walk({path,go,studio}){
  raf=requestAnimationFrame(tick)
  }
  function down(e){if(e.key==='Escape'){exit();return}if(e.key.startsWith('Arrow')||e.key==='PageUp'||e.key==='PageDown')e.preventDefault();keys.add(e.key.toLowerCase())}
- const up=e=>keys.delete(e.key.toLowerCase()),blur=()=>{keys.clear();stick.current=[0,0];drag=null}
+ const up=e=>keys.delete(e.key.toLowerCase()),blur=()=>{keys.clear();stick.current=[0,0];drag=null;prev=0;turnRate=0;stride=0}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  el.onpointerdown=e=>{drag=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)}
  el.onpointermove=e=>{if(!drag)return;pos.a-=(e.clientX-drag[0])*.005;pos.pitch=clamp(pos.pitch-(e.clientY-drag[1])*.004,-1.17,1.05);drag=[e.clientX,e.clientY];dirty=true}

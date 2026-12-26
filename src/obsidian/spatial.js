@@ -47,7 +47,7 @@ export function roomFloor(k,q,local=false,selected=false){
  }
  const plain=q.type==='bike'?concrete('#c5ad8f'):veneer(q.type==='office'?'#c5ad8f':'#e2c7a6')
  if(q.type==='service'||q.i===0&&q.type!=='lounge')return piece(concrete('#a19e94'),-W,W,rear,D)
- if(q.type==='cafe'||q.type==='reception')return piece(concrete('#c0b9ad'),-W,W,rear,D)
+ if(q.type==='cafe'||q.type==='reception')return piece(concrete('#b6b2aa'),-W,W,rear,D)
  if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
  let left=-W,right=W,back=rear,front=D
  if(q.open){
@@ -74,7 +74,7 @@ export function roomFloor(k,q,local=false,selected=false){
    return
  }
  const rugW=W*.77,rugD=D*.71
- piece(q.type==='office'?'#958571':'#b2a390',-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
+ piece(q.type==='office'?'#85817a':'#a6a198',-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
  const wood=['#b68559','#c4966e','#cb9f78','#bf9069']
  function boards(a,b,z0,z1){
   for(let z=z0;z<z1;z+=.22){

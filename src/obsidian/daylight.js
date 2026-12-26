@@ -1,5 +1,6 @@
+import {roomVolume} from './roomVolume'
 import * as T from 'three'
-import {glazing,rearPlane} from './enclosure'
+import {glazing,rearPlane,hasWindow} from './enclosure'
 import {solar} from './solar'
 import {bounce,sources} from './bounce'
 import {start,index,width,height,pitch,pad,chart} from './transport'
@@ -55,11 +56,27 @@ const vertex=`
  #endif
 `
 const frag=`
- uniform sampler2D transferAtlas,lampBounce;
+ uniform sampler2D transferAtlas,lampBounce,desktopShade;
  uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
  uniform vec2 bay;
  uniform vec4 cut;
- uniform float activeBeam;
+ uniform float activeBeam,hasGlass;
+ uniform highp sampler3D solids;
+ uniform vec3 fieldOrigin,fieldScale;
+ // Intersect the actual sloping facade plane in room space. Its
+ // apparent size, frame occlusion and blur vary with the reflected ray.
+ float reflectedOpening(vec3 r,float depth,float rough){
+   float cosine=opening.y*r.x-r.z;
+   float t=max(depth,.01)/max(.001,cosine);
+   vec2 hit=localPos.xy+t*r.xy;
+   float blur=.008+min(4.,t*rough*rough*.76);
+   float rim=min(roomSpan.x*.5-abs(hit.x)-.115,min(hit.y-.38,3.01-hit.y));
+   float pane=smoothstep(-blur,blur,rim)*smoothstep(.0,.08,cosine);
+   float post=abs(fract((hit.x+roomSpan.x*.5)*bay.y+.5)-.5)*bay.x;
+   float frame=min(post-.036,abs(hit.y-2.4)-.028);
+   return pane*mix(smoothstep(-blur,blur,frame),.934,smoothstep(.04,.38,blur));
+ }
+
  uniform vec4 bulbs[32],aim[32],tint[32];
  uniform int lampCount;
  vec3 probe(float f,vec2 uv){return texture2D(transferAtlas,zoneUV(f,uv)).rgb;}
@@ -85,7 +102,6 @@ const frag=`
    return smoothstep(.0,.37,inside)*path*min(6.,len)*(.0029+.0078*sun*sun);
  }
  vec3 specularZone(vec3 r,float rough){
-   r.xz=roomTurn*r.xz;
    r/=dot(abs(r),vec3(1.));
    vec2 uv=.5+.5*(r.z<0.?(1.-abs(r.yx))*sign(r.xy):r.xy);
    float t=clamp(rough*2.85-.37,0.,1.999);
@@ -111,7 +127,40 @@ const lighting=`
    vec3 coeff=texture2D(transferAtlas,uvShell).rgb;
    coeff*=coeff;
  #endif
- vec3 irr=roomFill*coeff.b*(.85+.22*N.y)+skyRadiance*coeff.r+skyReturn*coeff.g;
+ // Wider taps integrate nearby solid angle and shadow under overhangs.
+ // Sample on the AIR side of the geometric normal. A normal map must
+ // never drag the irradiance into the receiving surface.
+ vec3 roomUV=(localPos-fieldOrigin)*fieldScale;
+ vec3 geomN=nonPerturbedNormal*mat3(viewMatrix);
+ geomN.xz=roomTurn*geomN.xz;
+ vec3 offsetN=geomN*fieldScale;
+ float corner=textureLod(solids,roomUV+.175*offsetN,1.).r;
+ float nearby=textureLod(solids,roomUV+.31*offsetN,2.).r;
+ float broad=textureLod(solids,roomUV+.61*offsetN,3.).r;
+ float ao=1./(1.+1.56*corner+1.39*nearby+1.54*broad);
+ // The outward side of a partition sees the concourse. Clamping a
+ // volume coordinate here would count the wall as solid all the way
+ // across the corridor.
+ float outsideWall=smoothstep(.477,.498,max(abs(roomUV.x-.5),abs(roomUV.z-.5)))*
+    smoothstep(.19,.4,dot(N.xz,roomUV.xz-.5));
+ ao=mix(ao,1.,outsideWall);
+ #ifdef MOVEABLE
+   if(kind==1.&&abs(localPos.y-.799)<.009&&geomN.y>.64){
+     ao*=1.-texture2D(desktopShade,roomUV.xz).r;
+   }
+ #endif
+ vec3 toWindow=normalize(vec3(-.085*localPos.x,.59,-1.));
+ float screen=textureLod(solids,roomUV+.17*offsetN+fieldScale*toWindow*.65,2.).r;
+ float access=1.-.91*screen;
+ vec3 cool=skyRadiance*coeff.r;
+ vec3 returnLight=skyReturn*coeff.g;
+ // The daylit perimeter illuminates the lower half of the back wall.
+ returnLight+=hasGlass*vec3(.115,.087,.058)*skyRadiance*
+    smoothstep(0.,2.2,depth)*(.86-.46*N.y)*(1.-smoothstep(.25,3.25,localPos.y));
+ // The floor is warmer than the sky. Light returning from below
+ // tints soffits and the underside of worktops.
+ vec3 bounceTint=mix(vec3(1.),vec3(1.09,.92,.78),max(0.,-N.y));
+ vec3 irr=(roomFill*coeff.b*(.85+.22*N.y)+returnLight*bounceTint)*ao+cool*ao*access;
  if(activeBeam>.5&&depth>=0.){
    vec2 hit=localPos.xy+throughGlass.xy*depth;
    float u=hit.x+roomSpan.x*.5;
@@ -121,21 +170,26 @@ const lighting=`
    float sill=min(hit.y-cut.z,cut.w-hit.y);
    float aa=.005+.005*depth;
    float light=smoothstep(-aa,aa,min(min(gap,rail),min(side,sill)));
-   irr+=beamRadiance*light*max(0.,dot(localSun,N));
+   float blocker=textureLod(solids,roomUV+.15*offsetN+fieldScale*localSun*.72,1.).r;
+   irr+=beamRadiance*(1.-blocker)*light*max(0.,dot(localSun,N));
  }
- irr+=texture2D(lampBounce,floorUV).rgb*(.62-.39*N.y);
+ irr+=texture2D(lampBounce,floorUV).rgb*(.52-.31*N.y)*ao;
+ #ifndef MOVEABLE
+   // Reflected strip light above the reveal, plus cool return off stone.
+   float high=exp(-abs(3.13-localPos.y)*2.65);
+   vec3 hallLight=roomFill*1.21+vec3(.135,.119,.10)+
+     vec3(.34,.226,.13)*high+.086*skyRadiance;
+   irr=mix(irr,hallLight,outsideWall);
+ #endif
  vec3 V=normalize(vViewPosition);
  float f=1.-clamp(dot(normal,V),0.,1.);
  float edge=f*f*f*f*f;
  vec3 F=mix(mix(vec3(.04),diffuseColor.rgb,finishMetal),vec3(1.),edge);
- #ifdef MOVEABLE
-   // The static room atlas cannot see an editable lamp. Evaluate the
-   // local reflection cone only for the furniture and fittings pass.
-   vec3 R=inverseTransformDirection(reflect(-V,normal),viewMatrix);
-   R.xz=roomTurn*R.xz;
-   vec3 highlights=vec3(0.);
-   float alpha=finishRough*finishRough;
- #endif
+ // Reflect actual emitters on fixed joinery and editable fittings alike.
+ vec3 R=reflect(-V,normal)*mat3(viewMatrix);
+ R.xz=roomTurn*R.xz;
+ vec3 highlights=vec3(0.);
+ float alpha=finishRough*finishRough;
  for(int i=0;i<lampCount;i++){
    vec3 delta=bulbs[i].xyz-localPos;
    float d2=dot(delta,delta);
@@ -143,24 +197,26 @@ const lighting=`
    float cone=smoothstep(aim[i].w,tint[i].w,dot(-L,aim[i].xyz));
    float inv=1./(d2+bulbs[i].w);
    vec3 flux=tint[i].rgb*(max(0.,dot(N,L))*cone*inv);
-   irr+=flux;
-   #ifdef MOVEABLE
+   irr+=flux*mix(ao,1.,.22)*(1.-outsideWall);
      // Broaden the lobe by the apparent angular radius of the diffuser.
      float width=.009+alpha*alpha+bulbs[i].w*inv;
      float denom=width+max(0.,1.-dot(L,R));
      highlights+=flux*(width/(denom*denom));
-   #endif
  }
- vec3 spec=specularZone(inverseTransformDirection(reflect(-V,normal),viewMatrix),finishRough);
- #ifdef MOVEABLE
-   spec+=.21*(1.-alpha)*highlights;
- #endif
- vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.91*finishMetal)+spec*F*(1.-.68*finishRough);
+ vec3 spec=specularZone(R,finishRough);
+ float polished=1.-smoothstep(.31,.77,finishRough);
+ float windowShape=hasGlass*reflectedOpening(R,depth,finishRough);
+ spec=spec*(.48+.38*polished)+skyRadiance*windowShape*(.19+1.01*polished)*access;
+ spec+=.135*(1.-alpha)*highlights;
+ // Rough coatings scatter a grazing reflection over a larger solid angle.
+ // Keep the grazing lobe off carpet and matte injection-moulded parts.
+ F=mix(F,vec3(.044),edge*finishRough*(1.-finishMetal));
+ vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.94*finishMetal)+spec*F*(1.-.81*finishRough)*ao;
  if(activeBeam>.5){
    outgoingLight+=beamRadiance*windowAir(localPos,depth);
    if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;
  }
- if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.32*sqrt(edge);
+ if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.12*sqrt(edge);
 `
 function uniforms(q,time,walking,lights,weather,old){
  const {h,local,step,incidence,visible,slope,center}=solar(q,time,weather)
@@ -175,11 +231,11 @@ function uniforms(q,time,walking,lights,weather,old){
    const a=emit[i],v=()=>new T.Vector4()
    bulbs.push(a?v().set(...a.pos,a.radius*a.radius):v())
    aim.push(a?v().set(...a.dir,a.lo):v())
-   tint.push(a?v().set(...a.rgb.clone().multiplyScalar(a.intensity/210),a.hi):v())
+   tint.push(a?v().set(...a.rgb.clone().multiplyScalar(a.intensity/290),a.hi):v())
  }
  const glow=new T.Color(h.sky).multiplyScalar(h.diffuse)
  const beam=h.sunlight.clone().multiplyScalar(h.direct*.51)
- const roomFill=new T.Color(.165,.144,.123).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.27:.157))
+ const roomFill=new T.Color(.126,.116,.107).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.254:.132))
  // Strip lighting reflected by the concrete soffit of the below-grade rooms.
  if(q.i===0&&walking)roomFill.add(new T.Color(.438,.478,.525))
  const values={roomOrigin:origin,
@@ -187,8 +243,8 @@ function uniforms(q,time,walking,lights,weather,old){
      glazing.sill+.024+.096*step.y,glazing.head-.145*step.y),roomTurn:new T.Matrix2(cs,-sn,sn,cs),
    chartOrigin:new T.Vector2(...start(index[q.key])),roomSpan:new T.Vector2(q.w,q.d),
    bay:new T.Vector2(span,1/span),opening:new T.Vector2(center,slope),
-   skyRadiance:glow.clone().multiplyScalar(1.45),beamRadiance:beam,localSun:local,throughGlass:step,
-   skyReturn:glow.clone().multiplyScalar(.96).add(beam.clone().multiplyScalar(Math.max(0,incidence)*1.3)),
+   hasGlass:+hasWindow(q),skyRadiance:glow.clone().multiplyScalar(1.76),beamRadiance:beam,localSun:local,throughGlass:step,
+   skyReturn:glow.clone().multiplyScalar(.82).add(beam.clone().multiplyScalar(Math.max(0,incidence)*1.3)),
    roomFill,activeBeam:+visible,lampCount:emit.length,
    bulbs,aim,tint,lampBounce:bounce(q,emit,old?.lampBounce.value)}
  const out=old||{transferAtlas:field}
@@ -199,12 +255,19 @@ function uniforms(q,time,walking,lights,weather,old){
  return out
 }
 const states=new WeakMap()
-export function daylight(root,q,time,walking=false,lights=[],moving=false,weather=0){
+export function daylight(root,q,time,walking=false,lights=[],moving=false,weather=0,volume){
  const previous=states.get(root)
  if(previous&&previous.time===time&&previous.lights===lights&&previous.weather===weather)return
  const u=uniforms(q,time,walking,lights,weather,previous?.u)
  states.set(root,{u,time,lights,weather})
  if(previous)return
+ const field=volume||roomVolume(q)
+ if(!volume)field.update(root)
+ u.solids={value:field.field}
+ u.desktopShade={value:field.desktop}
+ u.fieldOrigin={value:field.origin}
+ u.fieldScale={value:field.scale}
+ const release=()=>{u.lampBounce.value.dispose();if(!volume)field.dispose()}
  let retained=0
  root.traverse(mesh=>{
    const mat=mesh.material
@@ -212,7 +275,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
    const dynamic=moving||mesh.userData.interiorContents||mesh.parent?.userData.luminaires
    const capacity=u.bulbs.value.length
    retained++
-   mat.addEventListener('dispose',()=>{if(!--retained)u.lampBounce.value.dispose()})
+   mat.addEventListener('dispose',()=>{if(!--retained)release()})
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
    mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity
    mat.userData.probe=!!dynamic
@@ -228,5 +291,5 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
    }
    mat.needsUpdate=true
  })
- if(!retained)u.lampBounce.value.dispose()
+ if(!retained)release()
 }

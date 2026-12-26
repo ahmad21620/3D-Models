@@ -1,3 +1,4 @@
+import {sprite} from './sprays'
 import * as T from 'three'
 import {kit,slab} from './model'
 import {stairOpenings,cores} from './spatial'
@@ -9,7 +10,63 @@ import {plaque,texture} from './finish'
 
 const frame=powder('#343937'),cap=steel('#ad9171'),wood=veneer('#9b6742')
 const light='!#ffdaa2',stone=concrete('#c2b9a6')
-function planter(k,plants,x,z,w,d,n){
+// The same intentionally sparse olive silhouette as the avenue. Fold
+// each shoot twice to catch the backlight from several directions.
+// A branch-level instance replaces a handful of oversized single leaves.
+function oliveSprays(clock){
+ let seed=8129
+ const rnd=()=> (seed=seed*16807%2147483647)/2147483647
+ const leafMap=sprite(false,rnd,'olive')
+ const mat=new T.MeshLambertMaterial({map:leafMap,side:T.DoubleSide,alphaTest:.395,alphaToCoverage:true})
+ mat.onBeforeCompile=s=>{
+   s.uniforms.sprayTime=clock
+   s.vertexShader='uniform float sprayTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+     #include <begin_vertex>
+     vec3 planted=instanceMatrix[3].xyz;
+     vec2 site=vec2(3.,-10.)+(planted.xz-vec2(34.,18.))*.51;
+     float wave=sin(dot(site,vec2(.34,.19))-.74*sprayTime);
+     float flex=sin(2.4*sprayTime+dot(planted,vec3(3.1,1.3,1.2)));
+     transformed.x+=.052*uv.y*uv.y*(wave+.42*flex);
+   `)
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     // Light through a thin silver underside. Twigs retain their dark core.
+     #if NUM_DIR_LIGHTS > 0
+       float back=clamp(-dot(normal,directionalLights[0].direction),0.,1.);
+       outgoingLight+=diffuseColor.rgb*(.18+back*.22)*directionalLights[0].color;
+     #endif
+     #include <opaque_fragment>`)
+ }
+ const shape=new T.PlaneGeometry(1,1,2,2)
+ const p=shape.attributes.position
+ for(let j=0;j<p.count;j++){
+   const x=p.getX(j),y=p.getY(j)
+   p.setXYZ(j,x*(1.-.86*y*y),y+.34,.42*x*y+.26*(.5-Math.abs(x))-.24*y*y)
+ }
+ shape.computeVertexNormals()
+ const tmp=new T.Object3D(),parts=[]
+ function branch(x,y,z,heading,tilt,span,shade){
+   tmp.position.set(x,y,z)
+   tmp.rotation.set(.41*(rnd()-.5),heading,-tilt,'YXZ')
+   tmp.scale.set(span*(.79+.41*rnd()),span,span)
+   tmp.updateMatrix()
+   const color=new T.Color(rnd()<.48?'#7b894e':'#758468').multiplyScalar(shade*(.71+.51*rnd()))
+   parts.push([tmp.matrix.clone(),color])
+ }
+ return {branch,finish(group){
+   const mesh=new T.InstancedMesh(shape,mat,parts.length)
+   mesh.name='Olive sprays'
+   for(let j=0;j<parts.length;j++){
+     mesh.setMatrixAt(j,parts[j][0]);mesh.setColorAt(j,parts[j][1])
+   }
+   mesh.renderOrder=1;mesh.castShadow=true
+   mesh.computeBoundingSphere()
+   mesh.boundingSphere.radius+=.1
+   group.add(mesh)
+   parts.length=0
+ }}
+}
+
+function planter(k,plants,x,z,w,d,n,sprays){
  const {box:b}=k,{cyl}=plants
  b(frame,x,.12,z,w-.19,.2,d-.18)
  b(concrete('#ada393'),x,.41,z,w,.53,d)
@@ -23,9 +80,13 @@ function planter(k,plants,x,z,w,d,n){
  const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
  for(let i=0;i<Math.floor(w*7);i++){
    const u=x+(rnd()-.5)*(w-.27),v=z+(rnd()-.5)*.8,h=.24+.39*rnd()
-   for(let j=0;j<7;j++){
+   if(sprays)for(let j=0;j<4;j++){
+     const a=i*2.39+j*1.57
+     sprays.branch(u+.035*Math.cos(a),.68,v+.035*Math.sin(a),a,.56+.42*rnd(),h*(.86+.44*rnd()),.76)
+   }
+   for(let j=0;j<(sprays?4:7);j++){
      const a=j*2.4+i
-     plants.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,.058,h,.067,a,0,(rnd()-.5)*1.6)
+     plants.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,sprays ? .026 : .058,h,sprays ? .038 : .067,a,0,(rnd()-.5)*1.6)
    }
  }
  const u=x+w*(n%2?.23:-.23)
@@ -38,7 +99,15 @@ function planter(k,plants,x,z,w,d,n){
      const dir=j*2.4,xx=Math.cos(dir),zz=-Math.sin(dir),v=.28+rnd()*.47
      const tilt=.38+1.6*rnd(),span=v*Math.sin(tilt),lift=v*Math.cos(tilt)
      cyl(bark('#625139'),u+dx*.54+xx*span*.5,.65+h+lift*.5,z+dz*.54+zz*span*.5,.022,v,.02,dir,0,-tilt)
-     for(let l=0;l<7;l++){
+     if(sprays){
+       for(let l=0;l<4;l++){
+         const t=.42+.17*l
+         const angle=dir+(l%2?-.78:.78)*(.21+rnd())
+         const reach=.26+.38*rnd()
+         sprays.branch(u+dx*.54+xx*span*t,.65+h+lift*t,z+dz*.54+zz*span*t,
+           angle,tilt-.44+rnd()*.74,reach,.68+t*.59)
+       }
+     }else for(let l=0;l<7;l++){
        const t=.25+.75*l/6,r=.54+.14*t
        const spread=.23+.17*rnd()
        plants.put('l',leaf(['#486338','#818949','#304f32','#59733c'][l%4]),u+dx*r+xx*span*t,.68+h+lift*t+rnd()*.15,z+dz*r+zz*span*t,spread*.68,spread*1.29,spread*.67,dir+l,.2+rnd(),l%2?1.09:-.96)
@@ -79,8 +148,8 @@ function contact(deck){
  c.scale(16,16)
  for(const [x,z,w,d] of roofBlocks){
    for(let i=1;i<=9;i++){
-     const a=i*.056
-     c.fillStyle='rgba(28,22,18,'+(.065-i*.006)+')'
+     const a=i*.079
+     c.fillStyle='rgba(28,22,18,'+(.099-i*.009)+')'
      c.fillRect(x-w*.5-a,z-d*.5-a,w+2*a,d+2*a)
    }
  }
@@ -154,12 +223,16 @@ export function terrace(parent,archive,time){
  }
  // Keep each tree's original leaf UVs and bark phase fixed. A bed can
  // leave the view without rewriting thousands of instance matrices.
+ const clock={value:0}
+ const sprays=!archive&&typeof document!=='undefined'&&oliveSprays(clock)
+ parent.userData.roofClock=clock
  beds.forEach((v,i)=>{
    const tree=new T.Group(),plants=kit(tree,true)
-   planter(k,plants,...v,i)
+   planter(k,plants,...v,i,sprays)
+   if(sprays)sprays.finish(tree)
    plants.finish()
    if(!archive){
-     tree.userData.bedBounds=new T.Box3().setFromObject(tree)
+     tree.userData.bedBounds=new T.Box3().setFromObject(tree).expandByScalar(.1)
      tree.userData.slabBase=rise[6]+roofHeight
    }
    g.add(tree)
