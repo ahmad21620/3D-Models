@@ -3,7 +3,7 @@ import {indirectHall} from './indirectHall'
 import {concourse,stairDetails} from './atrium'
 import {depthShell,finishDepth} from './depthShell'
 import {attachDepth,hardwareSun} from './hardwareSun'
-import {spatialBatches} from './spatialBatches'
+import {cropProjection,spatialBatches} from './spatialBatches'
 import {seeSite,showShell,storeyBounds} from './visibility'
 import {visibleRooms} from './visibleRooms'
 import {portalScissor} from './portalScissor'
@@ -183,6 +183,7 @@ export function Walk({path,go,studio}){
  const crop=portalScissor()
  let windowVisible=false,lastRoom,lastStatus,lastSide
  const frustum=new T.Frustum(),vp=new T.Matrix4(),exitBounds=new T.Box3()
+ const gate={scissor:new T.Vector4()}
  renderer.shadowMap.autoUpdate=false
  const ready=()=>{dirty=true}
  const district=makeDistrict(renderer,studio.time,ready,path.weather||0)
@@ -231,7 +232,7 @@ export function Walk({path,go,studio}){
    }
    scene.updateMatrixWorld(true)
    renderer.shadowMap.needsUpdate=!sun.shadow.map
-   attachDepth(sun.shadow)
+   attachDepth(sun.shadow,true)
  }
  function prepareWalk(){
    light(45,new V(32,0,20))
@@ -245,6 +246,7 @@ export function Walk({path,go,studio}){
    // initialization uses a tiny viewport, never a presented Walk frame.
    renderer.setViewport(0,0,1,1)
    try{
+     district.prime()
      for(let i=0;i<levels.length;i++){
        switchFloor(i)
        const restore=[]
@@ -281,7 +283,24 @@ export function Walk({path,go,studio}){
    exitBounds.min.set(shaft.cx-2.55,-2.5,17.72)
    exitBounds.max.set(shaft.cx+2.55,7.92,18.3)
  }
- const hiddenExit=shaft&&pos.z<17.7&&!frustum.intersectsBox(exitBounds)
+ // The side returns, upper landing and soffit close the other exits.
+ // Restrict only what is beyond the stairwell. Keep walls, handrails and
+ // the whole tread assembly in the original projection and full buffer.
+ let open=true
+ gate.scissorTest=false
+ // Keep the full ground-floor envelope at the split basement entrance.
+ if(shaft&&pos.z<17.6&&!renderer.shadowMap.needsUpdate&&current>1){
+   exitBounds.min.y=0
+   exitBounds.max.y=3.26
+   gate.width=renderer.domElement.width
+   gate.height=renderer.domElement.height
+   open=crop(gate,vp,exitBounds)
+   if(open){
+     cropProjection(vp,gate)
+     frustum.setFromProjectionMatrix(vp)
+   }
+ }
+ const hiddenExit=shaft&&pos.z<17.7&&(!open||!frustum.intersectsBox(exitBounds))
  const seesHall=!hiddenExit&&(!enclosed||frustum.intersectsBox(enclosed.door))
  windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
  const seesDistrict=windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls))
@@ -295,9 +314,16 @@ export function Walk({path,go,studio}){
  lens.draw(scene,camera,true,0,target=>{
    if(current===0||!seesDistrict)return
    if(shaft&&pos.z<17.6){
-     exitBounds.min.y=0
-     exitBounds.max.y=3.26
-     if(!crop(target,vp,exitBounds))return
+     // The ground plane crosses the basement. Mask the site even on
+     // a shadow refresh when all interior batches have to stay active.
+     if(gate.scissorTest){
+       target.scissor.copy(gate.scissor)
+       target.scissorTest=true
+     }else{
+       exitBounds.min.y=0
+       exitBounds.max.y=3.26
+       if(!crop(target,vp,exitBounds))return
+     }
    }
    if(enclosed&&!crop(target,vp,seesHall&&enclosed.door,windowVisible&&enclosed.window))return
    try{district.behind(camera,current,target,elapsed)}

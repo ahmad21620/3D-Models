@@ -5,12 +5,20 @@ import {readFile,writeFile} from 'node:fs/promises'
 import {Ray,Triangle,Vector3 as V} from 'three'
 import {join} from 'node:path'
 import sharp from 'sharp'
+import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+await MeshoptDecoder.ready
 const out=process.argv[2]
 const data=await readFile('public/models/obsidian/field-maple.glb')
 const end=20+data.readUInt32LE(12)
 const gltf=JSON.parse(data.toString('utf8',20,end))
 const bytes=index=>{
  const v=gltf.bufferViews[index]
+ const e=v.extensions?.EXT_meshopt_compression
+ if(e){
+   const result=Buffer.alloc(v.byteLength),start=end+8+(e.byteOffset||0)
+   MeshoptDecoder.decodeGltfBuffer(result,e.count,e.byteStride,data.subarray(start,start+e.byteLength),e.mode)
+   return result
+ }
  const p=end+8+(v.byteOffset||0)
  return data.subarray(p,p+v.byteLength)
 }

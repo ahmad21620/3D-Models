@@ -21,7 +21,12 @@ try{
      await r.fulfill({response,body})
    })
  },{
- transform:src=>src.replace('const hiddenExit =','const hiddenExit = !window.unrestricted &&'),
+ transform:src=>{
+   const body=src.replace(/const hiddenExit\s*=/,'const hiddenExit = !window.unrestricted &&')
+     .replace(/if\s*\(shaft\s*&&\s*pos.z\s*<\s*17.6\s*&&\s*!renderer/,'if(!window.unrestricted && shaft && pos.z < 17.6 && !renderer')
+   assert.ok(body.includes('!window.unrestricted && shaft'))
+   return body
+ },
  script:`
  window.stepView=({base,cx,z,side,a,pitch})=>{
    Object.assign(pos,{x:cx+side,z,a,pitch,outside:false,i:base,flight:{cx,base},y:0})

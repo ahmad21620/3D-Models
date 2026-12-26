@@ -62,17 +62,21 @@ export function spatialBatches(group,site=false){
 // Restrict only submission, never the projection that shades the image.
 // Transform the full clip rectangle to the exact same scissored pixels
 // used by the colour pass. Keep two additional pixels on every edge.
-export function apertureCull(root){
- const mask=new T.Matrix4(),frustum=new T.Frustum(),removed=[]
- const restore=()=>{for(const o of removed)o.visible=true;removed.length=0}
- return function aperture(vp,target){
-   if(!target.scissorTest)return restore
+const mask=new T.Matrix4()
+export function cropProjection(vp,target){
    const {width:w,height:h,scissor:{x,y,z}}=target
    const height=target.scissor.w
    mask.set(w/(z+4),0,0,(w-2*x-z)/(z+4),
      0,h/(height+4),0,(h-2*y-height)/(height+4),
      0,0,1,0,0,0,0,1)
    vp.premultiply(mask)
+}
+export function apertureCull(root){
+ const frustum=new T.Frustum(),removed=[]
+ const restore=()=>{for(const o of removed)o.visible=true;removed.length=0}
+ return function aperture(vp,target){
+   if(!target.scissorTest)return restore
+   cropProjection(vp,target)
    frustum.setFromProjectionMatrix(vp)
    root.traverseVisible(o=>{
      if(o.isMesh&&o.frustumCulled&&!frustum.intersectsObject(o)){

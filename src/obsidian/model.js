@@ -205,10 +205,12 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
    a.box('#d9c9ae',0,.12,7,17,.32,3.8)
    for(const s of [-1,1]){
      // Limestone coping, inset drain slot and patinated bronze trim.
-     for(let j=0;j<20;j++)a.box(j%3?'#ddceb5':'#e4d3bb',(j-9.5)*.8,.349,7+s*1.69,.795,.138,.42)
-     for(let j=0;j<5;j++)a.box('#d9cab0',s*8.25,.349,7+(j-2)*.76,.50,.138,.755)
-     a.box('#7e684e',s*8.005,.354,7,.05,.148,2.96)
-     a.box('#645748',0,.349,7+s*1.755,15.994,.14,.026)
+     for(let j=0;j<20;j++)a.box(j%3?'#ddceb5':'#e4d3bb',(j-9.5)*.8,.375,7+s*1.69,.795,.19,.42)
+     for(let j=0;j<5;j++)a.box('#d9cab0',s*8.25,.375,7+(j-2)*.76,.50,.19,.755)
+     a.box('#7e684e',s*8.005,.377,7,.05,.194,2.96)
+     // A continuous liner seals the mortar joints. Its top is at .727.
+     a.box('#978e7a',0,.374,7+s*1.498,15.96,.186,.036)
+     a.box('#645748',0,.375,7+s*1.755,15.994,.192,.026)
    }
  }
  if(i===1)for(let j=0;j<18;j++)a.box(wood,-8+j*.9,-.092,5,.88,.128,3)

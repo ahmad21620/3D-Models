@@ -21,12 +21,14 @@ export async function prepareModels(){
     timer=setTimeout(()=>{stop.abort();resolve(null)},2400)
   })
   const fetchAll=async()=>{
-    const modules=import('three/examples/jsm/loaders/GLTFLoader.js')
+    const modules=Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),
+      import('three/examples/jsm/libs/meshopt_decoder.module.js')])
     return Promise.all(catalog.map(async([key,slots])=>{
-      const [response,{GLTFLoader}]=await Promise.all([
+      const [response,[{GLTFLoader},{MeshoptDecoder}]]=await Promise.all([
         fetch('/models/obsidian/'+key+'.glb',{signal:stop.signal}),modules
       ])
       const loader=new GLTFLoader()
+      loader.setMeshoptDecoder(MeshoptDecoder)
       if(!response.ok)throw Error(key+' unavailable')
       const {scene}=await loader.parseAsync(await response.arrayBuffer(),'')
       const parts=[]

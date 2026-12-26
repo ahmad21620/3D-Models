@@ -53,7 +53,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  function render(view,target,keepDepth=false,elapsed=0){
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
-   const frame=world.prepare(0,target.width,target.height,0,view)
+   const frame=world.prepare(0,target.width,target.height,0,view,target)
    let restore
    try{
      if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)
@@ -87,6 +87,18 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      renderer.shadowMap.needsUpdate=pending
    }
  }
+ // The first distant water view can otherwise allocate a mirror, upload
+ // its survey tower and link the reflection programs on a stair turn.
+ // Visit both sheets and all site cells in Walk's initialization viewport.
+ function prime(){
+   const {width,height}=renderer.domElement
+   camera.position.set(0,104,0)
+   camera.rotation.set(-Math.PI/2,0,0)
+   camera.aspect=1.6
+   camera.updateProjectionMatrix()
+   camera.updateMatrixWorld()
+   render(camera,{width,height,canvasPass:true})
+ }
  function behind(eye,level,target,elapsed){
    camera.copy(eye)
    camera.position.set(...districtPosition(eye.position.x,eye.position.y,eye.position.z,level))
@@ -96,7 +108,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    camera.updateMatrixWorld()
    render(camera,target,true,elapsed)
  }
- return {scene,camera,render,behind,trees:root.userData.trees,dispose(){
+ return {scene,camera,render,behind,prime,trees:root.userData.trees,dispose(){
    if(onReady)window.removeEventListener('vesper:finish-ready',onReady)
    local?.dispose()
    world.dispose()

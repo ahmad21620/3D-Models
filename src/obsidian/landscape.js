@@ -5,6 +5,7 @@ import {meadowMaterial,retainGround} from './turf'
 import {grow} from './sward'
 import {foliageLight,uniforms} from './foliage'
 import {reflections} from './water'
+import {cropProjection} from './spatialBatches'
 import {siteGlass} from './siteGlass'
 
 // One tile of periodic value noise, shared by the road, meadow and ripple shaders.
@@ -303,10 +304,21 @@ export function landscape(surface,root,env){
     const maxZ=(.735*z+y*38)/(y+.735)
     return minX<=-47.98||(minX<=-15.98&&maxZ>=24.98)
   }
+  function seesPool(camera){
+    if(!frustum.intersectsBox(pool))return false
+    if(!camera.isPerspectiveCamera)return true
+    // Highest possible sightline over the bronze liner at the nearer
+    // edge, starting at the opposite waterline. Test both axes and
+    // leave clearance for MSAA and near-plane clipping at the coping.
+    const {x,y,z}=camera.position
+    const dx=Math.abs(x-37)-7.98,dz=Math.abs(z-4)-1.48
+    const over=Math.max(dx/15.96,dz/2.96,0)
+    return Math.max(dx,dz)<.18||(y-.604)/(1+over)>.116
+  }
   function waterMask(camera,rain){
     let mask=rain>0?4:0
     if(camera.position.y>-.74&&seesLake(camera))mask|=1
-    if(camera.position.y>.604&&frustum.intersectsBox(pool))mask|=2
+    if(camera.position.y>.604&&seesPool(camera))mask|=2
     return mask
   }
   const rain=rainfall(scene,env)
@@ -343,9 +355,9 @@ export function landscape(surface,root,env){
   sky.groundColor.set('#b59b84')
   const maxRatio=(w,h)=>Math.min(devicePixelRatio,1.7,Math.sqrt(2073600/(w*h)))
   let lastCloud=-1,lastRain=-1,lastAngle,lastSize=''
-  let lastCamera
+  let lastCamera,wasCropped=false
   const pose=new T.Matrix4(),projection=new T.Matrix4()
-  function prepare(angle,w,h,dt,camera=cam){
+  function prepare(angle,w,h,dt,camera=cam,target){
     // Resolution depends only on the viewport, never on camera speed or GPU timing.
     const ratio=maxRatio(w,h)
     const c=env.cloud.value,r=env.rain.value
@@ -387,10 +399,13 @@ export function landscape(surface,root,env){
         const near=-(v[2]*center.x+v[6]*center.y+v[10]*center.z+v[14])-radius
         m.count=!renderer.shadowMap.needsUpdate&&near>size*focal/9?full:count
       }
-      if(capture||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
-        frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      if(capture||wasCropped||target?.scissorTest||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
+        vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+        if(target?.scissorTest)cropProjection(vp,target)
+        frustum.setFromProjectionMatrix(vp)
         for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)
         mirror.capture(camera,waterMask(camera,r),reset)
+        wasCropped=!!target?.scissorTest
         pose.copy(camera.matrixWorld)
         projection.copy(camera.projectionMatrix)
       }

@@ -18,13 +18,17 @@ const filter=`
    return mix(1.,(x*a.y+y*b.y)/9.,intensity);
  }
 `
-export function attachDepth(shadow){
+export function attachDepth(shadow,depthOnly=false){
  if(shadow.map)return
  const {x,y}=shadow.mapSize
  const depthTexture=new T.DepthTexture(x,y,T.UnsignedIntType)
  depthTexture.minFilter=depthTexture.magFilter=T.LinearFilter
  depthTexture.compareFunction=T.LessEqualCompare
- shadow.map=new T.WebGLRenderTarget(x,y,{depthTexture,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ // Indoor receivers compare the depth attachment directly. WebGL still
+ // needs a colour attachment in this render path, but its RGB is unused.
+ // District materials may read packed depth and keep the original format.
+ shadow.map=new T.WebGLRenderTarget(x,y,{depthTexture,format:depthOnly?T.RedFormat:T.RGBAFormat,
+   minFilter:T.NearestFilter,magFilter:T.NearestFilter})
 }
 const registered=new WeakSet()
 export function hardwareSun(group,sun){
