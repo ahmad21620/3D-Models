@@ -187,7 +187,7 @@ export function Walk({path,go,studio}){
  const ready=()=>{dirty=true}
  const district=makeDistrict(renderer,studio.time,ready,path.weather||0)
  pos.trees=district.trees
- scene.fog=new T.FogExp2('#c8c0ae',.008)
+ scene.fog=new T.Fog(0xffffff)
  function resize(){
  if(!el.clientWidth||!el.clientHeight)return
  renderer.setPixelRatio(Math.min(1.35,devicePixelRatio,Math.sqrt(2073600/(el.clientWidth*el.clientHeight))))
@@ -237,6 +237,8 @@ export function Walk({path,go,studio}){
    light(45,new V(32,0,20))
    const h=illuminate(renderer,sun,sky,studio.time,0,path.weather||0)
    scene.fog.color.set(h.haze)
+   scene.fog.near=h.near
+   scene.fog.far=h.far
    scene.matrixWorldAutoUpdate=false
    const old=renderer.getViewport(new T.Vector4())
    // Use the canvas format and antialiasing of the live pass. Only

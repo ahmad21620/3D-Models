@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {skyGLSL} from './atmosphere'
 
 // Local daylight probes contain surrounding geometry only. The transparent
 // sky region falls through to the live horizon, including cloud and night.
@@ -16,7 +17,7 @@ export function siteGlass(env,site,x,z){
  map.minFilter=T.LinearMipmapLinearFilter
  const mat=new T.ShaderMaterial({
    side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
-   uniforms:{vista:env.horizon,cloud:env.cloud,light:env.dayGain||{value:1},
+   uniforms:{...env,vista:env.horizon,light:env.dayGain||{value:1},
      center:{value:origin},halfSize:{value:box},probe:{value:map},weight:ready},
    vertexShader:`
     varying vec3 p,n;
@@ -27,10 +28,10 @@ export function siteGlass(env,site,x,z){
     }`,
    fragmentShader:`
     varying vec3 p,n;
-    uniform sampler2D vista;
+    ${skyGLSL}
     uniform samplerCube probe;
     uniform vec3 center,halfSize;
-    uniform float cloud,light,weight;
+    uniform float light,weight;
     void main(){
       vec3 eye=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-p);
       float cosine=dot(eye,n);
@@ -41,15 +42,16 @@ export function siteGlass(env,site,x,z){
       vec3 t=(halfSize-h*sign(ray))/max(abs(ray),vec3(.00001));
       vec3 local=h+ray*min(t.x,min(t.y,t.z));
       vec4 capture=textureCube(probe,local);
-      vec2 uv=vec2(.33+.65*abs(fract(atan(ray.z,ray.x)/3.141593+.56)*2.-1.),clamp(.337+ray.y*.92,.04,.82));
-      vec3 sky=texture2D(vista,uv).rgb*.92+.09;
+      vec3 sky=skyRadiance(ray);
+      float gain=light*(1.-cloud*.42);
       float c=1.-clamp(abs(cosine),0.,1.);
       float grazing=c*c*c*c*c;
-      vec3 col=mix(vec3(.045,.087,.105),sky,smoothstep(-.28,.19,ray.y));
+      vec3 col=mix(vec3(.045,.087,.105)*gain,sky,smoothstep(-.28,.19,ray.y));
       float exterior=step(0.,cosine*${site?'1.':'-1.'});
-      col=mix(col,capture.rgb,weight*capture.a*exterior);
+      col=mix(col,capture.rgb*gain,weight*capture.a*exterior);
       float opacity=mix(.026+.17*grazing,.138+.58*grazing,exterior);
-      gl_FragColor=vec4(col*light*(1.-cloud*.42),opacity);
+      gl_FragColor=vec4(col,opacity);
+      #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
  })

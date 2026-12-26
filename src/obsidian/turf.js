@@ -113,7 +113,7 @@ export function meadowMaterial(env){
  const mat=new T.MeshStandardMaterial({roughness:.92})
  mat.customProgramCacheKey=()=> 'meadow-field'
  mat.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,fields,{cover:env.cover,grain:env.grain})
+   Object.assign(s.uniforms,fields,{cover:env.cover,grain:env.grain,lightLevel:env.lightLevel})
    s.vertexShader='varying vec3 siteGround;\n'+s.vertexShader.replace('#include <project_vertex>',`
     #include <project_vertex>
     siteGround=(modelMatrix*vec4(transformed,1.)).xyz;`)
@@ -121,12 +121,14 @@ export function meadowMaterial(env){
     varying vec3 siteGround;
     uniform highp sampler2DArray sward,relief;
     uniform sampler2D habitat,cover,grain,rootAO;
+    uniform float lightLevel;
    `+s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 p=siteGround.xz;
     vec2 district=p/vec2(108.,76.)+.5;
     vec3 channel=texture2D(habitat,district).rgb;
-    float canopy=texture2D(cover,district).r;
+    vec2 groundLight=texture2D(cover,district).rg;
+    float canopy=groundLight.r;
     vec3 scatter=texture2D(grain,p*.057).rgb;
     float soil=clamp(channel.r+.16*(scatter.b-.5),0.,1.);
     float duff=max(channel.g,.38*canopy*smoothstep(.2,.72,scatter.g))*(1.-soil);
@@ -148,7 +150,9 @@ export function meadowMaterial(env){
    `).replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
     vec2 bump=small.rg-.5;
-    normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,-bump.y)*.86);`)
+    normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,-bump.y)*.86);`).replace('#include <opaque_fragment>',`
+    outgoingLight+=diffuseColor.rgb*vec3(1.34,.77,.31)*groundLight.g*(1.-smoothstep(.15,.64,lightLevel));
+    #include <opaque_fragment>`)
  }
  return mat
 }

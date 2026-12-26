@@ -1,7 +1,7 @@
 export const skyGLSL=`
     uniform sampler2D vista;
     uniform float cloud,rain,lightLevel,beamStrength;
-    uniform vec3 sunDir;
+    uniform vec3 sunDir,sunTint,hazeColor;
     vec3 skyRadiance(vec3 d){
       float u=atan(d.z,d.x)/6.2831853;
       float v=.337+d.y*.92;
@@ -15,9 +15,10 @@ export const skyGLSL=`
       float luma=dot(sky,vec3(.25,.62,.13));
       sky=mix(sky,vec3(luma),.27);
       float haze=exp(-abs(d.y)*5.);
-      sky=mix(sky,vec3(.79,.71,.58),.28*haze);
+      sky*=mix(vec3(1.),sunTint,.21+.23*haze);
+      sky=mix(sky,hazeColor/max(.06,lightLevel),.31*haze);
       float sun=max(0.,dot(d,sunDir));
-      sky+=beamStrength*vec3(1.,.58,.23)*(6.*pow(sun,890.)+.66*pow(sun,11.));
+      sky+=beamStrength*sunTint*(6.*pow(sun,890.)+.66*pow(sun,11.));
       vec3 mist=vec3(.29,.37,.45)*(1.-rain*.41);
       sky=mix(sky,mist,.75*cloud);
       return sky*lightLevel;

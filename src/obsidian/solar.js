@@ -7,11 +7,16 @@ export const hours=[
  {vector:[79,27,-26],beam:0xffcf99,sky:0xd9e6ff,level:.78,exposure:1.26,haze:0xe6ccbc},
  {vector:[-26,74,40],beam:0xffefda,sky:0xe4efff,level:1.12,exposure:1.21,haze:0xd9e4ec},
  {vector:[-78,21,-24],beam:0xffb676,sky:0xd6e0ff,level:.72,exposure:1.32,haze:0xe3baa3},
- {vector:[-37,34,-74],beam:0xadc4ff,sky:0x9caee0,level:.075,exposure:1.57,haze:0x18283a}
+ {vector:[-37,34,-74],beam:0xadc4ff,sky:0x9caee0,level:.118,exposure:1.57,haze:0x18283a}
 ]
 export function environment(time,cloud=0,rain=0){
  const h=hours[time],dir=new T.Vector3(...h.vector).normalize()
- return {...h,dir,direct:time===3?0:h.level*(3.25-2.83*cloud-.25*rain),
+ // Both the metre-scale building and the miniature village use the
+ // same optical distance in metres. Diffuse probes are baked at noon.
+ return {...h,dir,gain:h.level/hours[1].level,
+   haze:cloud&&time!==3?0x899eac:h.haze,near:18-12*rain,
+   far:[310,392,292,245][time]-86*cloud-40*rain,
+   direct:time===3?0:h.level*(3.25-2.83*cloud-.25*rain),
    sunlight:new T.Color(h.beam).lerp(new T.Color(0xd7ebff),cloud),
    diffuse:h.level*(1.55+.18*cloud-.46*rain)}
 }

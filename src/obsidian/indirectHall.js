@@ -1,5 +1,6 @@
 import {ShaderChunk} from 'three'
 import {rise} from './plans'
+import {hours} from './solar'
 
 // Analytical fields around the tread lights, landing recesses and lift banks.
 // Measured in building coordinates so the falloff follows the camera across floors.
@@ -15,7 +16,7 @@ export function indirectHall(root,level,time){
    m.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
      s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||3.75]}
-     s.uniforms.hallDay={value:level===0?0:[.65,1,.69,.06][time]}
+     s.uniforms.hallDay={value:level===0?0:hours[time].level/hours[1].level}
      s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
        #ifdef USE_INSTANCING

@@ -61,9 +61,20 @@ function foliage(root, env, rnd){
       size.setFromMatrixScale(m)
       const radius=Math.max(size.x,size.z)*1.12
       const shadow=ctx.createRadialGradient(x,z,0,x,z,radius)
-      shadow.addColorStop(0,'rgba(255,255,255,.52)')
-      shadow.addColorStop(1,'rgba(255,255,255,0)')
+      shadow.addColorStop(0,'rgba(255,0,0,.52)')
+      shadow.addColorStop(1,'rgba(255,0,0,0)')
       ctx.fillStyle=shadow
+      ctx.fillRect(x-radius,z-radius,2*radius,2*radius)
+    }
+    // Green holds the static street-light footprint. Additive compositing
+    // leaves canopy coverage in red intact, even under dense branches.
+    ctx.globalCompositeOperation='lighter'
+    const lamps=root.userData.lamps||[]
+    for(let i=0;i<lamps.length;i+=3){
+      const x=lamps[i],z=lamps[i+2],radius=5.6
+      const g=ctx.createRadialGradient(x,z,0,x,z,radius)
+      for(const [d,a] of [[0,1],[.21,.84],[.45,.43],[.75,.09],[1,0]])g.addColorStop(d,'rgba(0,255,0,'+a+')')
+      ctx.fillStyle=g
       ctx.fillRect(x-radius,z-radius,2*radius,2*radius)
     }
     const cover=new T.CanvasTexture(c)

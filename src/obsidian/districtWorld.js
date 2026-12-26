@@ -21,7 +21,6 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  Object.assign(sun.shadow.camera,{left:-72,right:72,top:72,bottom:-72,near:.5,far:195})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015
- env.dayGain={value:[.78,1,.75,.115][time]}
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
  // Walk renders the tower in a separate metre-scale scene. Its exterior
@@ -35,13 +34,18 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    scene.add(reflected)
  }
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
- if(!includeTower)curtainWall(scene,env,districtPosition,scale,time)
  const light=illuminate(renderer,sun,sky,time,0,weather)
  env.sunDir.value.copy(light.dir)
  env.beamStrength.value=light.direct/3.25
+ env.lightLevel.value=light.level
+ env.dayGain.value=light.gain
+ env.hazeColor.value.set(light.haze)
+ env.sunTint.value.copy(light.sunlight)
+ env.preset=light
+ scene.fog=new T.Fog(light.haze,light.near*scale,light.far*scale)
+ if(!includeTower)curtainWall(scene,env,districtPosition,scale)
  const skyMesh=horizon(scene,env)
  skyMesh.visible=true
- skyMesh.material.uniforms.lightLevel.value=light.level
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
  const gather=!includeTower&&spatialBatches(root,true)
  const projection=new T.Matrix4(),clip=apertureCull(root)
@@ -50,10 +54,6 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    const old=renderer.getRenderTarget(),clear=renderer.autoClear,pending=renderer.shadowMap.needsUpdate
    env.time.value=elapsed
    const frame=world.prepare(0,target.width,target.height,0,view)
-   sun.intensity=light.direct
-   sky.intensity=light.diffuse
-   sun.color.copy(light.sunlight)
-   scene.fog.color.set(weather&&time!==3?0x899eac:light.haze)
    let restore
    try{
      if(first&&!includeTower&&light.direct)local=approachShadow(renderer,scene,root,sun,light.dir)

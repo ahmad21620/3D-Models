@@ -50,7 +50,7 @@ function asphalt(env,mirror){
         return clamp((w-t)/px+.5,0.,1.)*min(1.,2.*w/px);
       }
       uniform mat4 mirrorVP;
-      uniform float rain,time,cloud;
+      uniform float rain,time,cloud,lightLevel;
       varying vec3 groundPos;
     `+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
@@ -68,7 +68,8 @@ function asphalt(env,mirror){
       vec4 b=texture2D(aggregate,mat2(.6,-.8,.8,.6)*p/1.53+.47);
       b.gb=mat2(.6,.8,-.8,.6)*(b.gb-.5)+.5;
       vec4 aggregateSample=mix(a,b,smoothstep(.22,.74,n.g+.27*fine.r-.135));
-      float canopy=texture2D(cover,p/vec2(108.,76.)+.5).r;
+      vec2 groundLight=texture2D(cover,p/vec2(108.,76.)+.5).rg;
+      float canopy=groundLight.r;
       float tracks=abs(abs(offset-halfRoad*.5)-.395);
       float tyre=1.-smoothstep(.043,.194,tracks+.037*(fine.r-.5));
       float grit=aggregateSample.r*2.*(.762+.32*fine.b+.29*n.r);
@@ -106,6 +107,7 @@ function asphalt(env,mirror){
       vec2 uvWet=projected.xy/max(.001,projected.w)*.5+.5;
       vec4 wet=rain>0.?texture2D(reflectTex,uvWet+.008*(fine.rg-.5)):vec4(0.);
       float skySheen=pow(1.-clamp(normalize(cameraPosition-groundPos).y,0.,1.),4.);
+      outgoingLight+=diffuseColor.rgb*vec3(1.34,.77,.31)*groundLight.g*(1.-smoothstep(.15,.64,lightLevel));
       outgoingLight+=vec3(.012,.019,.027)*skySheen*(.4+fine.g)*(1.-canopy*.74);
       outgoingLight=mix(outgoingLight,wet.rgb+vec3(.31,.41,.5)*(1.-wet.a),puddle*.32);
       #include <opaque_fragment>`)
@@ -239,10 +241,10 @@ function lamps(scene,positions,env){
         gl_PointSize=1.33*projectionMatrix[0][0]*bufferWidth/max(1.,gl_Position.w);
       }`,
     fragmentShader:`
-      uniform float rain;
+      uniform float rain,lightLevel;
       void main(){
         float r=length(gl_PointCoord-.5)*2.;
-        float halo=pow(max(0.,1.-r),3.)*(.29+.29*rain);
+        float halo=pow(max(0.,1.-r),3.)*(.29+.29*rain+.38*(1.-smoothstep(.15,.64,lightLevel)));
         gl_FragColor=vec4(1.,.61,.21,halo);
       }`
   })
@@ -308,8 +310,11 @@ export function landscape(surface,root,env){
     return mask
   }
   const rain=rainfall(scene,env)
-  const releaseFacade=facade(root,env)
   env.lightLevel??={value:1}
+  env.dayGain??={value:1}
+  env.hazeColor={value:new T.Color(0xf2cab0)}
+  env.sunTint={value:new T.Color(0xffdfa3)}
+  const releaseFacade=facade(root,env)
   const mirror=reflections(scene,cam,renderer,env)
   let beds=[]
   const releaseGround=retainGround(root,env,(root,env,data)=>{beds=grow(root,env,data)})
@@ -347,12 +352,19 @@ export function landscape(surface,root,env){
     env.bufferWidth.value=w*ratio
     const dirty=c!==lastCloud||r!==lastRain||lastCamera!==camera
     if(dirty){
-      scene.fog.color.set(camera.isPerspectiveCamera?0xf2cab0:0xffdfac).lerp(new T.Color(0x899eac),c)
-      scene.fog.near=camera.isPerspectiveCamera?9-6*r:258-43*r
-      scene.fog.far=camera.isPerspectiveCamera?204-68*r:446-51*r
-      sun.color.copy(warm).lerp(cool,c)
-      sun.intensity=3.04-2.19*c-.38*r
-      sky.intensity=1.34+.31*c-.45*r
+      // Only Atlas animates the weather. Walk configures both scenes
+      // from its selected solar preset at construction.
+      if(!env.preset){
+        scene.fog.color.set(camera.isPerspectiveCamera?0xf2cab0:0xffdfac).lerp(new T.Color(0x899eac),c)
+        env.hazeColor.value.copy(scene.fog.color)
+        scene.fog.near=camera.isPerspectiveCamera?9-6*r:258-43*r
+        scene.fog.far=camera.isPerspectiveCamera?204-68*r:446-51*r
+        sun.color.copy(warm).lerp(cool,c)
+        sun.intensity=3.04-2.19*c-.38*r
+        sky.intensity=1.34+.31*c-.45*r
+        env.sunTint.value.copy(sun.color)
+        env.beamStrength.value=sun.intensity/3.25
+      }
       if(lastCloud<0)renderer.shadowMap.needsUpdate=true
       lastCloud=c;lastRain=r
     }
