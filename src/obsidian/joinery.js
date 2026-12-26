@@ -21,12 +21,12 @@ function portal(k,q){
    k.box(gold,side*(W-wing*.5),.179,D,wing,.009,.14)
    for(const face of [-1,1]){
      const z=D+face*.066
-     k.box(wood,side*(.91+edge/2),1.585,z,edge,3.17,.029)
-     const count=Math.floor(edge/.048)
+     k.box(wood,side*(.914+edge/2),1.585,z,edge-.02,3.17,.029)
+     const count=Math.max(1,Math.floor((edge-.105)/.046))
      for(let j=0;j<count;j++){
-       k.box(j%3===0?copper:wood,side*(.91+edge*(j+.5)/count),1.659,z+face*.018,.028,2.973,.013)
+       k.box(j%3===0?copper:wood,side*(.964+(edge-.105)*(j+.5)/count),1.659,z+face*.02,.028,2.973,.013)
      }
-     k.box(ink,side*.901,beam*.5,z,.105,beam,.045)
+     k.box(ink,side*.906,beam*.5,z,.096,beam,.045)
      k.box(gold,side*.868,beam*.5,z+face*.027,.013,beam,.014)
      const x=side*(.891+edge)
      k.box(ink,x,1.56,z+face*.022,.055,2.54,.014)
@@ -36,8 +36,8 @@ function portal(k,q){
    k.box(steel('#ba9975'),side*(.929+edge/2),.12,D,edge+.064,.24,.191)
  }
  for(const face of [-1,1]){
-   k.box(ink,0,beam+.028,D+face*.083,1.88,.059,.022)
-   k.box(gold,0,beam+.006,D+face*.096,1.81,.011,.006)
+   k.box(ink,0,beam+.039,D+face*.089,1.88,.059,.022)
+   k.box(gold,0,beam+.019,D+face*.105,1.81,.011,.006)
  }
  k.box(concrete('#b3aa99'),0,.0195,D+.0525,1.698,.039,.105)
  k.box(gold,0,.03925,D+.0525,1.7,.0005,.015)
@@ -165,11 +165,11 @@ function ceiling(k,q){
  }
  for(const side of [-1,1]){
    k.box(ink,side*(W-.19),3.225,0,.117,.023,q.d-.16)
-   k.box('#ad9b81',0,3.225,side*(D-.115),q.w-.32,.024,.048)
+   k.box('#ad9b81',0,3.225,side*(D-.115),q.w-.502,.024,.048)
    const x=side*W*.61,Z=D-.56,len=Math.min(1.156,q.w*.27)
    k.box('#c3b9a5',x,3.221,Z,len+.063,.027,.194)
    k.box(ink,x,3.205,Z,len,.014,.154)
-   for(let j=-2;j<=2;j++)k.box('#acaa9d',x,3.195,Z+.029*j,len,.02,.012)
+   for(let j=-2;j<=2;j++)k.box('#acaa9d',x,3.195,Z+.029*j,len-.038,.02,.012)
    k.cyl(ink,x,3.219,-D+.57,.137,.025,.137)
    k.cyl('#ad9b81',x,3.204,-D+.57,.109,.011,.109)
    k.cyl('#ccb890',x,3.198,-D+.57,.079,.005,.079)
@@ -210,7 +210,10 @@ export function joinery(k,q,walk,rear=-q.d/2){
      }
    }
  }
- if(q.open){openZone(k,q,walk);return}
+ if(q.open){
+   if(q.i!==0)openZone(k,q,walk)
+   return
+ }
  const midZ=(rear+D)/2,spanZ=D-rear
  const service=['garage','bike','service'].includes(q.type)
  if(walk){
@@ -218,12 +221,12 @@ export function joinery(k,q,walk,rear=-q.d/2){
    const offset=(rear+D)/2
    const soffit={box:(c,x,y,z,...args)=>k.box(c,x,y,z+offset,...args),cyl:(c,x,y,z,...args)=>k.cyl(c,x,y,z+offset,...args)}
    if(q.type==='cafe'){
-     k.box('#445059',0,3.228,midZ,q.w,.032,spanZ)
-     for(let j=1;j<q.w/.119;j++)k.box('#9da8af',-W+j*.119,3.177,midZ,.009,.071,spanZ)
-     for(let j=1;j<spanZ/.119;j++)k.box('#9da8af',0,3.177,rear+j*.119,q.w,.071,.009)
+     k.box('#445059',0,3.228,midZ,q.w-.03,.032,spanZ-.03)
+     for(let j=1;j<(q.w-.07)/.119;j++)k.box('#9da8af',-W+j*.119,3.177,midZ,.009,.071,spanZ)
+     for(let j=1;j<(spanZ-.09)/.119;j++)k.box('#9da8af',0,3.177,rear+j*.119,q.w,.071,.009)
      for(let x=-W+.76;x<W-.56;x+=1.19)for(let z=rear+.78;z<D;z+=1.19)
        k.box('!#fffaef',x,3.123,z,.042,.04,.206)
-   }else ceiling(soffit,{...q,d:D-rear})
+   }else if(q.i!==0)ceiling(soffit,{...q,d:spanZ})
    if(!service){
      for(const side of [-1,1]){
        k.box(stone,side*(W-.155),.138,midZ,.034,.186,spanZ-.188)

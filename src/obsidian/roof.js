@@ -1,0 +1,174 @@
+import * as T from 'three'
+import {kit,slab} from './model'
+import {stairOpenings,cores} from './spatial'
+import {outline} from './plans'
+import {roofBlocks,beds,lounges,shadePosts,plantRoom,roofHeight} from './access'
+import {concrete,veneer,steel,powder,linen,soil,bark,leaf} from './finishLibrary'
+import {indirectHall} from './indirectHall'
+import {plaque,texture} from './finish'
+
+const frame=powder('#343937'),cap=steel('#ad9171'),wood=veneer('#9b6742')
+const light='!#ffdaa2',stone=concrete('#c2b9a6')
+function planter(k,x,z,w,d,n){
+ const {box:b,cyl}=k
+ b(frame,x,.12,z,w-.19,.2,d-.18)
+ b(concrete('#ada393'),x,.41,z,w,.53,d)
+ b(soil('#483021'),x,.678,z,w-.12,.022,d-.12)
+ b(cap,x,.616,z-d*.5,w,.028,.02)
+ for(let i=0;i<5;i++)b(wood,x,.447,z-d*.5-.064-.094*i,w-.21,.06,.085)
+ for(const s of [-1,1])b(frame,x+s*(w*.5-.39),.228,z-d*.5-.24,.074,.42,.41)
+ b(light,x,.37,z-d*.5-.02,w-.32,.024,.021)
+ // Upright grass fans and a spreading, multi-stem olive at each seat.
+ let seed=711+n
+ const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ for(let i=0;i<Math.floor(w*7);i++){
+   const u=x+(rnd()-.5)*(w-.27),v=z+(rnd()-.5)*.8,h=.24+.39*rnd()
+   for(let j=0;j<7;j++){
+     const a=j*2.4+i
+     k.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,.058,h,.067,a,0,(rnd()-.5)*1.6)
+   }
+ }
+ const u=x+w*(n%2?.23:-.23)
+ for(let i=0;i<4;i++){
+   const a=i*2.39+n,dx=Math.cos(a),dz=-Math.sin(a),h=1.35+rnd()*.88
+   cyl(bark('#69513a'),u+dx*.27,.66+h*.5,z+dz*.27,.074,Math.hypot(h,.54),.075,a,0,-Math.atan(.54/h))
+   // Build irregular masses of foliage around each fork. Keep the same
+   // instanced blade mesh for leaf clusters and the grass at the seat.
+   for(let j=0;j<20;j++){
+     const dir=j*2.4,xx=Math.cos(dir),zz=-Math.sin(dir),v=.28+rnd()*.47
+     const tilt=.38+1.6*rnd(),span=v*Math.sin(tilt),lift=v*Math.cos(tilt)
+     cyl(bark('#625139'),u+dx*.54+xx*span*.5,.65+h+lift*.5,z+dz*.54+zz*span*.5,.022,v,.02,dir,0,-tilt)
+     for(let l=0;l<7;l++){
+       const t=.25+.75*l/6,r=.54+.14*t
+       const spread=.23+.17*rnd()
+       k.put('l',leaf(['#486338','#818949','#304f32','#59733c'][l%4]),u+dx*r+xx*span*t,.68+h+lift*t+rnd()*.15,z+dz*r+zz*span*t,spread*.68,spread*1.29,spread*.67,dir+l,.2+rnd(),l%2?1.09:-.96)
+     }
+   }
+ }
+}
+function suite(k,x,z){
+ const {box:b,put}=k
+ const seat=linen('#d5c7ac'),pad=linen('#52736d')
+ function sofa(X,Z,a,n){
+   const c=Math.cos(a),s=Math.sin(a)
+   const part=(kind,t,u,y,v,w,h,d,tilt=0)=>put(kind,t,X+u*c+v*s,y,Z+v*c-u*s,w,h,d,a,tilt)
+   part('b',wood,0,.255,0,n*.79+.09,.12,.79)
+   for(const side of [-1,1])for(const v of [-.3,.3])part('b',frame,side*(n*.395-.067),.109,v,.06,.218,.06)
+   for(let j=0;j<n;j++){
+     const p=(j-(n-1)*.5)*.79
+     part('r',seat,p,.403,.052,.776,.183,.698)
+     part('r',j===0?pad:seat,p,.67,-.29,.772,.53,.172,-.14)
+     for(let l=0;l<5;l++)part('b',wood,p-.3+l*.15,.566,-.395,.13,.59,.041)
+   }
+ }
+ sofa(x,z-1.42,0,4)
+ for(const s of [-1,1])sofa(x+s*1.88,z+.12,-s*Math.PI/2,2)
+ k.put('r',stone,x,.396,z+.15,1.4,.079,.81)
+ b(frame,x,.18,z+.15,.93,.36,.53)
+ k.cyl(cap,x+.22,.518,z+.15,.23,.17,.23)
+ for(let j=0;j<21;j++)k.put('l',leaf('#4a6f42'),x+.22,.668,z+.15,.095,.35,.13,j*2.39,.33,.2+j*.061)
+}
+// One static contact texture in slab coordinates. Filter the penumbra
+// and the coping with the surface so they cannot fight the deck at a distance.
+function contact(deck){
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=768
+ const c=canvas.getContext('2d')
+ c.fillStyle='#fff'
+ c.fillRect(0,0,canvas.width,canvas.height)
+ c.scale(16,16)
+ for(const [x,z,w,d] of roofBlocks){
+   for(let i=1;i<=9;i++){
+     const a=i*.056
+     c.fillStyle='rgba(28,22,18,'+(.065-i*.006)+')'
+     c.fillRect(x-w*.5-a,z-d*.5-a,w+2*a,d+2*a)
+   }
+ }
+ const map=new T.CanvasTexture(canvas)
+ map.flipY=false
+ const {position,uv}=deck.geometry.attributes
+ for(let j=0;j<position.count;j++)uv.setXY(j,position.getX(j)/64,position.getZ(j)/48)
+ deck.material.map=map
+}
+export function terrace(parent,archive,time){
+ const g=new T.Group()
+ g.name='Roof terrace'
+ g.position.y=roofHeight
+ parent.add(g)
+ const k=kit(g,true),b=k.box,points=outline(6)
+ const deck=slab(g,points,-.46,.46,concrete('#aca08e'),stairOpenings())
+ if(!archive)contact(deck)
+ for(let i=0;i<points.length;i++){
+   const [x,z]=points[i],[X,Z]=points[(i+1)%points.length]
+   const w=Math.hypot(X-x,Z-z),a=Math.atan2(z-Z,X-x),n=Math.ceil(w/1.35)
+   const beam=(t,y,h,d)=>b(t,(X+x)/2,y,(Z+z)/2,w,h,d,a)
+   beam(stone,.157,.314,.28)
+   beam(frame,.35,.082,.132)
+   beam(wood,1.155,.076,.133)
+   for(let j=0;j<n;j++){
+     const t=j/n
+     b(frame,x+(X-x)*t,.739,z+(Z-z)*t,.054,.78,.068,a)
+     for(let v=1;v<10;v++){
+       const f=(j+v/10)/n
+       b(frame,x+(X-x)*f,.749,z+(Z-z)*f,.018,.744,.027,a)
+     }
+   }
+ }
+ // The inside faces of the headhouses share the stair lighting and
+ // concrete finish right through the deck. Separate them from the sunlit
+ // terrace so that the warm stair lighting never leaks into the garden.
+ const lining=new T.Group(),shaft=kit(lining,true)
+ g.add(lining)
+ for(const x of cores){
+   // The shaft walls below meet this weather enclosure at the roof surface.
+   shaft.box(concrete('#ae9880'),x,1.61,8.105,5.02,3.22,.29)
+   for(let j=-9;j<=9;j++)b(wood,x+j*.246,3.1025,14.48,.214,.105,6.91)
+   for(const s of [-1,1])b(light,x+s*1.6,3.042,14.48,.047,.016,6.91)
+   for(const s of [-1,1]){
+     shaft.box(concrete('#a58f78'),x+s*2.39,1.61,13.1325,.24,3.22,9.765)
+     for(let j=0;j<7;j++){
+       const z=8.8+j*1.4
+       shaft.box(concrete(j%3?'#b3aa99':'#bdad94'),x+s*2.257,1.53,z,.025,3.053,1.391)
+     }
+     b(cap,x+s*2.235,2.88,13.107,.046,.09,9.63)
+     b(light,x+s*2.228,2.935,13.107,.043,.018,9.63)
+     for(let j=0;j<32;j++)b(wood,x+s*2.552,1.6,8.18+.31*j,.078,3.2,.26)
+     b(frame,x+s*2.37,1.61,18.06,.31,3.22,.15)
+   }
+   b(frame,x,3.26,13.2,5.4,.15,10.91)
+   b(frame,x,2.885,18.024,4.67,.66,.16)
+   b(wood,x-1.1,1.28,18.022,2.2,2.56,.16)
+   for(let j=0;j<16;j++)b(wood,x-2.14+.135*j,1.27,18.122,.086,2.54,.063)
+   b(light,x+1.1,2.51,18.08,2.14,.043,.15)
+   plaque(g,'↓   Level 05',x+1.11,2.876,18.11,2)
+   plaque(g,'ROOF GARDEN',x+1.1,2.898,17.938,2.04,Math.PI)
+ }
+ for(const [x,z] of shadePosts)b(frame,x,1.48,z,.15,2.96,.15)
+ for(const index of [0,2]){
+   const [x,z]=lounges[index]
+   for(const sign of [-1,1]){
+     b(frame,x,2.98,z+sign*2.6,7.92,.17,.19)
+     b(light,x,2.89,z+sign*2.6,7.24,.014,.052)
+   }
+   for(let j=-19;j<=19;j++)b(wood,x+j*.197,3.167,z,.102,.22,5.82,0,0,.19)
+ }
+ beds.forEach((v,i)=>planter(k,...v,i))
+ for(const v of lounges)suite(k,...v)
+ const [x,z,w,d]=plantRoom
+ for(const s of [-1,1]){
+   for(let j=0;j<18;j++){
+     b(frame,x,.17+j*.124,z+s*d/2,w,.073,.131,0,.37)
+     b(frame,x+s*w/2,.17+j*.124,z,.131,.073,d,0,0,.37)
+   }
+   for(let j=-2;j<=2;j++)b(cap,x+j*w*.25,1.18,z+s*d/2,.084,2.36,.18)
+ }
+ for(let j=-1;j<=1;j++){
+   b('#85877c',x+3.55*j,.98,z,3.3,1.94,3.65)
+   k.cyl(frame,x+3.55*j,2,z,2.35,.17,2.35)
+   for(let l=-6;l<=6;l++)b(cap,x+3.55*j+l*.174,2.11,z,.037,.04,2.28)
+ }
+ shaft.finish()
+ k.finish()
+ texture(g)
+ if(!archive)indirectHall(lining,6,time)
+}

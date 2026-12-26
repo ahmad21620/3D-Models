@@ -22,7 +22,7 @@ assert.equal(numErrors,0)
 const nodes=role=>g.nodes.filter(n=>n.extras?.role===role)
 assert.deepEqual(nodes('floor').map(n=>n.translation?.[1]||0),rise)
 assert.deepEqual(nodes('area').map(n=>n.extras.key).sort(),plans.flat().map(q=>q.key).sort())
-assert.equal(nodes('stair').length,12)
+assert.equal(nodes('stair').length,14)
 for(const [role,total] of [['item',1381],['fixture',253]]){
   assert.equal(new Set(nodes(role).map(n=>n.extras.key)).size,total)
   for(const n of nodes(role))assert(n.children?.length,n.name)

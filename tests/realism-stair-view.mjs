@@ -45,7 +45,7 @@ try{
    return {original:ref.triangles,rendered:check.triangles,full:ref.rooms,visible:check.rooms,same:ref.png===check.png,refPng:ref.png===check.png?null:ref.png.split(',')[1],png:check.png.split(',')[1]}
  }`})
  const stats=[]
- for(const base of [0,1,2,3,4,5])for(const cx of [9.7,39.4])for(const side of [-1.12,1.12])for(const [z,a,pitch] of [[17.1,0,0],[13,.17,-.37],[10.9,-.15,.54],[10.4,1.57,0],[12,3,.1],[17.7,3.14,-.5],[10.75,-8.93,-.31],[11.3,-9.04,-.31],[14.5,3.06,-.3],[15.4,2.52,.42]]){
+ for(const base of [0,1,2,3,4,5,6])for(const cx of [9.7,39.4])for(const side of [-1.12,1.12])for(const [z,a,pitch] of [[17.1,0,0],[13,.17,-.37],[10.9,-.15,.54],[10.4,1.57,0],[12,3,.1],[17.7,3.14,-.5],[10.75,-8.93,-.31],[11.3,-9.04,-.31],[14.5,3.06,-.3],[15.4,2.52,.42]]){
    const pose={base,cx,side,z,a,pitch}
    if(process.argv.includes('--focus')&&!(base===2&&cx===9.7||base===0&&cx===9.7||base===1&&cx===39.4))continue
    const {png,refPng,...row}=await page.evaluate(p=>window.stepView(p),pose)

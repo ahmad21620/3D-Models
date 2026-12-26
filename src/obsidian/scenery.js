@@ -86,7 +86,7 @@ function foliage(root, env, rnd){
  return {tuft,finish,parts}
 }
 
-export const courtyard=[[9.6,-10,.68],[9.6,-5.27,.68],[13,-13,.88],[18.9,-12,.76],[18.9,-3.45,.82],[11,.7,.86]]
+export const courtyard=[[9.6,-10,.68],[9.6,-5.27,.68],[13,-12.5,.88],[18.9,-12,.76],[18.9,-3.45,.82],[11,.7,.86]]
 
 export function landscape(root,env,kit){
  const {box,cyl,ball,rnd}=kit

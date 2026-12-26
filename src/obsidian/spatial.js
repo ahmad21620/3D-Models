@@ -20,6 +20,13 @@ export function furnish(k,q,items,lod){
 export function roomFloor(k,q,local=false,selected=false){
  const W=q.w/2,D=q.d/2,rear=rearLimit(q)
  function piece(color,left,right,back,front,surface=color.finishID??0){
+  // Sink the edges into the wall cores. Ending a board exactly on the
+  // outside wall made its 39 mm end grain flash in the corridor.
+  if(!q.open){
+    left=Math.max(left,-W+.058)
+    right=Math.min(right,W-.058)
+    back=Math.max(back,rear+.042)
+  }
   if(right-left<1e-6||front-back<1e-6)return
   const u=(left+right)/2,v=(back+front)/2
   const [x,z]=local?[u,v]:world(q,u,v)
@@ -151,5 +158,5 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
 
 export const pendants=[{id:'one',p:0,x:0,z:0,y:2.12,b:75,k:2700,a:0,on:true}]
 export function lightsArt(ls,q,items){
- const r=new T.Group(),k=kit(r);for(let l of supportedLights(ls,items))fixture(k,l);k.finish();texture(r);return r
+ const r=new T.Group(),k=kit(r);for(let l of supportedLights(ls,items))fixture(k,l,q.type==='garage');k.finish();texture(r);return r
 }

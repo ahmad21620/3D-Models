@@ -304,7 +304,7 @@ export async function archive(){
       }
     }
     const stairs=storey.children.filter(o=>o.isGroup&&cores.includes(o.position.x)&&!areas.has(o))
-    if(stairs.length!==(i===levels.length-1?0:cores.length))throw Error('Stair count on '+i)
+    if(stairs.length!==cores.length)throw Error('Stair count on '+i)
     const structure=group(core,'Structure '+i,'structure')
     partition(kit,storey.userData.shell,structure)
     storey.remove(storey.userData.shell,...stairs,...areas)

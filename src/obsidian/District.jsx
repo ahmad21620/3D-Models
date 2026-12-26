@@ -10,7 +10,9 @@ function read(){
  const area=s.has('area')&&plans[level][+s.get('area')]?+s.get('area'):undefined
  const walk={}
  if(page==='walk'){
-  if(s.get('outside')==='1'){walk.outside=1;walk.level=1}
+  if(s.get('garage')==='1'){walk.garage=1;walk.outside=1;walk.level=1;walk.area=undefined}
+  else if(s.get('outside')==='1'){walk.outside=1;walk.level=1}
+  else if(s.get('roof')==='1'){walk.roof=1;walk.level=6;walk.area=undefined}
   if(s.has('weather')&&['0','1','2'].includes(s.get('weather')))walk.weather=Number(s.get('weather'))
   if(s.has('paused'))walk.paused=Number(s.get('paused')==='1')
  }

@@ -9,6 +9,8 @@ import {visibleRooms} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
+import {approach,parking,rampOpening} from './garage'
+import {roofHeight,roofSpawn,roofBlocks,ramp,rampLane,behindDeck} from './access'
 import {eyeHeight} from './site'
 import {rearPlane,hasWindow,viewWidth,receptionScreen,transom} from './enclosure'
 import {cafeGlazing,receptionGlass} from './cafeGlazing'
@@ -25,7 +27,7 @@ import {dispose} from './Atlas'
 import {plans,levels,outline,rise} from './plans'
 import {cores,sample,lightsArt,stairOpenings} from './spatial'
 import {ink,gold} from './objects'
-import {spawn,step,atRoom,halfStair,outdoorSpawn} from './travel'
+import {spawn,step,atRoom,halfStair,outdoorSpawn,garageSpawn} from './travel'
 import {presets} from './project'
 import {plaque,texture} from './finish'
 import {clamp} from '../model'
@@ -35,8 +37,8 @@ function shaft(base,lid){
  const b=k.box
  // The timber lining hangs below the next half landing, never at the
  // height of a floor opening that the viewer must pass through.
- const soffit=2*H+(base===5?3.155:halfStair(base+1)-.2)
- if(lid&&base<5)b(concrete('#b7aa93'),0,soffit+.1,(stair.landing+stair.rear)/2,2*stair.halfWidth,.2,stair.landing-stair.rear)
+ const soffit=2*H+(base===6?3.155:halfStair(base+1)-.2)
+ if(lid&&base<6)b(concrete('#b7aa93'),0,soffit+.1,(stair.landing+stair.rear)/2,2*stair.halfWidth,.2,stair.landing-stair.rear)
  stairDetails(k,H,soffit)
  balusters(b,H)
  const glow=new T.BufferGeometry(),points=[]
@@ -49,7 +51,7 @@ function shaft(base,lid){
    points.push(s*2.144,y+.41,z)
  }
  }
- plaque(r,'<  '+levels[base]+'     /     '+levels[base+1]+'  >',0,H+1.57,8.29,2.52)
+ plaque(r,'<  '+levels[base]+'     /     '+(levels[base+1]??'Roof')+'  >',0,H+1.57,8.29,2.52)
  glow.setAttribute('position',new T.Float32BufferAttribute(points,3))
  const wash=new T.ShaderMaterial({
    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
@@ -72,8 +74,9 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  const g=new T.Group(),k=kit(g),b=k.box,points=outline(i),skins=[]
  for(let h of [0,3.26]){
  const s=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
- if(h?i<6:i>0)s.holes.push(...stairOpenings())
- const floor=new T.Mesh(joinSlabEdges(new T.ShapeGeometry(s)).rotateX(-PI/2),new T.MeshStandardMaterial({color:h?'#efeadf':'#bdad94',side:T.DoubleSide}))
+ if(h||i>0)s.holes.push(...stairOpenings())
+ if(h&&i===0)s.holes.push(rampOpening())
+ const floor=new T.Mesh(joinSlabEdges(new T.ShapeGeometry(s)).rotateX(-PI/2),new T.MeshStandardMaterial({color:i===0?(h?'#878885':'#969590'):h?'#efeadf':'#bdad94',side:T.DoubleSide}))
  floor.material.userData.finishID=h?surfaceID.plaster:surfaceID.concrete
  // The structural skins sit behind the finish layer. Draw last so the
  // depth test rejects covered areas before the expensive lighting shader.
@@ -81,13 +84,14 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  floor.position.y=h;floor.receiveShadow=true;g.add(floor);skins.push(floor)
  }
  concourse(g,k,i)
+ if(i===0)parking(g,k)
  for(const x of cores){
  for(let j of [i-1,i]){
- if(j<0||j>5||(archive&&j<i))continue
+ if(j<0||j>6||(archive&&j<i))continue
  const stairs=shaft(j,j===i&&!archive);stairs.position.set(x,j===i?0:-halfStair(j)*2,0);g.add(stairs)
  }
- const cap=archive&&i<6?halfStair(i)*2:i<6?halfStair(i)*2+3.25:3.25
- if(!archive||i===6)b('#d5c9b0',x,cap,13,4.86,.19,10.12)
+ const cap=archive||i===6?halfStair(i)*2:halfStair(i)*2+3.25
+ if(!archive&&i!==6)b('#d5c9b0',x,cap,13,4.86,.19,10.12)
  // A single enclosure spans both visible flights. Keep the rear panel
  // and the two side returns continuous across the floor handoff.
  const baseY=i>0&&!archive?-2*halfStair(i-1):0
@@ -104,18 +108,28 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    }
    if(i<6){
      const up=cap-3.25
-     returns(3.26,cap)
+     // The return closes the adjacent floor. Its underside must stay
+     // behind this floor's ceiling, even at grazing angles. The mezzanine
+     // has only 40 mm of plenum at the lip.
+     const thickness=Math.min(.128,(up-3.26)*.5)
+     returns(3.276,cap)
      b(trim,x,cap,18.945,4.54,.19,1.77)
-     b(concrete('#bdad94'),x,up-.064,18.87,4.54,.128,1.92)
-     if(up>3.38)b(trim,x,(3.26+up-.128)/2,17.963,4.54,up-.128-3.26,.105)
+     b(concrete('#bdad94'),x,up-thickness*.5,18.87,4.54,thickness,1.92)
+     if(up>3.38)b(trim,x,(3.271+up-thickness)/2,17.963,4.54,up-thickness-3.271,.105)
    }
    if(i>0){
-     returns(baseY,0)
+     returns(baseY,-.018)
      b(trim,x,baseY-.075,14.04,4.54,.15,11.58)
-     b(trim,x,-.08,18.87,4.54,.16,1.92)
+     b(trim,x,-.097,18.87,4.54,.154,1.92)
    }
  }
- if(i===6||i===0)b(ink,x+(i===6?-1.15:1.15),1.6,17.93,2.31,3.29,.1)
+ if(i===0)b(ink,x+1.15,1.6,17.93,2.31,3.29,.1)
+ if(i===6||i===1||i===0){
+   const label=i===6?'↑   ROOF GARDEN':i===1?'↓   P   GARAGE':'↑   LOBBY'
+   const u=x+(i===1?1.17:-1.17)
+   b(ink,u,2.377,18.05,2.05,.498,.102)
+   plaque(g,label,u,2.377,18.106,1.94)
+ }
  }
  k.finish();scene.add(g)
  texture(g)
@@ -146,6 +160,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    }
    g.userData.rooms.push({q,room,group,bounds,contents,sideWindow,door:aperture(viewWidth(q),q.d/2),window:aperture(q.w/2,rearPlane(q)?.center??-q.d/2)})
  }
+ if(!i)approach(g)
  const shell=i&&sharedShell||structure(i,book,archive)
  g.userData.shell=shell
  if(!archive){
@@ -166,9 +181,26 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  g.add(shell)
  return g
 }
+function locationName(pos,current,room){
+ if(!current&&rampLane(pos.x,pos.z))return 'Garage ramp · East exit'
+ if(pos.flight){
+   const {base}=pos.flight
+   return 'Stairs · '+levels[base]+' / '+(levels[base+1]??'Roof')
+ }
+ if(pos.roof)return 'Roof garden · Right flight ↓'
+ if(pos.outside)return Math.abs(pos.z-ramp.z)<3&&Math.abs(pos.x-ramp.head)<7?'East entrance · Garage':'Village'
+ if(pos.z>17.9&&pos.z<21&&cores.some(x=>Math.abs(pos.x-x)<2.7)){
+   if(current===6)return 'Left ↑ Roof · Right ↓'
+   if(!current)return 'Left ↑ Lobby'
+   if(current===1)return 'Left ↑ · Right ↓ Garage'
+   return 'Left flight ↑ · Right flight ↓'
+ }
+ return room?.name||'Concourse'
+}
+
 export function Walk({path,go,studio}){
  const ref=useRef(),stick=useRef([0,0]),p=useRef(null),[error,fail]=useState(false)
- if(!p.current)p.current=path.outside?outdoorSpawn():spawn(path.level,path.area,studio.book)
+ if(!p.current)p.current=path.garage?garageSpawn():path.roof?roofSpawn():path.outside?outdoorSpawn():spawn(path.level,path.area,studio.book)
  const fromVillage=useRef(!!path.outside)
  const [outside,setOutside]=useState(!!path.outside)
  const [where,report]=useState(''),[inside,setInside]=useState()
@@ -204,14 +236,26 @@ export function Walk({path,go,studio}){
  // All seven are prepared before input so a stair handoff never builds
  // furnishings, allocates a shadow target or submits a new shader.
  const levelsInUse=new Map()
- const shell=structure(1,studio.book,false,true)
+ const shell=structure(1,studio.book,false,true,studio.time)
  storeyBounds(shell)
  const gather=spatialBatches(shell)
  function retire(entry){
    dispose(entry.world)
    entry.shadow.dispose()
  }
+ // The drive is one physical mesh. Move its parent between the street
+ // and parking coordinate systems without duplicating either stairwell.
+ const mouth=new T.Box3(),shaftBox=new T.Box3()
+ const portal=new T.Box3(new V(ramp.lintel,3.2,ramp.z-ramp.half),new V(ramp.head,ramp.drop+.06,ramp.z+ramp.half))
+ let garagePreview
+ function detachPreview(){
+   if(!garagePreview)return
+   scene.remove(garagePreview)
+   garagePreview.position.y=0
+   garagePreview=undefined
+ }
  function switchFloor(i){
+   detachPreview()
    if(world)scene.remove(world)
    current=i
    let entry=levelsInUse.get(i)
@@ -227,14 +271,13 @@ export function Walk({path,go,studio}){
      entry={world,shadow:sun.shadow}
      levelsInUse.set(i,entry)
    }
-   if(i){
-     world.add(shell)
-     for(const part of shell.children){
-       const {floor,interior}=part.userData
-       part.position.y=rise[floor]-rise[i]
-       part.visible=true
-       interior.visible=floor!==i
-     }
+   world.add(shell)
+   shell.visible=true
+   for(const part of shell.children){
+     const {floor,interior}=part.userData
+     part.position.y=rise[floor]-rise[i]
+     part.visible=true
+     interior.visible=floor!==i
    }
    scene.updateMatrixWorld(true)
    renderer.shadowMap.needsUpdate=!sun.shadow.map
@@ -286,11 +329,11 @@ export function Walk({path,go,studio}){
    switchFloor(pos.i)
  }
  function render(){
- const visibleLevel=pos.flight?pos.flight.base+(pos.x>pos.flight.cx?1:0):pos.i
+ const visibleLevel=pos.flight?Math.min(6,pos.flight.base+(pos.x>pos.flight.cx?1:0)):pos.i
  if(current!==visibleLevel)switchFloor(visibleLevel)
- const q=pos.outside?undefined:atRoom(current,pos.x,pos.z)
- const cx=cores.find(x=>Math.abs(pos.x-x)<2.7&&pos.z>17.9&&pos.z<21)
- let status=pos.outside?'Village':pos.flight?'Stairs · '+levels[pos.flight.base]+' / '+levels[pos.flight.base+1]:cx?(current===6?'Right flight ↓':current===0?'Left flight ↑':'Left flight ↑ · Right flight ↓'):q?.name||'Concourse'
+ const onRoof=pos.roof||pos.flight?.base===6
+ const q=pos.outside||onRoof?undefined:atRoom(current,pos.x,pos.z)
+ const status=locationName(pos,current,q)
  if(lastStatus!==status){report(status);lastStatus=status}
  if(lastRoom!==q){setInside(q);lastRoom=q}
  if(lastSide!==!!pos.outside){setOutside(!!pos.outside);lastSide=!!pos.outside}
@@ -317,7 +360,7 @@ export function Walk({path,go,studio}){
  // Keep the full ground-floor envelope at the split basement entrance.
  if(shaft&&pos.z<17.6&&!renderer.shadowMap.needsUpdate&&current>1){
    exitBounds.min.y=0
-   exitBounds.max.y=3.26
+   exitBounds.max.y=onRoof?roofHeight+2.67:3.26
    gate.width=renderer.domElement.width
    gate.height=renderer.domElement.height
    open=crop(gate,vp,exitBounds)
@@ -328,25 +371,75 @@ export function Walk({path,go,studio}){
  }
  const hiddenExit=shaft&&pos.z<17.7&&(!open||!frustum.intersectsBox(exitBounds))
  const sideView=enclosed?.sideWindow&&frustum.intersectsBox(enclosed.sideWindow)
- const seesHall=!hiddenExit&&(!enclosed||sideView||frustum.intersectsBox(enclosed.door))
+ const seesHall=(!pos.roof||!!pos.flight)&&!hiddenExit&&(!enclosed||sideView||frustum.intersectsBox(enclosed.door))
  const windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
  // On the three full-width office floors, a corridor can see the site
  // only through these facade openings. The narrower floors and the
  // stair exit retain their own visibility and projection rules.
  siteOpenings.length=0
  const corridor=!enclosed&&current>=3&&current<=5&&(!shaft||pos.z>=17.7)
- const seesDistrict=windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,corridor&&siteOpenings))
+ const driveView=!current&&!shaft&&!enclosed&&frustum.intersectsBox(portal)
+ const seesDistrict=onRoof&&!hiddenExit||driveView||windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,corridor&&siteOpenings))
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.
  const sealed=(hiddenExit||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
+ // Keep the stair enclosure around the eye, even when the projection
+ // of its exit is entirely on the far side of the roof.
  showShell(world.userData.shell,frustum,sealed,renderer.shadowMap.needsUpdate)
+ if(onRoof){
+   shell.children.at(-1).visible=true
+   if(!renderer.shadowMap.needsUpdate&&behindDeck(camera.position)){
+     for(const part of shell.children)if(part.userData.floor!==6)part.visible=false
+   }
+ }
+ if(!current){
+   shell.visible=driveView||renderer.shadowMap.needsUpdate
+   if(shell.visible)showShell(shell,frustum,false,renderer.shadowMap.needsUpdate)
+ }
  // Door-only culling cannot bound the second sightline into the cafe.
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
  world.userData.prime(!pos.outside)
- if(current>0)gather(vp,renderer.shadowMap.needsUpdate)
+ if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate)
+ const basement=levelsInUse.get(0).world
+ const drive=basement.userData.approach
+ if(current>0){
+   // The open-air railings, sloping lane and sign can also be seen from
+   // office windows. Only a view down the throat needs the parking hall.
+   const y=rise[0]-rise[current]
+   mouth.min.set(ramp.foot-.25,y-.2,ramp.z-2.36)
+   mouth.max.set(ramp.head+.25,y+6.46,ramp.z+2.36)
+   const visible=!sealed&&seesDistrict&&frustum.intersectsBox(mouth)
+   shaftBox.min.set(ramp.lintel-.16,y,ramp.z-ramp.half)
+   shaftBox.max.set(ramp.lintel+.16,y+3.26,ramp.z+ramp.half)
+   // A ray to the top of the lintel must clear the retaining wall.
+   // Widen the limit to leave the jambs and near clip conservative.
+   const span=ramp.half*(2*(camera.position.y-y-2.9)/.86-1)+.3
+   const below=visible&&pos.x>=ramp.lintel&&Math.abs(pos.z-ramp.z)<span&&frustum.intersectsBox(shaftBox)
+   if(below&&!garagePreview){
+     garagePreview=basement
+     scene.add(garagePreview)
+     for(const e of basement.userData.rooms){
+       e.group.visible=true
+       for(const m of e.contents)m.visible=true
+     }
+     basement.userData.prime(false)
+     basement.userData.shell.visible=true
+     for(const m of basement.userData.shell.children)m.visible=true
+   }else if(!below)detachPreview()
+   if(garagePreview&&garagePreview.position.y!==y){
+     garagePreview.position.y=y
+     garagePreview.updateMatrixWorld(true)
+   }
+   if(drive.parent!==scene){scene.add(drive);drive.position.y=y;drive.updateMatrixWorld(true)}
+   drive.visible=visible
+   if(visible&&drive.position.y!==y){drive.position.y=y;drive.updateMatrixWorld(true)}
+ }else if(drive.parent!==world){
+   world.add(drive);drive.visible=true;drive.position.y=0;drive.updateMatrixWorld(true)
+ }
  liveVista=false
  lens.draw(scene,camera,true,0,target=>{
-   if(current===0||!seesDistrict)return
+   if(!seesDistrict)return
+   if(!current&&(pos.y||0)<1.53&&!crop(target,vp,portal))return
    if(shaft&&pos.z<17.6){
      // The ground plane crosses the basement. Mask the site even on
      // a shadow refresh when all interior batches have to stay active.
@@ -355,7 +448,7 @@ export function Walk({path,go,studio}){
        target.scissorTest=true
      }else{
        exitBounds.min.y=0
-       exitBounds.max.y=3.26
+       exitBounds.max.y=onRoof?roofHeight+2.67:3.26
        if(!crop(target,vp,exitBounds))return
      }
    }
@@ -401,9 +494,9 @@ export function Walk({path,go,studio}){
  if(side||forward){
  const len=Math.max(1,Math.hypot(forward,side)),speed=(has('shift')?5:3.3)*dt/len
  const dx=(side*Math.cos(pos.a)-forward*Math.sin(pos.a))*speed,dz=(-forward*Math.cos(pos.a)-side*Math.sin(pos.a))*speed
- const old=pos.i
+ const old=pos.i,wasRoof=!!pos.roof
  for(let j=0;j<3;j++)step(pos,dx/3,dz/3,studio.book)
- if(old!==pos.i)go({page:'walk',level:pos.i},true)
+ if(old!==pos.i||wasRoof!==!!pos.roof)go({page:'walk',level:pos.i,...pos.outside?{outside:1}:{},...pos.roof?{roof:1}:{},weather:path.weather||0,paused:+!!path.paused},true)
  }
  const animate=!path.paused&&!reduced.matches&&!document.hidden
  if(animate)elapsed+=dt
@@ -445,6 +538,7 @@ export function Walk({path,go,studio}){
    renderer.domElement.style.visibility=''
    district.dispose();lens.dispose();dispose(glassPass)
    if(world)scene.remove(world)
+   detachPreview()
    for(const entry of levelsInUse.values())retire(entry)
    levelsInUse.clear()
    cancelAnimationFrame(raf);removeEventListener('keydown',down);removeEventListener('keyup',up);removeEventListener('blur',blur);dispose(scene);surface.release()}
@@ -458,11 +552,11 @@ export function Walk({path,go,studio}){
  }
  return <div className="walking">
  <div className="viewport" role="img" ref={ref} aria-label={outside?'Walk through the village':'Walk through Obsidian'}/>
- <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{error?'WebGL unavailable':!where?'Opening Walk...':outside?where:levels[p.current.i]+' / '+where}</b>
+ <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{error?'WebGL unavailable':!where?'Opening Walk...':outside||p.current.roof||p.current.flight?where:levels[p.current.i]+' / '+where}</b>
  {inside&&<button className="editHere" onClick={()=>go({page:'studio',level:inside.i,area:plans[inside.i].indexOf(inside)},true)}>Edit area ↗</button>}</div>
  <div className="pad" aria-label="Drag to move" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}} onPointerMove={steer} onLostPointerCapture={e=>{stick.current=[0,0];e.currentTarget.firstChild.style.translate='0px 0px'}}><span>✥</span></div>
  <div className="walkTip">{error?'WebGL unavailable. Return to the floor plan.':<><span>WASD to move · Arrows to turn · </span>Drag to look</>}</div>
- {outside?<VillageInset mapRef={ref} dial={dial}/>:<div className="mapInset"><svg role="img" aria-label="Floor map" viewBox="-2 -2 73 51"><polygon fill="#c6bdab" points={outline(p.current.i).map(v=>v.join(',')).join(' ')}/>{plans[p.current.i].map(q=><rect key={q.key} width={q.w} height={q.d} x={-q.w/2} y={-q.d/2} fill={q===inside?'#ff8b38':'#80766a'} transform={'translate('+q.x+' '+q.z+') rotate('+(-q.a*180/PI)+')'}/>)}{cores.map(x=><text key={x} x={x-2} y="14" fontSize="5">⇅</text>)}<g ref={el=>{ref.currentMap=el}}><circle r="2" fill="#ff6200" stroke="white" strokeWidth=".6"/><path ref={dial} d="M0 -5L-1.6 -2H1.6Z" fill="#24201b"/></g></svg></div>}
+ {outside?<VillageInset mapRef={ref} dial={dial}/>:<div className="mapInset"><svg role="img" aria-label="Floor map" viewBox="-2 -2 73 51"><polygon fill="#c6bdab" points={outline(p.current.i).map(v=>v.join(',')).join(' ')}/>{p.current.i===0&&<rect x={ramp.foot} y={ramp.z-ramp.half} width={ramp.head-ramp.foot} height={2*ramp.half} fill="#506547"/>}{p.current.roof?roofBlocks.map(([x,z,w,d],i)=><rect key={i} x={x-w/2} y={z-d/2} width={w} height={d} fill="#506547"/>):plans[p.current.i].map(q=><rect key={q.key} width={q.w} height={q.d} x={-q.w/2} y={-q.d/2} fill={q===inside?'#ff8b38':'#80766a'} transform={'translate('+q.x+' '+q.z+') rotate('+(-q.a*180/PI)+')'}/>)}{cores.map(x=><text key={x} x={x-2} y="14" fontSize="5">⇅</text>)}<g ref={el=>{ref.currentMap=el}}><circle r="2" fill="#ff6200" stroke="white" strokeWidth=".6"/><path ref={dial} d="M0 -5L-1.6 -2H1.6Z" fill="#24201b"/></g></svg></div>}
  </div>
 }
 import './walk.css'

@@ -220,3 +220,21 @@ Run `node tests/realism-reception.mjs evidence/realism/sweep/panes` on the local
 On the three widest office floors, bound the exterior pass from a corridor by the union of possible views through the facade. Divide long windows into sections no wider than 1.5 m for the solid wall test. Keep the margins at each end, even if the opening is only a few pixels across. The [scissor rectangle](https://threejs.org/docs/pages/WebGLRenderer.html) limits exterior drawing without changing the lens or resolution.
 
 The stair holes have aligned corners. [Triangulation can leave a T-junction](https://github.com/mapbox/earcut/issues/105) where the edge on one triangle spans several shorter ones. Split cap edges at those corners before rotating the slab. This keeps both sides of each interior edge identical under projection. Use `tests/realism-envelope.mjs` to check the flat and extruded caps. Run `node tests/realism-landing.mjs evidence/realism/sweep/landing` to compare turns at the top of the stairs with the full street draw at both resolutions.
+
+### East garage ramp and roof garden
+
+The two stair cores share a landing at the back of each pair of flights. Face a core and take the left flight to go up, or the right flight to go down. Turn across the half landing and walk back toward the hall. From the ground floor the right flight leads to Parking. From Level 05 the left flight reaches the roof. The signed east ramp is a second way into Parking from the street.
+
+Open `?view=walk&garage=1` at the ramp or `?view=walk&roof=1` on the terrace. [Access geometry](../../../src/obsidian/access.js) defines the ramp, roof rise, beds, seats and equipment clearances in metres. Keep the street excavation, parking ceiling aperture and walker on this same grid. The upper landing is part of Level 05. The seven floor plans and the portable scene share the same 126 areas. Each of the seven floors owns two upward stair assemblies in the export.
+
+Keep the pavement cut within the retaining walls. Recess landing closures behind the ceiling and floor skins. Keep vent covers, jamb strips and board ends clear of finished faces to prevent [depth conflicts](https://threejs.org/manual/pages/cameras.html). The roof uses [instanced](https://threejs.org/docs/pages/InstancedMesh.html) blades, seating, rails and pergola parts. Only exclude lower storeys when their conservative projection fits inside the deck. Verify those cases against full draws and preserve the original [camera frustum](https://threejs.org/docs/pages/Frustum.html) for shading.
+
+Run the following checks with Vite serving Walk. Use a fresh directory for each performance run. The stability check freezes scene time and applies a one microradian yaw. Its PNGs show high contrast differences in magenta. Check for clusters on a surface separately from isolated antialiased edge samples.
+
+```powershell
+node tests/realism-access.mjs
+node tests/realism-access-view.mjs evidence/realism/access/views
+node tests/realism-stair-view.mjs evidence/realism/access/stairs
+node tests/realism-stability.mjs evidence/realism/access/stability
+node tests/realism-performance.mjs --access --output=evidence/realism/access/presented
+```

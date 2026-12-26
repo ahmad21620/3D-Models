@@ -1,5 +1,6 @@
 // node tests/village-gpu.mjs --dry --output=evidence/realism/02
 // New Chrome profile, no weather, native resolution, no user data.
+// --access measures the east ramp and the two-way roof stair at both sizes.
 // Use --quick to exercise routes and instrumentation before a long run.
 // Add --1080p for a 1920x1080 quick check. A full run always covers both.
 import assert from 'node:assert/strict'
@@ -9,6 +10,7 @@ import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {loadWalk,shots} from './realism-camera.mjs'
 
+const accessRun=process.argv.includes('--access')
 const quick=process.argv.includes('--quick')
 const quickWidth=quick&&process.argv.includes('--1080p')?1920:1366
 const output=process.argv.find(s=>s.startsWith('--output='))?.slice(9)
@@ -21,6 +23,20 @@ const power=()=>process.platform!=='win32'?'unknown':execFileSync('powershell.ex
 // Seconds, x, z, heading, pitch, segment name. Pass every corner exactly
 // even when a long frame spans several path segments. Each path closes.
 const routes={
+  ramp:{level:1,outside:true,y:-1/3,points:[
+    [0,69,8.83,Math.PI/2,-.18,'street'],[7,43,8.83,Math.PI/2,-.13,'down'],
+    [8,43,8.83,Math.PI,-.08,'turn'],[11,43,18.9,Math.PI+.2,-.1,'parking'],
+    [13,43,18.9,0,-.08,'turn'],[16,43,8.83,0,-.08,'parking'],
+    [17,43,8.83,-Math.PI/2,.12,'turn'],[24,69,8.83,-Math.PI/2,.12,'up']
+  ]},
+  roof:{level:6,outside:false,points:[
+    [0,8.55,19.65,0,.14,'start'],[3.1,8.55,9.6,-.65,.14,'up'],
+    [4.1,10.72,9.6,-2.36,.14,'landing up'],[7.2,10.72,19.65,-2.8,.07,'upper'],
+    [8.1,10.72,21.5,-1.57,-.1,'roof'],[11.1,20,21.5,-1.57,-.1,'walk'],
+    [13.1,20,21.5,1.57,-.1,'turn'],[16.1,10.72,21.5,1.57,-.1,'walk'],
+    [17,10.72,19.65,0,-.11,'core'],[20.1,10.72,9.6,-.65,-.31,'down'],
+    [21.1,8.55,9.6,-2.36,-.31,'landing down'],[24.2,8.55,19.65,-2.86,-.19,'lower']
+  ]},
   arrival:{level:1,outside:true,points:[
     [0,72.62745,22.6,3.18,.29,'street'],[2,73.97745,22.6,3.18,.29,'tree'],
     [4,73.97745,22.6,1.57,-.018,'turn'],[8,61,22.6,1.05,-.09,'planting'],
@@ -151,7 +167,7 @@ function benchmark(){
       if(mode!=='measure')install()
       performance.mark('walk-start')
       origin=now()
-      Object.assign(pos,{i:path.level,outside:path.outside,flight:null,x:start[1],z:start[2],y:path.y||0})
+      Object.assign(pos,{roof:false,i:path.level,outside:path.outside,flight:null,x:start[1],z:start[2],y:path.y||0})
       do{
         const begin=now(),t=Math.min(seconds*repeat,(begin-origin)*.001)
         while(index<points.length&&points[index][0]+period*lap+1e-8<t*period/seconds){
@@ -171,7 +187,7 @@ function benchmark(){
         previous=pos.i
         const update=now()
         renderer.info.reset()
-        row={ms:begin-origin,interval:last?begin-last:null,at:b[5],x:pos.x,z:pos.z,i:pos.i,
+        row={ms:begin-origin,interval:last?begin-last:null,at:b[5],x:pos.x,z:pos.z,i:pos.i,roof:!!pos.roof,flight:!!pos.flight,
           side:pos.outside?'outside':pos.flight?'stairs':atRoom(pos.i,pos.x,pos.z)?.key||'hall',
           update:update-begin}
         if(mode!=='measure'){row.count={};row.gpu={}}
@@ -289,12 +305,25 @@ try{
         assert.equal(check.visible,'visible')
       }
       assert.ok(rows.every(r=>r.calls>0&&r.triangles>0))
+      if(id==='roof')assert.ok(rows.some(r=>r.roof&&!r.flight))
+      if(id==='ramp')assert.ok(rows.some(r=>r.i===0))
       if(id==='office'){
         assert.ok(rows.some(r=>r.side==='3-0'))
         assert.ok(rows.filter(r=>r.rebuild).length>=2*(params.repeat||1))
       }
       if(id==='arrival')assert.ok(rows.some(r=>r.side!=='outside'))
       return run
+    }
+    if(accessRun){
+      for(const id of ['ramp','roof','arrival','office']){
+        const r=await record(id+'-1',id,{seconds:quick?9:routes[id].points.at(-1)[0]})
+        const frames=[...new Set(r.trace.present)]
+        const gaps=frames.slice(1).map((v,j)=>v-frames[j]).sort((a,b)=>a-b)
+        console.log(id,'presented FPS',Math.round(frames.length*1e4/r.trace.duration)/10,
+          'p95 ms',gaps[Math.floor(gaps.length*.95)],'worst ms',gaps.at(-1))
+      }
+      await page.close()
+      continue
     }
     const cold=await record('cold','arrival')
     for(const id of ['arrival','office']){

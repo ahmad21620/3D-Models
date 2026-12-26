@@ -1,3 +1,4 @@
+import {roofHeight,roofWalkable,ramp,rampHeight,rampLane,rampBarrier} from './access'
 import {streetHeight} from './streets'
 import {plots} from './model'
 import {plans,outline,world,local,rise} from './plans'
@@ -11,10 +12,13 @@ export {villagePosition}
 const clearance=.205,edge=clearance*scale
 const door=z=>Math.abs(z-entry.centre)<=entry.width/2-clearance
 export const outdoorSpawn=()=>({i:1,x:58,z:entry.centre,y:0,a:Math.PI/2,pitch:-.08,outside:true})
+export const garageSpawn=()=>({...outdoorSpawn(),x:69,z:ramp.z,y:elevation(69,ramp.z),pitch:-.19})
 const ground=outline(1)
 const homes=plots.slice(1)
 const pier=(x,z)=>x>=-35.7&&x<=-29.3&&z>=24.7&&z<=32-edge
 export function outdoorWalkable(x,z,trees=[]){
+ // Only the east end of the sunken lane opens onto the street.
+ if(rampBarrier(x,z)||x>ramp.foot-clearance&&x<ramp.head&&Math.abs(z-ramp.z)<ramp.half+clearance)return false
  // Use the smaller ground footprint, leaving the plaza under the cantilever open.
  if(!(x>=entry.x&&door(z))&&ground.every(([a,b],j)=>{
   const [u,v]=ground[(j+1)%ground.length]
@@ -35,12 +39,24 @@ export function outdoorWalkable(x,z,trees=[]){
 }
 function elevation(x,z){
  const [X,Z]=villagePosition(x,z)
+ // A stride rolls over the east kerb instead of applying two vertical
+ // jumps at the pavement boundaries. Keep the actual grade at both ends.
+ if(Math.abs(Z+10)<14&&X>=apron.east-.28&&X<=20.79){
+   const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
+   return floorHeight(.27-.089*smooth((X-apron.east+.28)/.56)-.081*smooth((X-20.5+.28)/.56))
+ }
  if(X>apron.west&&X<apron.east&&Math.abs(Z+10)<14)return 0
  const yard=homes.some(([u,v])=>Math.abs(X-u)<11.5&&Math.abs(Z-v)<8.5)
  const height=pier(X,Z)?-.065:yard?.22:streetHeight(X,Z)
  return floorHeight(height)
 }
 function moveGround(p,x,z,book){
+ // Crossing the head of the lane changes level at exactly the same
+ // world-space eye height, even when the walker backs up across it.
+ if(p.outside&&p.x>=ramp.head&&x<ramp.head&&rampLane(x,z)){
+   p.i=0;p.outside=false;p.x=x;p.z=z;p.y=rampHeight(x)
+   return
+ }
  // Crossing the east plane is the only way to switch sides. Walking around
  // the north, south or west face must never teleport the player indoors.
  let outside=!!p.outside
@@ -50,9 +66,23 @@ function moveGround(p,x,z,book){
  }else if(!walkable(1,x,z,book))return
  p.x=x;p.z=z;p.outside=outside;p.y=outside?elevation(x,z):0
 }
+function moveParking(p,x,z,book){
+ if(x>=ramp.head&&rampLane(p.x,p.z)&&p.x<ramp.head){
+   if(!outdoorWalkable(x,z,p.trees))return
+   p.i=1;p.outside=true;p.y=0
+ }else{
+   if(!walkable(0,x,z,book))return
+   p.y=rampLane(x,z)?rampHeight(x):0
+ }
+ p.x=x;p.z=z
+}
 export const atRoom=(i,x,z)=>plans[i].find(q=>{const [u,v]=local(q,x,z);return Math.abs(u)<=q.w/2&&Math.abs(v)<=q.d/2})
 export function walkable(i,x,z,book){
  const R=clearance
+ if(!i){
+   if(rampBarrier(x,z,R))return false
+   if(x>ramp.foot&&x<ramp.head+R&&Math.abs(z-ramp.z)<ramp.half+R)return rampLane(x,z,R)
+ }
  if(i===1&&x>=entry.x-R&&x<entry.x&&door(z))return true
  const points=outline(i)
  for(let j=0;j<points.length;j++){
@@ -62,7 +92,7 @@ export function walkable(i,x,z,book){
  for(const cx of cores){
  if(z>7.93&&z<18.17&&Math.abs(x-cx)<2.68){
  if(z<8.5||Math.abs(x-cx)>2.04||z>10.9&&Math.abs(x-cx)<.25)return false
- if(z>10.9&&(i===6&&x<cx||i===0&&x>cx))return false
+ if(z>10.9&&(i===0&&x>cx))return false
  }
  }
  for(const q of plans[i]){
@@ -94,9 +124,9 @@ export function spawn(i,area,book){
  if(walkable(i,x,z,book))return {i,x,z,a:q.a,pitch:-.13}
  }
  }
- return {i,x:8.55,z:19.65,a:0,pitch:-.1}
+ return {i,x:8.55,z:19.65,a:i===0?-2.25:0,pitch:-.1}
 }
-export const halfStair=(base)=>((rise[base+1]??rise[base]+3.75)-rise[base])/2
+export const halfStair=(base)=>((rise[base+1]??rise[base]+roofHeight)-rise[base])/2
 export const stride=(z)=>clamp((stair.front-z)/(stair.front-stair.landing),0,1)
 export function step(p,dx,dz,book){
  const {i}=p
@@ -108,15 +138,24 @@ export function step(p,dx,dz,book){
  const half=halfStair(base),u=stride(p.z)
  p.y=(base===i?0:-half*2)+(p.x<cx?u:2-u)*half
  if(p.z>=18.18){
- p.i=base+(p.x>cx?1:0);p.flight=null;p.y=0
+ const dest=base+(p.x>cx?1:0)
+ p.i=Math.min(dest,6);p.flight=null;p.roof=dest===7;p.y=p.roof?roofHeight:0
  }
  return
  }
- if(i===1){
+ if(p.roof){
+   const valid=(x,z)=>roofWalkable(x,z)&&cores.every(cx=>
+     Math.abs(x-cx)>=2.79||z<7.7||z>=18.38||x>cx+.24&&x<cx+2.01&&z>17.7)
+   if(valid(p.x+dx,p.z))p.x+=dx
+   if(valid(p.x,p.z+dz))p.z+=dz
+   for(const cx of cores)if(p.x>cx+.24&&p.x<cx+2.01&&p.z>=17.7&&p.z<18.1)p.flight={cx,base:6}
+   return
+ }
+ if(i<=1){
   const n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/.1))
   for(let k=0;k<n;k++){
-   if(dx)moveGround(p,p.x+dx/n,p.z,book)
-   if(dz)moveGround(p,p.x,p.z+dz/n,book)
+   if(dx)(p.i===1?moveGround:moveParking)(p,p.x+dx/n,p.z,book)
+   if(dz)(p.i===1?moveGround:moveParking)(p,p.x,p.z+dz/n,book)
   }
   if(p.outside)return
  }else{
@@ -125,6 +164,6 @@ export function step(p,dx,dz,book){
  }
  for(const cx of cores)if(Math.abs(p.x-cx)<2.1&&p.z>=8.3&&p.z<18.1){
  const base=p.x<cx?i:i-1
- if(base>=0&&base<6)p.flight={cx,base}
+ if(base>=0&&base<=6)p.flight={cx,base}
  }
 }

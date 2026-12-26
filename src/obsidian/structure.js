@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {terrace} from './roof'
 import {portico} from './portico'
 import {kit,slab} from './model'
 import {outline,rise,plans} from './plans'
@@ -10,7 +11,7 @@ import {presets} from './project'
 // Reuse the footprint and room placements on every storey. The active
 // level supplies its own floor, walls and furniture. The other storeys
 // remain in the scene when seen from the grounds or through the windows.
-export function structure(level,book,archive=false,reuse=false){
+export function structure(level,book,archive=false,reuse=false,time=1){
  const shell=new T.Group()
  for(let i=level===0?0:1;i<(level===0?1:rise.length);i++){
    if(archive&&i!==level)continue
@@ -34,7 +35,7 @@ export function structure(level,book,archive=false,reuse=false){
        part.add(interior)
      }
    }
-   if(top)slab(part,points,3.29,.34,'#79736d')
+   if(top)terrace(part,archive,time)
    outerWalls(k,i)
    if(i===1){
      portico(part,kit,entry.x,entry.centre)

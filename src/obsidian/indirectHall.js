@@ -1,5 +1,6 @@
 import {ShaderChunk} from 'three'
 import {rise} from './plans'
+import {ramp,roofHeight} from './access'
 import {hours} from './solar'
 
 // Analytical fields around the tread lights, landing recesses and lift banks.
@@ -12,11 +13,11 @@ export function indirectHall(root,level,time){
    const m=mesh.material
    if(!m?.isMeshStandardMaterial)return
    const prior=m.onBeforeCompile,key=m.customProgramCacheKey()
-   m.customProgramCacheKey=()=>key+'-concourse'+(level===1?'-entry':'')
+   m.customProgramCacheKey=()=>key+'-concourse'+(level===1?'-entry':level===0?'-parking':'')
    m.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
-     s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||3.75]}
-     s.uniforms.hallDay={value:level===0?0:hours[time].level/hours[1].level}
+     s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||roofHeight]}
+     s.uniforms.hallDay={value:hours[time].level/hours[1].level}
      s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`
        #include <project_vertex>
        #ifdef USE_INSTANCING
@@ -53,6 +54,16 @@ export function indirectHall(root,level,time){
          tint+=vec3(.66,.53,.38)*exp(-abs(a-2.72)*2.1-.79*lift*lift);
          tint+=vec3(.24,.27,.29)*exp(-abs(z-15.35)*.48);`:``}
        }
+       ${level===0?`
+       // Soft pools under the suspended work lights and daylight at the ramp.
+       if(a>2.32 || z<8.1 || z>18.02){
+         float lane=min(abs(z-18.86),abs(z-7.05));
+         float spot=length(vec2(mod(site.x+.1,3.17)-1.585,lane));
+         float drive=length(vec2(max(${ramp.foot}-site.x,0.),z-${ramp.z}));
+         tint=vec3(.195,.215,.226)+vec3(.34,.38,.4)*exp(-spot*.82);
+         tint+=vec3(.43,.5,.56)*hallDay*exp(-drive*.38);
+         tint+=vec3(.38,.25,.12)*exp(-abs(z-18.1)-a*.27);
+       }`:``}
        outgoingLight=outgoingLight*.78+diffuseColor.rgb*tint;
        #include <opaque_fragment>`)
    }

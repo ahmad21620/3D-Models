@@ -25,11 +25,11 @@ export function concourse(g,k,i){
  if(i===1)arrival(g,k)
  const bronze=steel('#bb8956'),walnut=veneer('#5c3b28'),edge=powder('#292a2a')
  for(let x=1.5;x<69;x+=3)for(let z=1.5;z<47;z+=3){
-   if(!clear(i,x,z))continue
+   if(i===0||!clear(i,x,z))continue
    b(concrete('#c5ad8f'),x,3.239,z,2.994,.038,2.994)
    for(const side of [-1,1]){
-     b(edge,x+side*1.436,3.173,z,.116,.099,2.99)
-     b(edge,x,3.173,z+side*1.435,2.76,.099,.12)
+     b(edge,x+side*1.433,3.166,z,.116,.099,2.979)
+     b(edge,x,3.166,z+side*1.431,2.75,.099,.12)
      b(bronze,x+side*1.382,3.166,z,.015,.037,2.75)
      b('!#ffdfaa',x,3.169,z+side*1.359,2.72,.026,.034)
    }
@@ -39,7 +39,7 @@ export function concourse(g,k,i){
  }
  for(const cx of cores){
    // Continuous portal returns and flush threshold strips.
-   b(walnut,cx,3.079,18.022,5.02,.332,.238)
+   b(walnut,cx,3.079,18.022,5.046,.332,.238)
    b('!#ffdfa9',cx,2.902,18.069,4.59,.02,.109)
    for(const side of [-1,1]){
      const x=cx+side*2.424

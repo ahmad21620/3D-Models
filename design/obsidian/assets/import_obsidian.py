@@ -20,7 +20,7 @@ heights = [round(o.matrix_world.translation.z, 3) for o in floors]
 print(roles, heights, flush=True)
 assert heights == [-3.6, 0, 4.5, 7.8, 11.55, 15.3, 19.05]
 assert roles['area'] == 126 and roles['item'] == 1381 and roles['fixture'] == 253
-assert roles['stair'] == 12
+assert roles['stair'] == 14
 
 def collection(parent, name):
     col = bpy.data.collections.new(name)

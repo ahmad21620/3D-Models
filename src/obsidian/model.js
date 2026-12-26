@@ -2,7 +2,8 @@ import {conferenceShape,isVessel} from './conference'
 import {chairBatch} from './models'
 import {workstationScreen,glassware} from './instruments'
 import {leafBlade} from './leafBlade'
-import {apron,origin,site as towerSite,datum,scale as villageScale} from './site'
+import {ramp,beds,lounges,plantRoom} from './access'
+import {apron,origin,site as towerSite,datum,scale as villageScale,villagePosition} from './site'
 import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
 export {footprint}
@@ -173,10 +174,23 @@ export function envelope(i,focus=false,model=false){
  }
  }
  if(i===6){
- box('#50514a',4.4+0,4.7,10,6,2.2,12)
- box('#766e5b',27,4.7,10,17,2,7)
- for(let j=0;j<14;j++)box('#283d49',15+j*2.7,3.96,4,2.5,.3,4,0,.11)
- for(let j=0;j<21;j++)box('#68704a',7+j*1.55,3.96,40-j*.73,1.9,.75,1.4,.44)
+ // Use the same layout for the survey model and water reflections.
+ for(const x of [9.7,39.4]){
+   box('#a97b54',x,5.32,13.13,5.02,3.22,10.18)
+   box('#353a37',x,6.97,13.2,5.4,.15,10.91)
+ }
+ for(const i of [0,2]){
+   const [x,z]=lounges[i]
+   for(const a of [-1,1])for(const s of [-1,1])box('#343937',x+a*3.8,5.19,z+s*2.6,.15,2.96,.15)
+   for(let j=-9;j<=9;j++)box('#a6744b',x+j*.41,6.86,z,.23,.22,5.82)
+ }
+ beds.forEach(([x,z,w,d],i)=>{
+   box('#ac9c87',x,4.04,z,w,.66,d)
+   box('#717a48',x,4.55,z,w-.19,.43,d-.19)
+   const u=x+w*(i%2?.23:-.23)
+   box('#725038',u,5.18,z,.14,1.66,.14)
+   box('#4f653d',u,6.15,z,2.1,.84,1.6)
+ })
  }
  finish();r.userData.level=i;return r
 }
@@ -198,14 +212,30 @@ export function tower(inVillage=false){
   const depth=inVillage?(x>42?(64-x)*27/22:47-x*20/42):46-x*33/69
   roof.box('#a69c89',x,3.722,depth/2,.055,.028,depth)
  }
- for(let x of [37,42,47]){
-  roof.box('#a19e92',x,4.5,10,4.5,1.56,6)
-  for(let z of [8.6,11.4]){
-   roof.cyl('#313537',x,5.31,z,2.4,.16,2.4)
-   for(let j=-4;j<=4;j++)roof.box('#908b7e',x+j*.25,5.41,z,.074,.07,2.3)
-  }
+ const [X,Z,W,D]=plantRoom
+ roof.box('#5e6057',X,4.85,Z,W,2.28,D)
+ for(const x of [X-3.55,X,X+3.55]){
+   roof.cyl('#313537',x,6.05,Z,2.35,.17,2.35)
+   for(let j=-5;j<=5;j++)roof.box('#908b7e',x+j*.19,6.15,Z,.055,.04,2.29)
  }
  roof.finish()
+ if(inVillage){
+   // Survey and reflection geometry shares the street cut and ramp grade.
+   const k=kit(base),{head,foot,z,half,drop,wall}=ramp
+   const x=(head+foot)*.5-origin[0],Z=z-origin[1],run=head-foot
+   k.box('#84817a',x,-drop*.5-.08,Z,Math.hypot(run,drop),.16,half*2,0,0,Math.atan2(drop,run))
+   k.box('#353737',foot-origin[0],-drop*.5,Z,.18,drop,half*2)
+   for(const side of [-1,1]){
+     const v=Z+side*(half+wall*.5)
+     k.box('#968d80',x,.09-drop*.5,v,run,drop+.18,wall)
+     k.box('#363b39',x,.89,v,run,.09,.08)
+     for(let j=0;j<=12;j++)k.box('#363b39',x+run*(j/12-.5),.52,v,.054,.74,.054)
+     k.box('#343b3c',head-origin[0],1.22,v,.2,2.44,.2)
+     k.box('!#ffdf97',head-origin[0]+.16,2.35,v-side*.24,.03,.35,.28)
+   }
+   k.box('#353937',head-origin[0],2.375,Z,.29,.72,2*half+.45)
+   k.finish()
+ }
  return base
 }
 export const plots=[towerSite,[-33,12],[2,24],[37,-3]]
@@ -215,13 +245,33 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  // Opaque foundation courses are behind the entire island. Draw them
  // after the roads and turf, so covered fragments fail early depth.
  const base=new T.Group(),foundation=kit(base)
- foundation.box('#918270',0,-2.52,0,108,3.32,76)
+ // Clear the earth below the driveway too. A cut only in the paving
+ // leaves the meadow, soil and foundation across the descending route.
+ // Terminate paving inside the walls, never flush with their inner
+ // faces. The street and ramp use different world scales and depth passes.
+ const cut=ramp.half+ramp.wall*.5
+ const [a,c]=villagePosition(ramp.lintel+.055,ramp.z-cut)
+ const [b,d]=villagePosition(ramp.head,ramp.z+cut)
+ function around(put,x0,x1,z0,z1,[left,right,back,front]=[a,b,c,d]){
+   const part=(x,u,z,v)=>put((x+u)/2,(z+v)/2,u-x,v-z)
+   part(x0,x1,z0,back);part(x0,x1,front,z1)
+   part(x0,left,back,front);part(right,x1,back,front)
+ }
+ const holes=[]
+ {
+   // Extend the excavation under the entire hardstand so that a ray
+   // from inside parking never crosses a solid terrain side face.
+   const pit=[apron.west+.08,apron.east-.08,-23.9,3.9]
+   const [l,h,u,v]=pit
+   holes.push(new T.Path([new T.Vector2(l,-u),new T.Vector2(h,-u),new T.Vector2(h,-v),new T.Vector2(l,-v)]))
+   around((x,z,w,h)=>foundation.box('#918270',x,-2.52,z,w,3.32,h),-54,54,-38,38,pit)
+ }
  foundation.box('#6e6154',0,-3.84,0,108.06,.21,76.06)
  foundation.finish()
  for(const m of base.children){m.renderOrder=6;m.userData.skipMirror=true}
  r.add(base)
  const land=[[-54,-38],[54,-38],[54,38],[-16,38],[-16,25],[-48,25],[-48,-3],[-54,-3]]
- slab(r,land,-.86,.78,'#dfd0b1').renderOrder=5;slab(r,land,-.08,.08,grass).name='meadow'
+ slab(r,land,-.86,.78,'#dfd0b1',holes).renderOrder=5;slab(r,land,-.08,.08,grass,holes).name='meadow'
  const garden=landscape(r,env,batch)
  const pave='#ddd0b6'
  r.userData.lamps=[]
@@ -242,12 +292,16 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  cyl('#56534c',x,.36,z,.21,.76,.21)
  }
  plots.forEach(([x,z],i)=>{
- if(!i&&omitTower){box('#d8cbb1',(apron.west+apron.east)/2,(datum-.001*villageScale)/2,z,apron.east-apron.west,datum-.001*villageScale,28);return}
+ if(!i){
+   const h=datum-.001*villageScale
+   around((u,v,w,d)=>box('#d8cbb1',u,h-.046,v,w,.092,d),apron.west,apron.east,z-14,z+14)
+   if(omitTower)return
+ }
  const site=i?new T.Group():tower(true);sites.push(site);r.add(site);site.userData.site=i
  site.position.set(x,i?.26:datum,z)
  if(!i){
  portico(site,kit,8,4.6)
- site.scale.setScalar(villageScale);box('#d8cbb1',(apron.west+apron.east)/2,(datum-.001*villageScale)/2,z,apron.east-apron.west,datum-.001*villageScale,28);return}
+ site.scale.setScalar(villageScale);return}
  box(pave,x,.11,z,23,.22,17)
  const a=kit(site),wall=i===1?'#805237':i===2?'#be764e':'#f1e1ca'
  residence(a,site,i,wall,trim,dark)

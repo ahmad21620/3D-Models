@@ -269,13 +269,20 @@ export function object(k,o,lod=0,clearTop=false){
  else for(let j=-5;j<=5;j++)b(veneer('#814f33'),j*.148,.4,.25,.015,.71,.023)
  }
 }
-export function fixture(k,l){
+export function fixture(k,l,garage=false){
  const {x,z,y,p}=l,Y=p===5?y+.23:y,C=l.on&&l.b?(l.k<3200?'!#ffdfaa':l.k>5000?'!#cee6ff':'!#fff6df'):'#878581'
  const b=(...args)=>k.put('b',...args,0,0,0,l.id)
  const c=(X,H,Z,d,h,color)=>k.put('c',color,X,H,Z,d,h,d,0,0,0,l.id)
  const lens=(d,h)=>k.put('s',C,x,Y,z,d,h,d,0,0,0,l.id)
  const trim=(diam,height,tube,color=gold)=>k.put('t',color,x,height,z,diam,diam,tube,0,PI/2,0,l.id)
  const shade=(diam,height,H,color)=>k.put('f',color,x,height,z,diam,H,diam,0,0,0,l.id)
+ if(garage&&p===1){
+   for(const s of [-1,1])c(x+s*.51,(3.22+Y)/2,z,.017,3.22-Y,ink)
+   b(ink,x,Y+.063,z,1.39,.116,.24)
+   b(steel('#a7aeab'),x,Y,z,1.43,.04,.258)
+   for(const s of [-1,1])b(C,x,Y-.034,z+s*.056,1.28,.032,.064)
+   return
+ }
  if(p<3){c(x,3.206,z,.158,.054,ink);c(x,3.17,z,.056,.025,gold);c(x,(3.25+Y)/2,z,.018,3.25-Y,ink);c(x,Y+.115,z,.091,.206,gold)
  trim(.153,3.18,.065)
  c(x,Y+.221,z,.049,.048,ink)
