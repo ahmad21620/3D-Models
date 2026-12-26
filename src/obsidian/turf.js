@@ -130,8 +130,12 @@ export function meadowMaterial(env){
     vec2 groundLight=texture2D(cover,district).rg;
     float canopy=groundLight.r;
     vec3 scatter=texture2D(grain,p*.057).rgb;
-    float soil=clamp(channel.r+.16*(scatter.b-.5),0.,1.);
-    float duff=max(channel.g,.38*canopy*smoothstep(.2,.72,scatter.g))*(1.-soil);
+    // Use the measured root footprint to reveal broken pockets of
+    // exposed soil, with a litter fringe where the canopy shelters it.
+    float ao=texture2D(rootAO,district).r;
+    float pocket=(1.-smoothstep(.41,.9,ao+.18*(scatter.b-.5)))*canopy;
+    float soil=max(pocket,clamp(channel.r+.16*(scatter.b-.5),0.,1.));
+    float duff=max(channel.g,.55*canopy*smoothstep(.2,.72,scatter.g))*(1.-soil);
     vec3 a=vec3(p/1.02,0.);
     vec3 b=vec3(mat2(.8,-.6,.6,.8)*p/1.02,1.);
     vec3 c=vec3(p.y,-p.x,2.);
@@ -141,7 +145,6 @@ export function meadowMaterial(env){
     vec3 debris=texture(sward,c).rgb*.79;
     vec3 surface=lawn*(1.-soil-duff)+loam*soil+debris*duff;
     vec3 small=mix(texture(relief,a).rgb,texture(relief,b).rgb,soil);
-    float ao=texture2D(rootAO,district).r;
     float shadow=(1.-.21*channel.b)*(1.-.32*canopy)*(.28+.72*ao);
     diffuseColor.rgb=surface*shadow*(.69+.45*scatter.r+.21*scatter.g);
    `).replace('#include <roughnessmap_fragment>',`

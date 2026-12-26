@@ -130,8 +130,13 @@ const project=`
  #if defined(USE_INSTANCING) && !defined(SLOT_FINISH)
    dims=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
    axes*=mat3(instanceMatrix);
-   surfaceID=finishIndex;
-   phase=fract(float(gl_InstanceID)*.618034);
+   #ifdef KEEP_GRAIN
+     surfaceID=mod(finishIndex,16.);
+     phase=fract(floor(finishIndex/16.)*.618034);
+   #else
+     surfaceID=finishIndex;
+     phase=fract(float(gl_InstanceID)*.618034);
+   #endif
  #else
    surfaceID=plainFinish;
    #ifdef USE_INSTANCING
@@ -186,8 +191,11 @@ const color=`
       // the broader walnut figure. Preserve the editable stain colour.
       vec3 wood=texture(relief,vec3(finishUV.xy*1.2,1.)).rgb-.5;
       diffuseColor.rgb*=vec3(.91,.935,.96)*(1.+1.47*wood.r);
-      slope=slope*.61+.94*wood.gb;
-      finishRough=clamp(.325+.58*(finishRough-.4)-.29*wood.r,.18,.55);
+      // The clear coat preserves the broad grain but fills deep pores.
+      // Keep micro-normal variation stronger across the grain than along it.
+      slope=(slope*.52+.77*wood.gb)*vec2(.94,.58);
+      float pore=.5-grain.g;
+      finishRough=clamp(.336+.62*(finishRough-.4)-.36*wood.r+.105*pore,.22,.57);
    }
    if(kind==6.){
       vec3 grit=texture(relief,vec3(finishUV.xy*1.04,2.)).rgb-.5;
@@ -200,10 +208,13 @@ const color=`
       vec2 rim=rugHalf-abs(coord);
       float inset=min(rim.x,rim.y);
       vec2 edgeUV=vec2(rim.x<rim.y?coord.y:coord.x,inset)/.021;
-      vec3 thread=texture2D(stitch,edgeUV).rgb;
+      vec2 threadDx=dFdx(edgeUV),threadDy=dFdy(edgeUV);
+      if(inset<.021){
+      vec3 thread=textureGrad(stitch,edgeUV,threadDx,threadDy).rgb;
       float amount=1.-smoothstep(.017,.021,inset);
       diffuseColor.rgb*=mix(1.,thread.r*1.35,amount);
       slope+=amount*(thread.gb-.5);
+      }
    }
    if(kind==6.&&finishUV.w>.9){
       vec2 p=finishUV.xy*2.08/vec2(1.2,.6);
@@ -296,7 +307,11 @@ export function texture(root){
    // A blade batch always uses its lamina UV, never box projection,
    // textile edges or the scanned finish arrays. Specialize at link time.
    const blades=o.isInstancedMesh&&o.userData.finishes?.length&&o.userData.finishes.every(id=>id===9)
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v5-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   // Immutable, single-finish Walk surfaces such as the two large
+   // structural skins can drop every unrelated material branch.
+   const fixed=m.userData.finishID
+   const staticKind=fixed===0||fixed===6?fixed:null
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v6-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
      s.uniforms.relief=relief
@@ -312,7 +327,7 @@ export function texture(root){
      `:project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
      s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',
-       blades?color.replace('float kind=surfaceID;','const float kind=9.;'):color)
+       blades||staticKind!==null?color.replace('float kind=surfaceID;','const float kind='+(blades?9:staticKind)+'.;'):color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')
        .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=finishMetal;')
        .replace('#include <normal_fragment_maps>',bump)

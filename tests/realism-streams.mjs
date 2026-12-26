@@ -67,3 +67,40 @@ for(const x of cores){
 }
 console.log('Slabs, ramp clearance and both roof landing apertures passed')
 console.log('Stable instance order, four slot reuse, empty, partial and full views passed')
+
+// Grain phase, material and transform must continue to refer to the same
+// original piece when a view removes the first several groups of furniture.
+for(const indoor of [false,true]){
+  const group=new T.Group()
+  if(!indoor)group.name='Roof terrace'
+  const n=296
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),n)
+  const ids=Uint8Array.from({length:n},(_,i)=>i%11)
+  mesh.geometry.setAttribute('finishIndex',new T.InstancedBufferAttribute(ids,1))
+  for(let i=0;i<n;i++){
+    mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(i,0,0))
+    mesh.setColorAt(i,new T.Color(i/n,.3,.2))
+  }
+  group.add(mesh)
+  group.updateMatrixWorld(true)
+  const select=spatialBatches(group,false,indoor)
+  const streams=new Set()
+  for(const x of [241,32,104,-55,211,89,0,54,143]){
+    projection.makeOrthographic(x-1,x+1,1,-1,-1,1)
+    select(projection)
+    const tag=mesh.geometry.attributes.finishIndex
+    streams.add(tag)
+    assert.equal(x<0,mesh.count===0)
+    assert(mesh.count<n)
+    for(let i=0;i<mesh.count;i++){
+      const index=mesh.instanceMatrix.array[i*16+12]
+      assert.equal(tag.getX(i),index*16+ids[index])
+      assert.equal(mesh.instanceColor.getX(i),Math.fround(index/n))
+    }
+  }
+  assert.equal(streams.size,4)
+  select(null,true)
+  assert.equal(mesh.count,n)
+  for(let i=0;i<n;i++)assert.equal(mesh.geometry.attributes.finishIndex.getX(i),16*i+ids[i])
+}
+console.log('Indoor and rooftop finishes retain their original grain after compaction')

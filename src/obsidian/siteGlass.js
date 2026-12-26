@@ -42,14 +42,23 @@ export function siteGlass(env,site,x,z){
       vec3 t=(halfSize-h*sign(ray))/max(abs(ray),vec3(.00001));
       vec3 local=h+ray*min(t.x,min(t.y,t.z));
       vec4 capture=textureCube(probe,local);
-      vec3 sky=skyRadiance(ray);
+      // The outside of a sealed unit returns light from multiple interfaces.
       float gain=light*(1.-cloud*.42);
       float c=1.-clamp(abs(cosine),0.,1.);
       float grazing=c*c*c*c*c;
-      vec3 col=mix(vec3(.045,.087,.105)*gain,sky,smoothstep(-.28,.19,ray.y));
       float exterior=step(0.,cosine*${site?'1.':'-1.'});
-      col=mix(col,capture.rgb*gain,weight*capture.a*exterior);
-      float opacity=mix(.026+.17*grazing,.138+.58*grazing,exterior);
+      float cover=weight*capture.a*exterior;
+      vec3 col=capture.rgb*gain;
+      {
+        vec3 horizon=mix(vec3(.045,.087,.105)*gain,skyRadiance(ray),smoothstep(-.28,.19,ray.y));
+        col=mix(horizon,col,cover);
+      }
+      float angle=.042+.958*grazing;
+      float pair=2.*angle/(1.+angle);
+      // The low-iron coating is neutral in transmission. Cool only
+      // the reflected field and keep the actual interior in view.
+      col*=mix(vec3(1.),vec3(.864,.966,1.055),exterior);
+      float opacity=mix(.018+.21*angle,.084+.81*pair,exterior);
       gl_FragColor=vec4(col,opacity);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

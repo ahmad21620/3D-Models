@@ -1,12 +1,22 @@
+import {planters,edging} from './planters'
 import {breakwater} from './limestone'
 import {streets} from './streets'
 import {swayWood} from './foliage'
-import {streetTree} from './models'
+import {streetTree,modelParts} from './models'
 import {leafyEdges} from './sprays'
 import * as T from 'three'
 
-// A small repeating relief pattern shared by every tapered branch.
+// Reuse the loaded maple scan on the other trunks. Keep a canvas fallback
+// for offline plans and the procedural district when GLB import fails.
 function branchMaterial(){
+ const scan=modelParts('field-maple')?.find(p=>p.material.name==='maple-bark')?.material
+ if(scan?.map&&scan.normalMap){
+   // The clone owns its disposal while sharing the image and sampler.
+   const mat=new T.MeshLambertMaterial({map:scan.map.clone(),normalMap:scan.normalMap,color:'#eee6dd'})
+   mat.normalScale.set(.66,.66)
+   mat.userData.treeBark=true
+   return mat
+ }
  const mat=new T.MeshLambertMaterial({color:'#b09e8a',emissive:'#1f1b18'})
  if(typeof document==='undefined')return mat
  const canvas=document.createElement('canvas')
@@ -238,6 +248,7 @@ export function landscape(root,env,kit){
  swayWood(timber,env)
  const woodland=new T.InstancedMesh(new T.CylinderGeometry(.56,1,1,8,1,true),timber,limbs.length)
  limbs.forEach((m,i)=>woodland.setMatrixAt(i,m))
+ woodland.userData.vegetation=true
  woodland.castShadow=woodland.receiveShadow=true
  root.add(woodland)
  limbs.length=0
@@ -294,34 +305,21 @@ export function landscape(root,env,kit){
  for(const z of [17.8,25.9,34.8])arch(24.99+.25*Math.cos(z),z,-1,0,5.5+rnd()*2.2)
  // Small asymmetric multi-stem olive trees alternate with flowering beds.
  // All planting stays inside the same collision volumes as its stone base.
+ planters(root,courtyard,env)
+ edging(root,courtyard,env)
  for(const [index,[x,z,r]] of courtyard.entries()){
   root.userData.trees.push([x,z,r])
-  const bronze=index<2?'#605047':'#ac947a'
-  // Set the tub off the paving on a recessed drainage foot with radial weeps.
-  cyl('#342d26',x,.305,z,r*1.68,.09,r*1.68)
-  cyl('#615347',x,.344,z,r*1.91,.023,r*1.91)
-  for(let n=0;n<12;n++){
-    const a=n*Math.PI/6
-    box('#292722',x+r*.976*Math.cos(a),.363,z+r*.976*Math.sin(a),.012,.013,.046,-a)
-  }
-  cyl(bronze,x,.485,z,r*1.94,.29,r*1.94)
-  cyl('#c6ab83',x,.637,z,r*2,.039,r*2)
-  cyl('#3b2c21',x,.665,z,r*1.85,.024,r*1.85)
-  for(let k=0;k<36;k++){
-   const a=k*Math.PI/18
-   box(index<2?'#987a5c':'#d5bb95',x+r*.967*Math.cos(a),.48,z+r*.967*Math.sin(a),.024,.265,.042,-a)
-  }
   for(let j=0;j<17;j++){
    const a=j*2.4,s=r*(.41+rnd()*.36),X=x+Math.cos(a)*s,Z=z+Math.sin(a)*s
    const h=.14+rnd()*.32
    tuft(pick(['#56764b','#798c59','#4b5c29','#89a070']),X,.72+h*.4,Z,.31,h,.28)
    if(j%3===0){
     const stalk=.31+rnd()*.23
-    limb(new T.Vector3(X,.66,Z),new T.Vector3(X+.04,.66+stalk,Z),.009)
+    limb(new T.Vector3(X,.588,Z),new T.Vector3(X+.04,.66+stalk,Z),.009)
     tuft(index%2?'#d8a09d':'#e6dbc5',X+.04,.66+stalk,Z,.14,.18,.13)
    }
   }
-  const base=new T.Vector3(x,.66,z)
+  const base=new T.Vector3(x,.586,z)
   const knot=new T.Vector3(x+.065,1.1,z-.025)
   limb(base,knot,.087)
   for(let j=0;j<5;j++){
@@ -360,6 +358,7 @@ export function landscape(root,env,kit){
  section.computeVertexNormals()
  const bark=new T.InstancedMesh(section,timber,limbs.length)
  limbs.forEach((m,i)=>bark.setMatrixAt(i,m))
+ bark.userData.vegetation=true
  bark.castShadow=bark.receiveShadow=true
  root.add(bark)
  return {tree,finish:canopy.finish}

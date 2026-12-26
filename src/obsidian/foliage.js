@@ -75,16 +75,16 @@ export function cutout(mesh,env){
 // Remap each mip at sampling time. These endpoints are calibrated against
 // a 4x linear supersample in tests/realism-coverage.mjs. Narrow the ramp
 // in the distance or the same MSAA samples drop out on successive layers.
-function coverage(shader,large){
+function coverage(shader,large,reed=false){
  shader.fragmentShader='uniform bool leafMSAA;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
    float alpha=diffuseColor.a;
    vec2 px=vMapUv*vec2(textureSize(map,0));
    vec2 dx=dFdx(px),dy=dFdy(px);
-   float lod=.5*log2(max(1.,max(dot(dx,dx),dot(dy,dy))));
+   float lod=.5*log2(max(1.,max(dot(dx,dx),dot(dy,dy))))-${large||reed?'0.':'1.'};
    float distant=smoothstep(4.,7.,lod);
    float cutoff=mix(${large?'.498':'.40'},${large?'.39':'.31'},distant);
    if(leafMSAA){
-     float halfWidth=mix(.25,.105,distant);
+     float halfWidth=mix(${large?'.25':'.207'},.105,distant);
      diffuseColor.a=clamp(.5+(alpha-cutoff)/(2.*halfWidth),0.,1.);
      if(diffuseColor.a<.08)discard;
    }else{
@@ -149,7 +149,8 @@ export function mapleMaterial(mat,env){
      float nl=max(0.,dot(N,ray));
      float through=max(0.,-dot(V,ray));
      float scatter=${shoot?'texelRoughness.r':'.865'};
-     vec3 transmitted=vec3(1.28,1.12,.65)*scatter*(.11+.53*back+through*through*.81);
+     float rim=1.-abs(dot(N,V));
+     vec3 transmitted=vec3(1.28,1.12,.65)*scatter*(.11+.58*back+through*through*(1.12+.62*rim*rim));
      float power=clamp(2./max(.012,roughnessFactor*roughnessFactor)-2.,2.,128.);
      vec3 H=normalize(V+ray);
      float spec=.005*(power+2.)*pow(max(0.,dot(N,H)),power);
@@ -166,7 +167,7 @@ export function sprayMaterial(mat,env,grass){
  mat.customProgramCacheKey=()=>grass?'reed':'sprig'
  mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,uniforms(env))
-   coverage(s,false)
+   coverage(s,false,grass)
    s.vertexShader=wind+shared+(grass?'':'attribute vec4 crown; attribute float thinning; uniform float crownFocal;\n')+s.vertexShader.replace('#include <project_vertex>',`
      vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
      ${grass?`
@@ -184,7 +185,7 @@ export function sprayMaterial(mat,env,grass){
      p=mix(origin,p,scale);
      vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(uv.x-.5)*.81;
      vec3 n=normalize(radial+vec3(.0,(uv.y-.32)*.85,.0));
-     float access=clamp(crown.w*(.40+.64*uv.y),.08,1.08);
+     float access=clamp(crown.w*(.34+.72*uv.y),.08,1.08);
      p+=gust(p,smoothstep(.11,1.,uv.y),0.);
      `}
      vec3 viewDir=normalize(cameraPosition-p);
@@ -192,11 +193,13 @@ export function sprayMaterial(mat,env,grass){
      float sunlit=dot(n,leafSun);
      float back=max(0.,-dot(viewDir,leafSun));
      float wrap=max(0.,.24+.76*sunlit);
-     float through=(.12+.85*back*back)*(.26+.74*abs(dot(face,leafSun)));
+     float rim=1.-abs(dot(viewDir,face));
+     float through=(.08+back*back*(.78+.54*rim))*(.26+.74*abs(dot(face,leafSun)));
      vec3 fill=mix(leafEarth,leafSky,.71+.29*n.y);
      float exposed=smoothstep(.18,.93,access);
+     float openness=mix(.61,1.,exposed);
      vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
-     vColor.rgb*=fill*daylight*(.42+.69*access)+leafBeam*access*(wrap+through*vec3(1.24,1.12,.68));
+     vColor.rgb*=fill*daylight*(.34+.78*access)+leafBeam*access*openness*(wrap+through*vec3(1.24,1.12,.68));
      // Suspend a neutral diffuse component in the thin leaves. Vegetation
      // retains its luminance in shade without pushing green into cyan.
      float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));
@@ -210,6 +213,23 @@ export function sprayMaterial(mat,env,grass){
 export function swayWood(mat,env){
  mat.onBeforeCompile=s=>{
    s.uniforms.windClock=env.time
+   if(mat.userData.treeBark){
+     // Radius and length vary independently. Wrap complete turns around
+     // the seam, lock the phase to the joint and retain metre-scale grain.
+     s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+       #include <uv_vertex>
+       vec2 size=vec2(6.283185*length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz)) / .51;
+       vec2 phase=fract(instanceMatrix[3].xz*vec2(2.37,4.73));
+       vMapUv=uv*vec2(max(1.,floor(.5+size.x)),max(.16,size.y))+phase;
+       vNormalMapUv=vMapUv;
+     `)
+     s.uniforms.leafSky=uniforms(env).leafSky
+     s.fragmentShader='uniform vec3 leafSky;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+       // Diffuse sky return inside the canopy retains the sampled ridges.
+       outgoingLight+=diffuseColor.rgb*leafSky*vec3(.62,.54,.48);
+       #include <opaque_fragment>
+     `)
+   }
    s.vertexShader=wind+s.vertexShader.replace('#include <project_vertex>',`
     vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
     vec4 mvPosition=modelViewMatrix*vec4(p+gust(p,0.,0.),1.);

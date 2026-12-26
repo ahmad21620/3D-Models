@@ -2,21 +2,33 @@ import * as T from 'three'
 import {behindSlab} from './slabVisibility.js'
 
 // Static, opaque batches only. Unchanged instance order keeps coplanar
-// tie-breaking stable. Never repack shaders that derive UVs from instance ID.
-// Each run is a contiguous slice, usually the parts of one piece of joinery.
-export function spatialBatches(group,site=false){
+// tie-breaking stable. Textured joinery retains the original instance ID
+// used by its material. Each run is a contiguous slice of the input.
+export function spatialBatches(group,site=false,indoor=false){
  const batches=[],beds=[]
  const m=new T.Matrix4(),tmp=new T.Box3()
  group.traverse(o=>{
    if(o.userData.bedBounds)beds.push(o)
    if(site&&!o.userData.siteBatch)return
    if(!o.isInstancedMesh||o.count<48||!o.instanceColor||!o.material.isMeshStandardMaterial||
-     o.material.transparent||o.geometry.attributes.finishIndex||o.name||o.material.userData.finishID!=null)return
+      o.material.transparent||o.name||o.material.userData.finishID!=null)return
+   // Leave small indoor batches alone. The extra upload can cost more
+   // than drawing every instance when the whole batch is under 3k triangles.
+   if(indoor&&o.count*(o.geometry.index?.count||o.geometry.attributes.position.count)<=9000)return
+   const finishes=o.geometry.attributes.finishIndex
+   if(finishes&&!indoor&&o.parent.name!=='Roof terrace')return
    const matrices=o.instanceMatrix,colors=o.instanceColor
+   // Carry the original instance number through compaction. The high
+   // bits select the grain origin, the low four bits are the finish.
+   let packed
+   if(finishes){
+     packed=Float32Array.from(finishes.array,(id,j)=>j*16+id)
+     o.material.defines={...o.material.defines,KEEP_GRAIN:1}
+   }
    if(!o.geometry.boundingBox)o.geometry.computeBoundingBox()
    if(!o.boundingSphere)o.computeBoundingSphere()
    const count=o.count,runs=[]
-   const size=o.geometry.index?.count>100?8:20
+   const size=indoor?4:o.geometry.index?.count>100?8:20
    for(let a=0;a<count;a+=size){
      const b=Math.min(count,a+size),bounds=new T.Box3()
      for(let i=a;i<b;i++){
@@ -37,9 +49,14 @@ export function spatialBatches(group,site=false){
      const key='batch'+o.id+'_'+i
      o.geometry.setAttribute(key+'Matrix',matrix)
      o.geometry.setAttribute(key+'Color',color)
-     slots.push({matrix,color})
+     const finish=packed&&new T.InstancedBufferAttribute(packed.slice(),1).setUsage(T.DynamicDrawUsage)
+     if(finish){
+       o.geometry.setAttribute(key+'Finish',finish)
+       if(!i)o.geometry.setAttribute('finishIndex',finish)
+     }
+     slots.push({matrix,color,finish})
    }
-   batches.push({o,base:o.parent.userData.slabBase,runs,slots,activeSlot:0,pose:matrices.array.slice(),tint:colors.array.slice()})
+   batches.push({o,packed,base:o.parent.userData.slabBase,runs,slots,activeSlot:0,pose:matrices.array.slice(),tint:colors.array.slice()})
  })
  const vp=new T.Matrix4(),f=new T.Frustum()
  return function update(projection,all=false,eye,level,closed=false){
@@ -64,14 +81,22 @@ export function spatialBatches(group,site=false){
      }
      if(!dirty)continue
      batch.activeSlot=(batch.activeSlot+1)%slots.length
-     const {matrix:m,color:c}=slots[batch.activeSlot]
+     const {matrix:m,color:c,finish}=slots[batch.activeSlot]
      o.instanceMatrix=m
      o.instanceColor=c
      let n=0
      for(const {a,b,active} of runs)if(active){
        m.array.set(pose.subarray(a*16,b*16),n*16)
        c.array.set(tint.subarray(a*3,b*3),n*3)
+       if(finish)finish.array.set(batch.packed.subarray(a,b),n)
        n+=b-a
+     }
+     if(finish){
+       o.geometry.setAttribute('finishIndex',finish)
+       if(n){
+         finish.clearUpdateRanges();finish.addUpdateRange(0,n)
+         finish.needsUpdate=true
+       }
      }
      o.count=n
      if(n){

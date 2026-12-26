@@ -4,8 +4,10 @@ import * as T from 'three'
 // Generate a branch silhouette once. The same cutout is shared by the tree crowns.
 export function sprite(grass,rand,family){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=256
+ const N=grass?256:512
+ canvas.width=canvas.height=N
  const ctx=canvas.getContext('2d')
+ ctx.scale(N/256,N/256)
  if(grass){
   for(let i=0;i<80;i++){
    const x=45+rand()*164,y=rand()*180
@@ -34,8 +36,19 @@ export function sprite(grass,rand,family){
    else if(family==='oak')width*=1.23
    ctx.beginPath()
    ctx.moveTo(0,0)
-   ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
-   ctx.bezierCurveTo(-width*.94,-length*.54,-width*.95,-length*.27,0,0)
+   if(family==='oak'){
+    // Rounded basal and terminal lobes, one asymmetric pair of sinuses.
+    ctx.moveTo(0,0)
+    for(const side of [1,-1]){
+     ctx.moveTo(0,0)
+     ctx.bezierCurveTo(width*side*.75,-length*.13,width*side*.97,-length*.36,width*side*.47,-length*.39)
+     ctx.bezierCurveTo(width*side*.96,-length*.52,width*side*.65,-length*.76,width*side*.31,-length*.69)
+     ctx.quadraticCurveTo(width*side*.39,-length*.96,0,-length)
+    }
+   }else{
+    ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
+    ctx.bezierCurveTo(-width*.94,-length*.54,-width*.95,-length*.27,0,0)
+   }
    ctx.fillStyle=tint
    ctx.fill()
    // The shaded half tapers back to the midrib. Preserve the cutout
@@ -44,8 +57,14 @@ export function sprite(grass,rand,family){
    ctx.beginPath()
    ctx.moveTo(0,0)
    ctx.bezierCurveTo(width*.8,-length*.2,width,-length*.5,0,-length)
-   ctx.fillStyle='rgba(65,70,56,.21)'
+   ctx.fillStyle='rgba(53,61,44,.3)'
    ctx.fill()
+   ctx.beginPath()
+   ctx.moveTo(0,0)
+   ctx.quadraticCurveTo(.12*width,-length*.45,0,-length*.91)
+   ctx.lineWidth=.48
+   ctx.strokeStyle='rgba(245,237,170,.60)'
+   ctx.stroke()
    ctx.restore()
   }
   const palette=['#d0d5c6','#b0baa0','#e3e3d3','#a0ac8d','#fcf8de','#c5c6a6']
@@ -74,11 +93,11 @@ export function sprite(grass,rand,family){
  }
  // Extend leaf colour through transparent texels. Otherwise bilinear
  // filtering and mip generation create dark ink-like outlines on the cards.
- const bytes=ctx.getImageData(0,0,256,256).data
+ const bytes=ctx.getImageData(0,0,N,N).data
  for(let i=0;i<bytes.length;i+=4)if(bytes[i+3]===0){
    bytes[i]=183;bytes[i+1]=188;bytes[i+2]=164
  }
- const map=new T.DataTexture(new Uint8Array(bytes.buffer),256,256)
+ const map=new T.DataTexture(new Uint8Array(bytes.buffer),N,N)
  map.flipY=true
  map.generateMipmaps=true
  map.minFilter=T.LinearMipmapLinearFilter
@@ -86,6 +105,34 @@ export function sprite(grass,rand,family){
  map.needsUpdate=true
  map.colorSpace=T.SRGBColorSpace
  return map
+}
+
+// Fit a six-sided envelope around all opaque texels. Leave a filtering
+// guard and retain a raised central vein to keep an edge-on silhouette.
+function foldedBranch(map){
+ const {data,width:n}=map.image
+ let top=0,bottom=n,left=n,right=0
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(data[(y*n+x)*4+3]){
+   top=Math.max(top,n-y)
+   bottom=Math.min(bottom,n-1-y)
+   left=Math.min(left,x)
+   right=Math.max(right,x+1)
+ }
+ const lo=Math.max(0,bottom/n-.025),hi=Math.min(1,top/n+.025)
+ const a=Math.max(0,left/n-.025),b=Math.min(1,right/n+.025)
+ const uv=[a,lo,b,lo,b,.5,b,hi,a,hi,a,.5,.5,.5]
+ const positions=[],faces=[]
+ for(let i=0;i<7;i++){
+   const x=uv[i*2]-.5,y=uv[i*2+1]-.5
+   positions.push(x*(1.-Math.abs(y)*.415),y,(.5-Math.abs(x))*.37-.09*Math.abs(y)+.4*x*y)
+   if(i<6)faces.push(i,(i+1)%6,6)
+ }
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.setIndex(faces)
+ geometry.computeVertexNormals()
+ return geometry
 }
 
 // Keep visible tree detail constant. Group nearby instances for Three's
@@ -113,15 +160,7 @@ export function leafyEdges(root,parts,env){
   sprayMaterial(mat,env,grass)
   // Bend the twig through shallow folds, so an oblique view never
   // collapses every leaf on a stem to a single edge.
-  const geometry=new T.PlaneGeometry(1,1,grass?1:2,grass?1:2)
-  if(!grass){
-   const p=geometry.attributes.position
-   // Cup at the midrib, twist along the stem, taper toward both ends.
-   for(let j=0;j<9;j++){
-     const x=p.getX(j),y=p.getY(j)
-     p.setXYZ(j,x*(1.-y*y*.83),y,(.5-Math.abs(x))*.37-.18*y*y+.4*x*y)
-   }
-  }
+  const geometry=grass?new T.PlaneGeometry(1,1):foldedBranch(mat.map)
   for(const cell of plantCells(instances,([x,,z])=>[x,z])){
   const count=cell.filter(r=>!r[6]).length
   const local=grass?geometry:geometry.clone()

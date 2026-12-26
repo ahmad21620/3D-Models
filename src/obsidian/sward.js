@@ -11,12 +11,11 @@ export function plantShape(kind){
    return positions.length/3-1
  }
  function pair(l,r,a,b){faces.push(l,r,a,r,b,a)}
- function stem(a,rows){
+ function stem(a,rows,edge){
    const X=Math.cos(a),Z=Math.sin(a)
-   let edge
    for(const [d,h,w,flex,tone] of rows){
      const left=vertex(d*X-w*Z,h,d*Z+w*X,0,h,flex,tone)
-     if(!w){faces.push(edge,edge+1,left);return}
+     if(!w){faces.push(edge,edge+1,left);return edge}
      vertex(d*X+w*Z,h,d*Z-w*X,1,h,flex,tone*.86)
      if(edge!=null)pair(edge,edge+1,left,left+1)
      edge=left
@@ -26,13 +25,16 @@ export function plantShape(kind){
    for(let j=0;j<8;j++){
      const a=j*2.39996,r=.081+.038*(j%4),h=.28+.101*j,s=.683-.076*j
      const w=.012+.006*(j%3)
-     stem(a,[[r,-.016,w,0,.33],[r+s*.27,h*.74,w*.86,.32,.94],[r+s,h,0,1,1.32]])
+     // The shorter, stiff basal blades taper directly. Match their
+     // projected area by carrying more width at the sheath.
+     if(j<4)stem(a,[[r,-.016,w*1.6,0,.47],[r+s,h,0,1,1.32]])
+     else stem(a,[[r,-.016,w,0,.33],[r+s*.27,h*.74,w*.86,.32,.94],[r+s,h,0,1,1.32]])
    }
  }else if(kind===1){
    for(let j=0;j<4;j++){
      const a=j*2.4,s=.15+.041*j,h=.68+.097*j
-     stem(a,[[.02,-.01,.006,0,.4],[s*.55,h*.7,.005,.48,.9],[s,h,0,1,1.1]])
-     for(const sign of [-1,1])stem(a,[[s*.55,h*.7,.006,.48,1],[s*.83+sign*.012,h*.86,.009,.78,1.28],[s+sign*.014,h,0,1,1.32]])
+     const joint=stem(a,[[.02,-.01,.006,0,.4],[s*.55,h*.7,.005,.48,.9],[s,h,0,1,1.1]])
+     for(const sign of [-1,1])stem(a,[[s*.83+sign*.012,h*.86,.009,.78,1.28],[s+sign*.014,h,0,1,1.32]],joint)
    }
  }else if(kind===2||kind===3){
    // Fold each leaf about its vein, taper the base and curl the tip.
@@ -45,6 +47,11 @@ export function plantShape(kind){
        const h=fallen?.046+.043*Math.sin(t*7):lift*(1.46*t+.31*Math.sin(t*4.3))
        const d=fallen?(t-.42)*len:t*len
        const bend=fallen?0:t*.18
+       if(t===1){
+         const tip=vertex(X*d,h,Z*d,.5,t,bend,1.1)
+         faces.push(prev,prev+1,tip,prev+1,prev+2,tip)
+         break
+       }
        const next=vertex(X*d+Z*w,h+w*.52,Z*d-X*w,0,t,bend,.79)
        vertex(X*d,h,Z*d,.5,t,bend,1.12)
        vertex(X*d-Z*w,h+w*.62,Z*d+X*w,1,t,bend,.93)
@@ -91,7 +98,7 @@ function material(env,stems,card){
       }
       vec3 p=vec3(record.x,0.,record.y)+vec3(offset.x,y,offset.y)*record.z;
       float flex=samplePoint.z;
-      p+=gust(p,flex,1.)*min(1.,record.z*5.);
+      if(flex>0.)p+=gust(p,flex,1.)*min(1.,record.z*5.);
       vec3 blade=mix(vec3(.052,.086,.029),vec3(.158,.194,.058),plant.x);
       if(species==2.)blade=mix(vec3(.027,.059,.013),vec3(.084,.153,.045),plant.x);
       if(plant.y>.5||species==1.)blade=vec3(.28,.183,.068)*(.66+plant.x*.7);
@@ -99,11 +106,13 @@ function material(env,stems,card){
       #ifdef CARD
         blade=mix(vec3(.06,.099,.042),vec3(.146,.172,.072),plant.x);
         if(plant.y>.5)blade=vec3(.225,.151,.078);
+        blade*=mix(vec3(.81,.93,1.12),vec3(1.13,1.,.79),fract(s*2.7+plant.x));
       #endif
       vec3 base=mix(rootAndSin.rgb,blade,smoothstep(.0,.56,samplePoint.y));
       if(species==0.)base*=.74+.63*fract(17.39*position.x+8.54*position.z+plant.x);
       float side=dot(offset,leafSun.xz);
       float access=(1.-plant.z*.61)*(.57+.76*plant.x);
+      access*=.73+.33*smoothstep(.0,.62,samplePoint.y);
       float back=max(0.,dot(normalize(p-cameraPosition),leafSun));
       float tip=smoothstep(.02,.84,samplePoint.y);
       vec3 light=mix(leafEarth,leafSky,.58+.36*tip)

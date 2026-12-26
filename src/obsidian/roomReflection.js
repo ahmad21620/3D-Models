@@ -15,6 +15,12 @@ export function plate(name,material){
 }
 export const roomRay=`
  uniform sampler2D captureRoom;
+ // Normal-incidence reflectance for soda-lime glass (IOR 1.51).
+ float dielectricReturn(float NoV){
+   float a=1.-clamp(abs(NoV),0.,1.);
+   float a2=a*a;
+   return .0413+.9587*a2*a2*a;
+ }
  vec3 interiorLight(vec3 p,vec3 r,vec3 origin,vec3 low,vec3 high,float lod){
    vec3 gap=mix(p-low,high-p,step(vec3(0.),r));
    vec3 hit=max(gap,vec3(.01))/max(abs(r),vec3(.0001));
@@ -42,13 +48,17 @@ export function stoneReturn(mesh,name,time){
        vec3 diagN=normal*mat3(viewMatrix);
        if(diagN.y>.91&&pt.y<.09){
          vec3 ray=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-         float fres=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+         float fres=dielectricReturn(dot(normal,normalize(vViewPosition)));
          vec3 anchor=${isEntry?'vec3(33.,1.62,22.6)':'vec3(25.,1.62,13.)'};
          vec3 side=${isEntry?'vec3(9.,1.62,4.6)':'vec3(9.3,1.62,4.4)'};
          vec2 edge=side.xz-abs(pt.xz-anchor.xz);
          float w=smoothstep(.02,1.25,min(edge.x,edge.y))*sheenGain;
-         vec3 light=interiorLight(pt,ray,anchor,anchor-side,anchor+side,1.9+finishRough*3.1);
-         outgoingLight+=w*(light+.91*light*light)*(.094+.46*fres*fres*fres);
+         if(w>0.){
+           float rough=finishRough*finishRough;
+           vec3 light=interiorLight(pt,ray,anchor,anchor-side,anchor+side,1.11+rough*7.7);
+           float weight=w*fres*(1.-rough)*.74;
+           outgoingLight=mix(outgoingLight,light*(1.36+light*.69),weight);
+         }
        }
      }
      #include <opaque_fragment>`)

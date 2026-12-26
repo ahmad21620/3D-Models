@@ -25,12 +25,16 @@ export function receptionGlass(local=false,time=1){
        varying vec3 viewRay;
        varying vec3 axis;
        void main(){
-         float f=1.-abs(dot(normalize(axis),normalize(viewRay)));
-         vec3 ray=reflect(-normalize(viewRay),normalize(axis))*mat3(viewMatrix);
+         vec3 dir=normalize(viewRay),n=normalize(axis);
+         float fres=dielectricReturn(dot(n,dir));
+         vec3 ray=reflect(-dir,n)*mat3(viewMatrix);
          vec3 p=cameraPosition-viewRay*mat3(viewMatrix);
          ${local?'ray=vec3(ray.z,ray.y,-ray.x);p=vec3(p.z+3.,p.y,16.-p.x);':''}
          vec3 office=interiorLight(p,ray,vec3(6.06,1.62,16.),vec3(0.),vec3(10.,3.24,21.88),1.08);
-         gl_FragColor=vec4(.029+office*returnGain,.129+.47*f*f*f*f*f);
+         // Front and back surfaces of a clear pane, including the
+         // repeated internal reflections between the two interfaces.
+         float reflectance=2.*fres/(1.+fres);
+         gl_FragColor=vec4(vec3(.016,.029,.031)+office*returnGain,reflectance);
          #include <colorspace_fragment>
        }`
    }))
@@ -82,16 +86,15 @@ export function cafeGlazing(time){
        float rust=decal(a+vec2(.202,-.081),vec2(.403,.499),.29);
        float graphic=max(copper,rust);
        vec3 viewDir=normalize(observer);
-       float f=1.-abs(viewDir.z);
+       float fres=dielectricReturn(viewDir.z);
        vec3 pos=vec3(p.x+4.,p.y,6.);
        vec3 ray=vec3(-viewDir.xy,viewDir.z);
        vec3 room=interiorLight(pos,ray,vec3(4.,1.62,6.),vec3(0.),vec3(8.,3.24,11.44),.92);
-       float edge=pow(f,5.);
-       float shine=dot(room,vec3(.24,.65,.11));
+       float reflectance=2.*fres/(1.+fres);
        vec3 dye=mix(vec3(.5,.152,.036),vec3(.292,.061,.021),rust);
        vec3 tint=mix(.034+room*1.14,dye+room*.144,graphic);
        gl_FragColor=vec4(mix(tint,vec3(.88,.812,.724),etch*.81)*exposure,
-         mix(.093+.43*edge+.17*shine,.93,graphic)+etch*(.51-.48*graphic));
+         mix(mix(reflectance,.93,graphic),.97,.64*etch));
        #include <colorspace_fragment>
      }`
  })

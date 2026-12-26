@@ -89,21 +89,23 @@ function planter(k,plants,x,z,w,d,n,sprays){
      plants.put('l',leaf(['#627343','#839051','#445c37'][j%3]),u,.68+h*.34,v,sprays ? .026 : .058,h,sprays ? .038 : .067,a,0,(rnd()-.5)*1.6)
    }
  }
+ // Stretch some olives towards the sun and keep others low and wind-shaped.
+ const breadth=.97+.22*Math.sin(2.4*n+.3),crownHeight=1.04-.18*Math.sin(n*2.4+.12)
  const u=x+w*(n%2?.23:-.23)
  for(let i=0;i<4;i++){
-   const a=i*2.39+n,dx=Math.cos(a),dz=-Math.sin(a),h=1.35+rnd()*.88
+   const a=i*2.39+n,dx=Math.cos(a),dz=-Math.sin(a),h=(1.35+rnd()*.88)*crownHeight
    cyl(bark('#69513a'),u+dx*.27,.66+h*.5,z+dz*.27,.074,Math.hypot(h,.54),.075,a,0,-Math.atan(.54/h))
    // Build irregular masses of foliage around each fork. Keep the same
    // instanced blade mesh for leaf clusters and the grass at the seat.
    for(let j=0;j<20;j++){
-     const dir=j*2.4,xx=Math.cos(dir),zz=-Math.sin(dir),v=.28+rnd()*.47
+     const dir=j*2.4+n*1.72,xx=Math.cos(dir),zz=-Math.sin(dir),v=(.28+rnd()*.47)*breadth
      const tilt=.38+1.6*rnd(),span=v*Math.sin(tilt),lift=v*Math.cos(tilt)
      cyl(bark('#625139'),u+dx*.54+xx*span*.5,.65+h+lift*.5,z+dz*.54+zz*span*.5,.022,v,.02,dir,0,-tilt)
      if(sprays){
        for(let l=0;l<4;l++){
          const t=.42+.17*l
          const angle=dir+(l%2?-.78:.78)*(.21+rnd())
-         const reach=.26+.38*rnd()
+         const reach=(.26+.38*rnd())*breadth
          sprays.branch(u+dx*.54+xx*span*t,.65+h+lift*t,z+dz*.54+zz*span*t,
            angle,tilt-.44+rnd()*.74,reach,.68+t*.59)
        }
@@ -162,6 +164,7 @@ function contact(deck){
 export function terrace(parent,archive,time){
  const g=new T.Group()
  g.name='Roof terrace'
+ g.userData.slabBase=rise[6]+roofHeight
  g.position.y=roofHeight
  parent.add(g)
  const k=kit(g,true),b=k.box,points=outline(6)

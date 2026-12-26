@@ -67,14 +67,22 @@ const frag=`
  // apparent size, frame occlusion and blur vary with the reflected ray.
  float reflectedOpening(vec3 r,float depth,float rough){
    float cosine=opening.y*r.x-r.z;
-   float t=max(depth,.01)/max(.001,cosine);
+   if(cosine<=.015||depth<=0.)return 0.;
+   float t=depth/cosine;
    vec2 hit=localPos.xy+t*r.xy;
-   float blur=.008+min(4.,t*rough*rough*.76);
+   // Integrate the footprint over the frame, keeping the projected
+   // area of a narrow mullion even when its edges overlap.
+   float radius=.007+min(2.,t*rough*rough*.255);
    float rim=min(roomSpan.x*.5-abs(hit.x)-.115,min(hit.y-.38,3.01-hit.y));
-   float pane=smoothstep(-blur,blur,rim)*smoothstep(.0,.08,cosine);
+   float pane=smoothstep(-radius,radius,rim);
    float post=abs(fract((hit.x+roomSpan.x*.5)*bay.y+.5)-.5)*bay.x;
-   float frame=min(post-.036,abs(hit.y-2.4)-.028);
-   return pane*mix(smoothstep(-blur,blur,frame),.934,smoothstep(.04,.38,blur));
+   float rail=abs(hit.y-${glazing.transom});
+   vec2 centre=vec2(post,rail);
+   vec2 halfBar=vec2(.036,.028);
+   vec2 coverage=clamp((halfBar+radius-centre)*(.5/radius),vec2(0.),min(vec2(1.),halfBar/radius));
+   // Low rays see the ground and tree line. The upper panes see sky.
+   float horizon=smoothstep(-.07,.26,r.y);
+   return pane*(1.-coverage.x)*(1.-coverage.y)*(.24+.76*horizon);
  }
 
  uniform vec4 bulbs[32],aim[32],tint[32];
@@ -137,7 +145,7 @@ const lighting=`
  float corner=textureLod(solids,roomUV+.175*offsetN,1.).r;
  float nearby=textureLod(solids,roomUV+.31*offsetN,2.).r;
  float broad=textureLod(solids,roomUV+.61*offsetN,3.).r;
- float ao=1./(1.+1.56*corner+1.39*nearby+1.54*broad);
+ float ao=1./(1.+2.08*corner+1.54*nearby+1.49*broad);
  // The outward side of a partition sees the concourse. Clamping a
  // volume coordinate here would count the wall as solid all the way
  // across the corridor.
@@ -181,10 +189,13 @@ const lighting=`
      vec3(.34,.226,.13)*high+.086*skyRadiance;
    irr=mix(irr,hallLight,outsideWall);
  #endif
- vec3 V=normalize(vViewPosition);
+ vec3 V=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
  float f=1.-clamp(dot(normal,V),0.,1.);
  float edge=f*f*f*f*f;
- vec3 F=mix(mix(vec3(.04),diffuseColor.rgb,finishMetal),vec3(1.),edge);
+ // Schlick interface response. Varnished walnut has a clear dielectric
+ // surface; the metal substrate carries the conductor colour.
+ vec3 f0Room=mix(vec3(kind==1.?.036:.04),diffuseColor.rgb,finishMetal);
+ vec3 F=mix(f0Room,vec3(1.),edge);
  // Reflect actual emitters on fixed joinery and editable fittings alike.
  vec3 R=reflect(-V,normal)*mat3(viewMatrix);
  R.xz=roomTurn*R.xz;
@@ -195,23 +206,41 @@ const lighting=`
    float d2=dot(delta,delta);
    vec3 L=delta*inversesqrt(max(d2,.00001));
    float cone=smoothstep(aim[i].w,tint[i].w,dot(-L,aim[i].xyz));
+   if(cone<=0.||dot(N,L)<=0.)continue;
    float inv=1./(d2+bulbs[i].w);
    vec3 flux=tint[i].rgb*(max(0.,dot(N,L))*cone*inv);
-   irr+=flux*mix(ao,1.,.22)*(1.-outsideWall);
+   // Only the part of the emitter visible from the surface contributes
+   // to the direct highlight, including under table edge overhangs.
+   flux*=mix(ao,1.,.16)*(1.-outsideWall);
+   irr+=flux;
      // Broaden the lobe by the apparent angular radius of the diffuser.
      float width=.009+alpha*alpha+bulbs[i].w*inv;
      float denom=width+max(0.,1.-dot(L,R));
      highlights+=flux*(width/(denom*denom));
  }
- vec3 spec=specularZone(R,finishRough);
- float polished=1.-smoothstep(.31,.77,finishRough);
- float windowShape=hasGlass*reflectedOpening(R,depth,finishRough);
- spec=spec*(.48+.38*polished)+skyRadiance*windowShape*(.19+1.01*polished)*access;
- spec+=.135*(1.-alpha)*highlights;
- // Rough coatings scatter a grazing reflection over a larger solid angle.
- // Keep the grazing lobe off carpet and matte injection-moulded parts.
- F=mix(F,vec3(.044),edge*finishRough*(1.-finishMetal));
- vec3 outgoingLight=diffuseColor.rgb*irr*(1.-.94*finishMetal)+spec*F*(1.-.81*finishRough)*ao;
+ // Rough fabric and matte plaster use the already-integrated hemisphere.
+ // They need neither an octahedral lookup nor a projected window.
+ float polished=1.-smoothstep(.285,.71,finishRough);
+ vec3 spec=roomFill*.48;
+ if(polished>0.){
+   float windowShape=hasGlass>.5?reflectedOpening(R,depth,finishRough):0.;
+   // The atlas already includes skylight. Replace the sky lobe inside
+   // the actual opening rather than adding the same radiance twice.
+   vec3 indirect=specularZone(R,finishRough)*(.53+.33*finishMetal);
+   float visibility=access;
+   if(windowShape>.01){
+     vec3 nearHit=roomUV+.09*offsetN+fieldScale*R*.46;
+     visibility*=1.-.86*textureLod(solids,nearHit,1.).r;
+   }
+   vec3 pane=skyRadiance*visibility*(.56+.31*polished);
+   spec=mix(spec,mix(indirect,pane,windowShape),polished);
+ }
+ spec+=.119*(1.-alpha)*highlights;
+ // A rough coat scatters grazing energy out of the mirror direction.
+ float mirrorWeight=1.-.85*finishRough;
+ F=mix(F,f0Room,alpha*(1.-finishMetal));
+ vec3 outgoingLight=diffuseColor.rgb*irr*(1.-finishMetal)*(1.-mirrorWeight*F)
+    +spec*F*mirrorWeight*ao;
  if(activeBeam>.5){
    outgoingLight+=beamRadiance*windowAir(localPos,depth);
    if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;

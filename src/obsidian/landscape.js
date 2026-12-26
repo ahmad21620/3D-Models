@@ -352,7 +352,7 @@ export function facade(root,env){
   boards.anisotropy=4
   env.deckWood={value:boards}
   root.traverse(m=>{
-    if(!m.isMesh||m.userData.limestone)return
+    if(!m.isMesh||m.userData.limestone||m.name==='Rolled brass planters')return
     if(m.name==='residential-glass'){
       m.material.dispose()
       const {x,z}=m.parent.position

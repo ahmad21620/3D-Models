@@ -79,6 +79,8 @@ export function finishDepth(root,depth){
      let p=source
      while(p&&p.visible)p=p.parent
      proxy.visible=!p
+     proxy.instanceMatrix=source.instanceMatrix
+     proxy.count=source.count
    }
  }
 }

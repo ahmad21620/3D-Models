@@ -181,6 +181,9 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
      m.renderOrder=-9998
      depth.add(m)
    }
+   // The garage drive is also reparented for the street preview. Keep its
+   // instances intact when leaving the garage.
+   if(i)g.userData.floorBatches=spatialBatches(g,false,true)
    g.userData.prime=finishDepth(g,depth)
    g.userData.walls=depth.userData.walls
    g.add(depth)
@@ -431,6 +434,7 @@ export function Walk({path,go,studio}){
  }
  // Door-only culling cannot bound the second sightline into the cafe.
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
+ world.userData.floorBatches?.(vp,renderer.shadowMap.needsUpdate)
  world.userData.prime(!pos.outside)
  if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
  const basement=levelsInUse.get(0).world
