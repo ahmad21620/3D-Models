@@ -1,3 +1,4 @@
+import {colorArray,linearArray} from './colorArray.js'
 import * as T from 'three'
 import {scale} from './site'
 import {tile,fieldWidth as W,fieldHeight as H,clusterSize} from './soil'
@@ -5,14 +6,9 @@ import {tile,fieldWidth as W,fieldHeight as H,clusterSize} from './soil'
 // Same orientation for the ground and the CPU samples at the base of each
 // plant. World Z increases towards the bottom of both source images.
 const layer=(bytes,n,albedo)=>{
- const t=new T.DataArrayTexture(bytes,n,n,albedo?3:2)
- t.colorSpace=albedo?T.SRGBColorSpace:T.NoColorSpace
- t.minFilter=T.LinearMipmapLinearFilter
- t.magFilter=T.LinearFilter
- t.generateMipmaps=true
+ const t=albedo?colorArray(bytes,n,n,3):linearArray(bytes,n,n,2)
  t.wrapS=t.wrapT=T.RepeatWrapping
  t.anisotropy=albedo?4:1
- t.needsUpdate=true
  return t
 }
 const base=layer(new Uint8Array([117,133,61,255,86,67,48,255,89,94,58,255]),1,true)

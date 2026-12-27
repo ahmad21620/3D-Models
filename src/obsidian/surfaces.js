@@ -1,3 +1,4 @@
+import {colorArray,linearArray} from './colorArray.js'
 import * as T from 'three'
 import {mapped,tileSize} from './finishLibrary'
 
@@ -11,14 +12,9 @@ function layer(data,colour){
    data=new Uint8Array(depth*4)
    for(let i=0;i<depth;i++)data.set(colour?[208,208,208,255]:[128,128,Math.round(255*mapped[i].rough),255],i*4)
  }
- const map=new T.DataArrayTexture(data,w,w,depth)
+ const map=colour?colorArray(data,w,w,depth):linearArray(data,w,w,depth)
  map.wrapS=map.wrapT=T.RepeatWrapping
- map.minFilter=T.LinearMipmapLinearFilter
- map.magFilter=T.LinearFilter
- map.generateMipmaps=true
  map.anisotropy=colour?4:1
- map.colorSpace=colour?T.SRGBColorSpace:T.NoColorSpace
- map.needsUpdate=true
  return map
 }
 const base={value:layer(null,true)},detail={value:layer(null,false)}
@@ -26,13 +22,9 @@ const base={value:layer(null,true)},detail={value:layer(null,false)}
 // the deviation from mean reflectance. G/B are tangent-space slopes.
 function architectural(bytes){
  const n=bytes?1024:1
- const a=new T.DataArrayTexture(bytes||new Uint8Array(24).fill(128),n,n,6)
+ const a=linearArray(bytes||new Uint8Array(24).fill(128),n,n,6)
  a.wrapS=a.wrapT=T.RepeatWrapping
- a.minFilter=T.LinearMipmapLinearFilter
- a.magFilter=T.LinearFilter
- a.generateMipmaps=true
  a.anisotropy=4
- a.needsUpdate=true
  return a
 }
 const relief={value:architectural()}
@@ -80,7 +72,7 @@ export function prepareSurfaces(){
 export function finishPixels(id){
  if(!mapped[id-1]||base.value.image.width!==n)throw Error('Missing finish data for ID '+id)
  const stride=n*n*4
- const slice=ref=>ref.value.image.data.subarray((id-1)*stride,id*stride)
+ const slice=ref=>(ref.value.mipmaps[0]?.data??ref.value.image.data).subarray((id-1)*stride,id*stride)
  return {rgb:slice(base),nr:slice(detail),n}
 }
 function retain(material){

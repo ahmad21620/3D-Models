@@ -44,6 +44,7 @@ With the preview running at port 4174 and Edge installed, use a fresh output dir
 - `npm test` exercises the default read-only rooms and homes against the running app. Use `npm run test:editor` with the authoring build for the retained residential lighting, shopping and design workflows. The building and district editing tests below also require that build.
 - `node tests/realism-viewer.mjs evidence/realism/viewer` checks the default desktop and mobile viewers, gestures, keys and unchanged storage.
 - `node tests/realism-wayfinding.mjs evidence/realism/maps` checks compact and expanded maps, Escape and the return to the plaza after visiting upper levels.
+- `node tests/realism-mips.mjs` verifies linear-light filtering and reads back every mip level of the finish, grass and reflection arrays in Chrome.
 - `node tests/realism-stair-motion.mjs evidence/realism/stairs` compares both cores and both directions with full projection at each floor transition.
 - `node tests/atlas.mjs atlas-run` records motion from the village into the studio, walking and return.
 - `node tests/building.mjs project-run` exercises furniture, lighting, saving, comparison, budget, checkout and stairs.

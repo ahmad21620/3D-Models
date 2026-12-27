@@ -1,3 +1,4 @@
+import {colorArray,linearArray} from './colorArray.js'
 import * as T from 'three'
 import {plans} from './plans'
 import {presets} from './project'
@@ -28,12 +29,8 @@ async function layers(name,w,h,reflection){
      pixels.set(data.subarray(a,a+w*4),((row*cols+j)*h+y)*w*4)
    }
  }
- const map=new T.DataArrayTexture(pixels,w,h,depth)
- map.generateMipmaps=true
- map.magFilter=T.LinearFilter
- map.minFilter=T.LinearMipmapLinearFilter
- if(reflection){map.wrapS=T.RepeatWrapping;map.colorSpace=T.SRGBColorSpace}
- map.needsUpdate=true
+ const map=reflection?colorArray(pixels,w,h,depth):linearArray(pixels,w,h,depth)
+ if(reflection)map.wrapS=T.RepeatWrapping
  return map
 }
 export function prepareBuildingLight(withProbes=true){
