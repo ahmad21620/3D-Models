@@ -74,6 +74,8 @@ export function parking(g,k){
      cyl(s===1?powder('#9c4832'):zinc,x,2.979,z+s*.24,.106,w,.106,0,0,Math.PI/2)
      for(let j=x0+.25;j<x1;j+=2.6)cyl(metal,j,2.979,z+s*.24,.139,.058,.139,0,0,Math.PI/2)
    }
+   b(metal,x,3.151,z,w,.049,.245)
+   for(const side of [-1,1])b(zinc,x,3.186,z+side*.122,w,.084,.013)
    const n=Math.floor(w/3.15)
    for(let j=0;j<n;j++){
      const u=x0+(j+.5)*w/n
@@ -97,6 +99,11 @@ export function parking(g,k){
      const put=(t,X,y,Z,w,h,d)=>b(t,x+Math.cos(q.a)*X+Math.sin(q.a)*Z,y,z-Math.sin(q.a)*X+Math.cos(q.a)*Z,w,h,d,q.a)
      put(j%4===1?powder('#266563'):powder('#595c59'),0,1.757,.012,2.72,1.043,.056)
      put(yellow,0,1.201,.012,2.72,.079,.065)
+     // Floor paint returns at the ends of the existing 2.8 m dividers.
+     const finish=j%4===1?powder('#449484'):powder('#e9e1c7')
+     for(const side of [-1,1])put(finish,side*1.14,.0395,q.d-.298,.41,.003,.075)
+     put(metal,0,2.374,.116,.391,.093,.132)
+     put(j%4===1?green:lit,0,2.37,.187,.295,.042,.014)
      const code=q.name[0]+' '+String(j+1).padStart(2,'0')
      plaque(g,code,x+Math.sin(q.a)*.046,1.89,z+Math.cos(q.a)*.046,1.63,q.a)
      if(j%4===1){

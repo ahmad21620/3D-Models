@@ -56,9 +56,9 @@ export function structure(level,book,archive=false,reuse=false,time=1){
        }
      }
      for(const z of [3,11,16]){
-       edge.cyl(concrete('#938e83'),63,3.8,z,.58,7.6)
-       k.cyl('#524b44',63,.16,z,.76,.32)
-       k.cyl('!#ffe0ab',63,.34,z,.69,.04)
+       edge.cyl(concrete('#938e83'),63,3.8,z,.58,7.6,.58)
+       k.cyl('#524b44',63,.16,z,.76,.32,.76)
+       k.cyl('!#ffe0ab',63,.34,z,.69,.04,.69)
      }
      edge.finish()
      if(!archive){

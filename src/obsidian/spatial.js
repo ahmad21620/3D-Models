@@ -1,5 +1,7 @@
+import {wallFit} from './wallFit'
+import {fittedLayout} from './buildingLight'
 import {asBuilt} from './cafeLighting'
-import {cores} from './access'
+import {cores,stairVoids} from './access'
 import {finish,veneer,concrete,steel} from './finishLibrary'
 import {receptionGlass} from './cafeGlazing'
 import {partition,rearLimit,outerWalls,receptionScreen} from './enclosure'
@@ -75,9 +77,20 @@ export function roomFloor(k,q,local=false,selected=false){
    piece(tile,start,right,back,front)
    return
  }
- const rugW=W*.77,rugD=D*.71
- piece(q.type==='office'?'#85817a':'#a6a198',-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
- const wood=['#b68559','#c4966e','#cb9f78','#bf9069']
+ // Stone for circulation and wet planting, tightly woven insets in the
+ // work bays. Keep the same continuous 39 mm datum at every threshold.
+ if(q.type==='foyer'||q.type==='garden'||q.type==='forum'){
+   return piece(concrete(q.type==='garden'?'#cabfa9':q.type==='forum'?'#ae9a83':'#ded4c5'),left,right,back,front)
+ }
+ const seed=q.i*17+Number(q.key.split('-')[1])*7
+ const work=q.type==='office',meeting=q.type==='meeting'
+ const rugW=W*(work?.77:meeting?.81:.76),rugD=D*(work?.71:meeting?.79:.69)
+ const swatches=work?['#85817a','#919591','#948d81','#868986','#a09888']:
+   meeting?['#9b8c76','#8a9189','#998983','#a39e95','#7e898c']:
+   ['#a69380','#908975','#9a8b7b','#78908c','#b6a898']
+ piece(swatches[seed%5]||swatches[0],-rugW,rugW,Math.max(back,-rugD),rugD,finish.pile)
+ const wood=work||q.type==='gallery'?['#caa885','#ddbd94','#d7b78a','#d2af8a']:
+   ['#926548','#976a4f','#a5714d','#8d5c40']
  function boards(a,b,z0,z1){
   for(let z=z0;z<z1;z+=.22){
    const end=Math.min(z+.22,z1)
@@ -97,12 +110,12 @@ export function roomFloor(k,q,local=false,selected=false){
 }
 export {cores}
 export function stairOpenings(){
- return cores.map(cx=>{
+ return stairVoids.map(([left,right,back,front])=>{
    const hole=new T.Path()
-   hole.moveTo(cx-2.32,-8.16)
-   hole.lineTo(cx+2.32,-8.16)
-   hole.lineTo(cx+2.32,-17.91)
-   hole.lineTo(cx-2.32,-17.91)
+   hole.moveTo(left,-back)
+   hole.lineTo(right,-back)
+   hole.lineTo(right,-front)
+   hole.lineTo(left,-front)
    hole.closePath()
    return hole
  })
@@ -150,14 +163,15 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    r.userData.furnished=walk&&asBuilt(items)
  }else roomFloor(k,q,true)
  if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,concrete('#bea17f'))
- joinery(k,q,walk,rear)
+ joinery(k,q,walk,rear,lights)
+ if(walk)wallFit(k,r,q,rear)
  if(!walk&&receptionScreen(q))r.add(receptionGlass(true))
  k.finish()
  if(items){
    // Furniture can be culled independently of the portal, walls and ceiling.
    const first=r.children.length
    const furnishings=kit(r,walk)
-   for(const o of items)object(furnishings,o,0,o.t==='table'&&lights.some(l=>l.p===5&&l.support===o.id))
+   for(const o of items)object(furnishings,o,0,(o.t==='table'||o.t==='coffee')&&lights.some(l=>l.p===5&&l.support===o.id))
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
@@ -166,7 +180,9 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    if(mesh.geometry.type==='ExtrudeGeometry'&&mesh.userData.ids?.every(id=>items?.some(o=>o.id===id&&o.role==='serve')))mesh.userData.bistro='B'
    mesh.userData.casework=!!f&&f.every(id=>id===0||id===1||id===4||id===5||id===6)
  }
- texture(r);if(items&&!r.userData.furnished)contact(r,q,items,walk,lights)
+ r.userData.fitted=walk&&fittedLayout(q,items,lights)
+ if(walk&&q.key!=='1-0')r.userData.finishRoom=q
+ texture(r);if(items&&!r.userData.furnished&&!r.userData.fitted)contact(r,q,items,walk,lights)
  return r
 }
 

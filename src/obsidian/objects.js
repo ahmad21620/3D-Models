@@ -1,3 +1,4 @@
+import {library,credenza,copier,galleryPanel} from './furnitureDetails'
 import {vehicle} from './vehicle'
 import {deskKit,fittings} from './workroom'
 import {upholstered,conservatory} from './winter'
@@ -20,6 +21,13 @@ export function object(k,o,lod=0,clearTop=false){
  const wood=o.color===3?veneer('#5c3b28'):oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,finishedY+y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ if(!lod){
+   if(t==='printer')return copier(make)
+   if(t==='cabinet'&&!o.role)return credenza(make,wood)
+   if(t==='shelf'&&!o.role)return library(make,wood,String(id).charCodeAt(String(id).length-1))
+   if(t==='art')return galleryPanel(make,dye,o.color??0)
+   if(t==='bike'&&!o.role)return fittings(make,{...o,role:'rack'},clearTop)
+ }
  if(!lod&&t==='car')return vehicle(make,dye)
  if(!lod&&o.role&&fittings(make,o,clearTop))return
  if(!lod&&o.role==='tailored')return upholstered(make,dye)
@@ -40,6 +48,7 @@ export function object(k,o,lod=0,clearTop=false){
    round(fabric,0,.382,.063,.713,.136,.66,0,-.037)
    round(fabric,0,.616,-.232,.605,.431,.135,0,-.193)
    round(linen('#b6a794'),-.038,.505,-.072,.452,.154,.156,.06,-.18,.042)
+   b(linen('#695d50'),0,.38,.392,.564,.004,.005)
    for(const s of [-1,1])cy(leg,s*.399,.37,.025,.026,.025,.026,0,0,PI/2)
    return
  }
@@ -48,6 +57,12 @@ export function object(k,o,lod=0,clearTop=false){
  if(t==='desk'&&o.role&&!lod)deskKit(make,o.role)
  else {b(ink,X,Y+.011,Z,.22*S,.022,.16);b(ink,X,Y+.16*S,Z-.035,.054,.32*S,.038)}
  b(black,X,Y+.34*S,Z,.68*S,.405*S,.034)
+ if(!lod&&t==='desk'){
+   // Moulded rear housing, cooling slots and the captive power lead.
+   b(ink,X,Y+.34*S,Z-.032,.355,.195,.034)
+   for(let j=-3;j<=3;j++)b(black,X+.023*j,Y+.416*S,Z-.05,.011,.029,.003)
+   b(black,X-.096,Y+.234*S,Z-.045,.009,.061,.009)
+ }
  const station=t==='desk'?([...String(id)].reduce((n,c)=>n*31+c.charCodeAt(0),0)>>>0)%5:0
  if(lod){b('!#5d8195',X,Y+.34*S,Z+.02,.65*S,.37*S,.008);return}
  make('m'+(station%4))('!#ffffff',X,Y+.34*S,Z+.018,.65*S,.37*S,1)
@@ -60,6 +75,22 @@ export function object(k,o,lod=0,clearTop=false){
  else make({desk:'D',table:'T',bar:'B',coffee:'C'}[t])(wood,0,h-.029,0,1,1,1)
  b(ink,0,h-.092,0,w-.16,.062,d-.18)
  if(!lod)round(gold,0,h-.061,0,w-.08,.007,d-.075)
+ if(t==='coffee'&&!lod&&!clearTop){
+   // Bindings, paper blocks and a turned ceramic bowl. Leave the centre
+   // free and remove the set when a task lamp is mounted here.
+   const angle=String(id).length*.057
+   for(let j=0;j<2;j++){
+     const a=j?angle:-.053,y=h+.018+j*.037
+     const cover=linen(j?'#b29a7d':'#344147')
+     const w=.305-.012*j,d=.234-.026*j
+     b(cover,-.257,y,.018,w,.036,d,a)
+     b('#d5cbb4',-.251,y,.018,w-.005,.028,d-.002,a)
+   }
+   cy(white,.246,h+.008,-.019,.13,.016,.13)
+   flare(powder('#516764'),.246,h+.047,-.019,.219,.069,.219)
+   cy(powder('#334446'),.246,h+.082,-.019,.201,.003,.201)
+   ring(steel('#afa18b'),.246,h+.085,-.019,.224,.224,.051,0,PI/2)
+ }
  if(t==='table'||t==='coffee'){
    for(let i of [-1,1]){
      const x=i*w*.31,r=d*.42
@@ -88,23 +119,43 @@ export function object(k,o,lod=0,clearTop=false){
    b(ink,0,h-.16,-.237,w*.68,.104,.124)
    b(black,0,h-.108,-.315,w*.68,.013,.046)
    for(let j=-5;j<=5;j++)b(steel('#625f59'),j*.085,h-.163,-.17,.048,.045,.009)
+   b(ink,0,h-.214,-.239,1.128,.01,.159)
+   for(const sign of [-1,1]){
+     b(ink,sign*.551,h-.15,-.239,.017,.127,.155)
+     b(black,sign*.606,h-.189,-.206,.119,.012,.014)
+     b(black,sign*.66,h-.189,-.122,.013,.012,.177)
+   }
  }
  if(t==='desk'){
  if(o.role)monitor(0,.72,-.132,.93)
  else monitor()
  b(ink,0,h+.012,.168,.45,.024,.149)
  if(!lod){
- for(let j=0;j<5;j++)for(let i=0;i<15;i++)b(steel('#625f59'),(i-7)*.028,h+.028,.112+j*.026,.024,.009,.021)
- b(steel('#625f59'),0,h+.033,.224,.16,.008,.015)
+ const keys=powder('#555654')
+ for(let j=0;j<5;j++)for(let i=0;i<15;i++){
+   if(j===4&&Math.abs(i-7)<3)continue
+   b(i===0&&j===0?powder('#996045'):keys,(i-7)*.028+.003*(j%3),h+.028,.112+j*.026,.024,.009,.021)
+ }
+ b(keys,0,h+.028,.216,.135,.009,.021)
  b('#493c2d',.347,h+.002,.17,.182,.004,.237)
  bl(ink,.35,h+.024,.16,.075,.04,.12)
  cy(steel('#625f59'),.35,h+.043,.135,.014,.016,.014,0,0,PI/2)
- if(o.role!=='focus'){
- b('#8c5141',-.53,h+.014,.12,.246,.028,.32,.12)
- b(white,-.526,h+.014,.12,.239,.019,.312,.12)
- b(gold,-.507,h+.029,.18,.112,.002,.006,.12)
+ if(o.role!=='focus'&&!clearTop){
+   const drafting=o.role==='draft'
+   b(linen(drafting?'#6a726c':'#8c5141'),-.53,h+.003,.12,.246,.006,.32,.08)
+   b(white,-.526,h+.011,.12,.232,.01,.308,.08)
+   b('#f0ebdd',-.526,h+.0165,.12,.235,.001,.301,.062)
+   if(drafting){
+     for(const x of [-.61,-.548,-.448])b('#647787',x,h+.0174,.102,.002,.0008,.179)
+     for(const z of [.013,.098,.19])b('#647787',-.529,h+.0174,z,.162,.0008,.002)
+     b(gold,-.531,h+.018,.228,.151,.002,.012,.064)
+   }else{
+     for(let row=0;row<5;row++)b('#aca79a',-.536,h+.0174,.045+row*.023,.163-.014*(row%3),.0008,.002,.06)
+     b(ink,-.529,h+.021,.211,.152,.008,.009,-.114)
+     b(gold,-.472,h+.025,.218,.024,.003,.009,-.114)
+   }
  }
- if(o.role!=='draft'){
+ if(o.role!=='draft'&&!clearTop){
  cy(white,.54,h+.066,-.15,.105,.132,.105)
  cy('#39281f',.54,h+.133,-.15,.093,.003,.093)
  ring(white,.604,h+.073,-.15,.069,.083,.086)
@@ -187,9 +238,18 @@ export function object(k,o,lod=0,clearTop=false){
      round(linen(tones[((o.color||0)+1)%6]),j*.697,.671,.042,.417,.381,.124,j*.22,-.19,j*.27)
    }
    b(gold,0,.21,.438,1.973,.013,.012)
+   for(const s of [-1,1]){
+     b(linen('#766a5e'),s*.46,.464,.362,.826,.004,.005)
+     b(wood,0,.184,s*.411,2.088,.044,.035)
+   }
  }else if(!lod)bl(linen(tones[((o.color||0)+2)%6]),w*.26,.66,-.114,.397,.38,.185,.12,-.3,-.25)
  }
  }else if(t==='round'){
+ if(!lod){
+   cy(black,0,.064,0,.142,.051,.142)
+   cy(black,0,.677,0,.269,.032,.269)
+   cy(black,0,.692,0,1,.013,1)
+ }
  cy(ink,0,.034,0,.5,.068,.5);cy(gold,0,.36,0,.1,.72,.1);cy(wood,0,.72,0,1,.06,1)
  }else if(t==='tree'||t==='palm'){
  cy('#b59171',0,.22,0,.407,.44,.407);cy(soil('#403429'),0,.446,0,.385,.012,.385)

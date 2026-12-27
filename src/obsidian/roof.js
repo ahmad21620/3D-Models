@@ -5,7 +5,7 @@ import {stairOpenings,cores} from './spatial'
 import {outline,rise} from './plans'
 import {roofBlocks,beds,lounges,shadePosts,plantRoom,roofHeight} from './access'
 import {concrete,veneer,steel,powder,linen,soil,bark,leaf} from './finishLibrary'
-import {indirectHall} from './indirectHall'
+import {outdoorSun,indirectHall} from './indirectHall'
 import {plaque,texture} from './finish'
 
 const frame=powder('#343937'),cap=steel('#ad9171'),wood=veneer('#9b6742')
@@ -71,6 +71,12 @@ function planter(k,plants,x,z,w,d,n,sprays){
  b(frame,x,.12,z,w-.19,.2,d-.18)
  b(concrete('#ada393'),x,.41,z,w,.53,d)
  b(soil('#483021'),x,.678,z,w-.12,.022,d-.12)
+ // Folded coping on all four sides, with an inset drip and plinth.
+ for(const s of [-1,1]){
+   b(cap,x,.681,z+s*(d*.5-.029),w,.023,.067)
+   b(cap,x+s*(w*.5-.029),.681,z,.067,.023,d-.136)
+   b(frame,x,.178,z+s*d*.5,w-.02,.022,.012)
+ }
  b(cap,x,.616,z-d*.5,w,.028,.02)
  for(let i=0;i<5;i++)b(wood,x,.447,z-d*.5-.064-.094*i,w-.21,.06,.085)
  for(const s of [-1,1])b(frame,x+s*(w*.5-.39),.228,z-d*.5-.24,.074,.42,.41)
@@ -215,11 +221,21 @@ export function terrace(parent,archive,time){
    plaque(g,'↓   Level 05',x+1.11,2.876,18.11,2)
    plaque(g,'ROOF GARDEN',x+1.1,2.898,17.938,2.04,Math.PI)
  }
- for(const [x,z] of shadePosts)b(frame,x,1.48,z,.15,2.96,.15)
+ for(const [x,z] of shadePosts){
+   b(frame,x,1.48,z,.15,2.96,.15)
+   b(cap,x,.13,z,.16,.26,.16)
+   b(cap,x,2.852,z,.159,.079,.159)
+ }
  for(const index of [0,2]){
    const [x,z]=lounges[index]
    for(const sign of [-1,1]){
      b(frame,x,2.98,z+sign*2.6,7.92,.17,.19)
+     b(frame,x+sign*3.8,2.98,z,.15,.152,5.008)
+     b(cap,x+sign*3.8,2.9,z,.076,.015,4.997)
+     for(const side of [-1,1]){
+       b(frame,x+side*3.512,2.611,z+sign*2.6,.083,.814,.094,0,0,side*.7854)
+       b(cap,x+side*3.8,2.98,z+sign*2.702,.203,.124,.021)
+     }
      b(light,x,2.89,z+sign*2.6,7.24,.014,.052)
    }
    for(let j=-19;j<=19;j++)b(wood,x+j*.197,3.167,z,.102,.22,5.82,0,0,.19)
@@ -256,6 +272,10 @@ export function terrace(parent,archive,time){
  }
  shaft.finish()
  k.finish()
+ if(!archive)g.userData.finishRoom={i:0,type:'terrace'}
  texture(g)
- if(!archive)indirectHall(lining,6,time)
+ if(!archive){
+   indirectHall(lining,6,time,true)
+   outdoorSun(g,lining)
+ }
 }

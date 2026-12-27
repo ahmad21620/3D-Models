@@ -2,7 +2,7 @@ import {conferenceShape,isVessel} from './conference'
 import {chairBatch} from './models'
 import {workstationScreen,glassware} from './instruments'
 import {leafBlade} from './leafBlade'
-import {ramp,beds,lounges,plantRoom} from './access'
+import {ramp,beds,lounges,plantRoom,stairVoids} from './access'
 import {apron,origin,site as towerSite,datum,scale as villageScale,villagePosition} from './site'
 import {portico} from './portico'
 import {footprint,outline,rise} from './plans'
@@ -46,7 +46,10 @@ export function kit(root,walk=false){
   tmp.position.set(x,y,z);tmp.rotation.set(tilt,a,roll,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix()
   bins.get(key).push([tmp.matrix.clone(),new T.Color(color.replace('!','')),tag,finishID])
  }
- const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v), cyl=(...v)=>put('c',...v)
+ const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v)
+ // A round column defaults to equal diameters. Vector3.set with an
+ // omitted Z would otherwise keep the previous instance's depth.
+ const cyl=(color,x,y,z,w,h,d=w,...args)=>put('c',color,x,y,z,w,h,d,...args)
  function finish(){
  for(let [key,items] of bins){
  const kind=key[0]
@@ -79,6 +82,7 @@ export function kit(root,walk=false){
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
    key[0]==='g'||isVessel(kind)?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
+ if(kind==='Y'){Object.assign(mat,{transparent:true,opacity:.32,depthWrite:false});mat.userData.windscreen=true}
  if(key[0]==='h')geo.h=geo[key]
  if(key[0]==='l')mat.side=T.DoubleSide
  if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
@@ -297,7 +301,18 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
  plots.forEach(([x,z],i)=>{
  if(!i){
    const h=datum-.001*villageScale
-   around((u,v,w,d)=>box('#d8cbb1',u,h-.046,v,w,.092,d),apron.west,apron.east,z-14,z+14)
+   const pave=(u,v,w,d)=>box('#d8cbb1',u,h-.046,v,w,.092,d)
+   // Street depth is composited with Walk. Leave both stairwells open
+   // even when a window or the lobby door brings the plaza into view.
+   let start=apron.west
+   if(omitTower)for(const [x0,x1,z0,z1] of stairVoids){
+     const [left,back]=villagePosition(x0,z0)
+     const [right,front]=villagePosition(x1,z1)
+     const end=right+.05
+     around(pave,start,end,z-14,z+14,[left,right,back,front])
+     start=end
+   }
+   around(pave,start,apron.east,z-14,z+14)
    if(omitTower)return
  }
  const site=i?new T.Group():tower(true);sites.push(site);r.add(site);site.userData.site=i

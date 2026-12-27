@@ -8,14 +8,69 @@ import {hours} from './solar'
 const litFaces=ShaderChunk.lights_fragment_begin.replace(
  'directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap',
  'directLight.visible && receiveShadow && dot(geometryNormal,directLight.direction)>0. ) ? getShadow( directionalShadowMap')
-export function indirectHall(root,level,time){
+// The concourse has one hemisphere and one directional light. Evaluate
+// just those two lobes in Walk. Keep the hardware-filtered shadow map
+// on sun-facing surfaces and the existing per-tread lighting below.
+const hallResponse=`
+ vec3 eyeDir=normalize(vViewPosition);
+ float up=dot(normal,viewMatrix[1].xyz);
+ vec3 ambient=vec3(.39,.357,.33);
+ #if NUM_HEMI_LIGHTS > 0
+   HemisphereLight H=hemisphereLights[0];
+   ambient=mix(H.groundColor,H.skyColor,.5+.5*up)*RECIPROCAL_PI;
+ #endif
+ vec3 irradiance=ambient;
+ vec3 glint=vec3(0.);
+ #if NUM_DIR_LIGHTS > 0
+   vec3 L=directionalLights[0].direction;
+   float nDotL=dot(normal,L);
+   if(nDotL>0.){
+     float vis=1.;
+     #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+       const int i=0;
+       DirectionalLightShadow shadow=directionalLightShadows[0];
+       if(receiveShadow)vis=getShadow( directionalShadowMap[ i ], shadow.shadowMapSize, shadow.shadowIntensity, shadow.shadowBias, shadow.shadowRadius, vDirectionalShadowCoord[0] );
+     #endif
+     vec3 sun=directionalLights[0].color*(nDotL*vis*RECIPROCAL_PI);
+     irradiance+=sun;
+     float a=finishRough*finishRough;
+     float spread=max(.009,a*a);
+     float nDotH=max(0.,dot(normal,normalize(L+eyeDir)));
+     float denom=1.+(spread-1.)*nDotH*nDotH;
+     glint=sun*(spread*.25/(denom*denom));
+   }
+ #endif
+ float noV=clamp(dot(normal,eyeDir),0.,1.);
+ float g=1.-noV;
+ vec3 reflectance=mix(vec3(.04),diffuseColor.rgb,finishMetal);
+ reflectance=mix(reflectance,vec3(1.),g*g*g*g*g*(1.-finishRough));
+ vec3 outgoingLight=diffuseColor.rgb*irradiance*(1.-finishMetal)+reflectance*(glint+ambient*.34);
+ #include <opaque_fragment>
+`
+function singleSun(s){
+ const start=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
+ const end=s.fragmentShader.indexOf('#include <opaque_fragment>',start)
+ if(start<0||end<0)throw Error('Concourse light path changed')
+ s.fragmentShader=s.fragmentShader.slice(0,start)+hallResponse+s.fragmentShader.slice(end+'#include <opaque_fragment>'.length)
+}
+export function outdoorSun(root,skip){
+ root.traverse(m=>{
+   const mat=m.material
+   if(m.parent===skip||!mat?.isMeshStandardMaterial)return
+   const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+   mat.customProgramCacheKey=()=>key+'-terrace-sun'
+   mat.onBeforeCompile=function(s,r){prior.call(this,s,r);singleSun(s)}
+ })
+}
+export function indirectHall(root,level,time,walk=false){
  root.traverse(mesh=>{
    const m=mesh.material
    if(!m?.isMeshStandardMaterial)return
    const prior=m.onBeforeCompile,key=m.customProgramCacheKey()
-   m.customProgramCacheKey=()=>key+'-concourse'+(level===1?'-entry':level===0?'-parking':'')
+   m.customProgramCacheKey=()=>key+(walk?'-walk-hall':'-concourse')+(level===1?'-entry':level===0?'-parking':'')
    m.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
+     if(walk)singleSun(s)
      s.uniforms.shaftRise={value:[rise[level]-rise[level-1]||3.6,rise[level+1]-rise[level]||roofHeight]}
      s.uniforms.hallDay={value:hours[time].level/hours[1].level}
      s.vertexShader='varying vec3 site;\n'+s.vertexShader.replace('#include <project_vertex>',`

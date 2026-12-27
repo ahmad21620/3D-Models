@@ -1,3 +1,4 @@
+import {fittedShader,fittedUniforms} from './buildingLight'
 import {cafeCommon,cafeFloor,cafeInterior,cafeBounce,cafeSpec,floorLight,localCapture,gridLight} from './cafeLighting'
 import {roomVolume} from './roomVolume'
 import * as T from 'three'
@@ -57,6 +58,7 @@ const vertex=`
  #endif
 `
 const frag=`
+ ${fittedShader}
  uniform sampler2D transferAtlas,lampBounce,desktopShade;
  uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
  uniform vec2 bay;
@@ -143,24 +145,47 @@ const interior=`
  vec3 geomN=nonPerturbedNormal*mat3(viewMatrix);
  geomN.xz=roomTurn*geomN.xz;
  vec3 offsetN=geomN*fieldScale;
- float corner=textureLod(solids,roomUV+.175*offsetN,1.).r;
- float nearby=textureLod(solids,roomUV+.31*offsetN,2.).r;
- float broad=textureLod(solids,roomUV+.61*offsetN,3.).r;
- float ao=1./(1.+2.08*corner+1.54*nearby+1.49*broad);
- // The outward side of a partition sees the concourse. Clamping a
- // volume coordinate here would count the wall as solid all the way
- // across the corridor.
+ float corner,nearby,ao,access,topShade=1.;
  float outsideWall=smoothstep(.477,.498,max(abs(roomUV.x-.5),abs(roomUV.z-.5)))*
     smoothstep(.19,.4,dot(N.xz,roomUV.xz-.5));
- ao=mix(ao,1.,outsideWall);
- #ifdef MOVEABLE
-   if(kind==1.&&abs(localPos.y-.799)<.009&&geomN.y>.64){
-     ao*=1.-texture2D(desktopShade,roomUV.xz).r;
-   }
+ #if defined(FITTED) && !defined(MOVEABLE)
+ // Exact silhouettes of chair frames, table legs, planters and cabinetry.
+ // R/G/B encode occlusion of the hemisphere, glazing and ceiling emitters.
+ if(localPos.y<.043&&geomN.y>.72){
+   vec2 st=vec2(floorUV.x,(localPos.z-floorDomain.y)*floorDomain.z);
+   vec3 occ=texture(floorMask,vec3(st,floorDomain.x)).rgb;
+   vec2 wall=min(st,1.-st)*roomSpan;
+   float edgeFade=smoothstep(0.,.26,min(wall.x,wall.y));
+   ao=max(.14,1.-.94*occ.r)*mix(.77,1.,edgeFade);
+   access=1.-.74*occ.g;
+   topShade=1.-.72*occ.b;
+ }else
  #endif
- vec3 toWindow=normalize(vec3(-.085*localPos.x,.59,-1.));
- float screen=textureLod(solids,roomUV+.17*offsetN+fieldScale*toWindow*.65,2.).r;
- float access=1.-.91*screen;
+ {
+   corner=textureLod(solids,roomUV+.175*offsetN,1.).r;
+   nearby=textureLod(solids,roomUV+.36*offsetN,2.).r;
+   #ifdef FITTED
+     ao=1./(1.+2.24*corner+2.32*nearby);
+   #else
+     float broad=textureLod(solids,roomUV+.61*offsetN,3.).r;
+     ao=1./(1.+2.08*corner+1.54*nearby+1.49*broad);
+   #endif
+   ao=mix(ao,1.,outsideWall);
+   #ifdef MOVEABLE
+     if(kind==1.&&abs(localPos.y-.799)<.009&&geomN.y>.64){
+       ao*=1.-texture2D(desktopShade,roomUV.xz).r;
+     }
+   #endif
+   #ifdef FITTED
+     // The preintegrated field already includes glazing visibility.
+     // Use the nearby hemisphere for the penumbra of movable objects.
+     access=1.-.52*nearby*hasGlass;
+   #else
+     vec3 toWindow=normalize(vec3(-.085*localPos.x,.59,-1.));
+     float screen=textureLod(solids,roomUV+.17*offsetN+fieldScale*toWindow*.65,2.).r;
+     access=1.-.91*screen;
+   #endif
+ }
  vec3 cool=skyRadiance*coeff.r;
  vec3 returnLight=skyReturn*coeff.g;
  // The daylit perimeter illuminates the lower half of the back wall.
@@ -169,7 +194,14 @@ const interior=`
  // The floor is warmer than the sky. Light returning from below
  // tints soffits and the underside of worktops.
  vec3 bounceTint=mix(vec3(1.),vec3(1.09,.92,.78),max(0.,-N.y));
- vec3 irr=(roomFill*coeff.b*(.85+.22*N.y)+returnLight*bounceTint)*ao+cool*ao*access;
+ vec3 irr=(roomFill*coeff.b*(.85+.22*N.y)*topShade+returnLight*bounceTint)*ao+cool*ao*access;
+ #ifdef FITTED
+   // Bounce from the luminous ceiling and the warm timber lining.
+   float upper=smoothstep(1.86,3.19,localPos.y);
+   float lift=.44+.56*max(N.y,0.);
+   irr+=roomFill*ao*(.34*lift*topShade+vec3(.39,.30,.21)*upper*(1.-abs(N.y)));
+   irr+=skyRadiance*hasGlass*ao*access*(.064+.052*max(-N.z,0.))*(1.-smoothstep(.2,roomSpan.y+.8,depth));
+ #endif
 `
 const lighting=`
  if(activeBeam>.5&&depth>=0.){
@@ -235,7 +267,16 @@ const lighting=`
  // They need neither an octahedral lookup nor a projected window.
  float polished=1.-smoothstep(.285,.71,finishRough);
  vec3 spec=roomFill*.48;
- #ifdef CAFE
+ #ifdef ROOM_CAPTURE
+ if(polished>0.){
+   vec3 returned=roomReturn(R,finishRough);
+   if(hasGlass>.5&&R.z<.02){
+     float pane=reflectedOpening(R,depth,finishRough);
+     returned=mix(returned,skyRadiance*(.65+.37*polished),pane*access);
+   }
+   spec=mix(spec,returned,polished);
+ }
+ #elif defined(CAFE)
    ${cafeSpec}
    #ifdef BAKED_FLOOR
      irr*=.83*ao;
@@ -291,6 +332,11 @@ function uniforms(q,time,walking,lights,weather,old){
  const beam=h.sunlight.clone().multiplyScalar(h.direct*.51)
  const roomFill=new T.Color(.126,.116,.107).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.254:.132))
  // Strip lighting reflected by the concrete soffit of the below-grade rooms.
+ if(q.i>0&&walking&&q.key!=='1-0'){
+   const work=q.type==='office'||q.type==='service'||q.type==='bike'
+   const publicHall=q.type==='gallery'||q.type==='lounge'||q.open
+   roomFill.add(work?new T.Color(.146,.151,.152):publicHall?new T.Color(.272,.216,.164):new T.Color(.172,.137,.097))
+ }
  if(q.i===0&&walking)roomFill.add(new T.Color(.438,.478,.525))
  const values={roomOrigin:origin,
    cut:new T.Vector4(glazing.post/2+.102*Math.abs(step.x),.028+.073*step.y,
@@ -322,6 +368,18 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  u.fieldOrigin={value:field.origin}
  u.fieldScale={value:field.scale}
  const cafe=q.key==='1-0',furnished=root.userData.furnished
+ const fitted=root.userData.fitted
+ const probes=fitted&&fittedUniforms(q,u,time)
+ const mode=probes?'#define FITTED\n#define ROOM_CAPTURE\n':fitted?'#define FITTED\n':''
+ // Time and fixtures are fixed for the lifetime of a Walk world.
+ // Let the driver remove the solar volume and window projection when
+ // there is no direct beam. The common pair of pendant lamps also has
+ // a fixed loop bound. Studio keeps the dynamic branches for live edits.
+ const noBeam=walking&&!u.activeBeam.value
+ const pair=walking&&u.lampCount.value===2
+ const variant=(noBeam?'-indirect':'')+(pair?'-pair':'')
+ const program=(noBeam?lighting.replaceAll('activeBeam>.5','false'):lighting)
+   .replace('i<lampCount',pair?'i<2':'i<lampCount')
  const captureOwner=cafe&&new T.EventDispatcher()
  const capture=cafe&&localCapture(captureOwner,furnished)
  const release=()=>{if(captureOwner)captureOwner.dispatchEvent({type:'dispose'});u.lampBounce.value.dispose();if(!volume)field.dispose()}
@@ -337,7 +395,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
    const tile=cafe&&furnished&&mesh.userData.marble
    const transfer=tile&&floorLight(mat)
-   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity+(tile?'-stone':cafe?'-cafe':'')
+   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity+mode+variant+(tile?'-stone':cafe?'-cafe':'')
    mat.userData.probe=!!dynamic
    mat.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
@@ -356,8 +414,8 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
        }}
        if(tile)s.uniforms.cafeTransfer=transfer
      }
-     const light=(cafe?(tile?cafeFloor:cafeInterior):interior)+lighting
-     s.fragmentShader=head+direct+frag.replaceAll('[32]','['+capacity+']')+s.fragmentShader.slice(0,first)+light+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
+     const light=(cafe?(tile?cafeFloor:cafeInterior):interior)+program
+     s.fragmentShader=head+mode+direct+frag.replaceAll('[32]','['+capacity+']')+s.fragmentShader.slice(0,first)+light+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
    }
    mat.needsUpdate=true
  })

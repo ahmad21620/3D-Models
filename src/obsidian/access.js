@@ -3,6 +3,7 @@ import {outline} from './plans.js'
 // All dimensions are in the same metre grid used by Walk and the archive.
 // The roof is the upper landing of Level 05, not another editable floor.
 export const cores=[9.7,39.4]
+export const stairVoids=cores.map(cx=>[cx-2.32,cx+2.32,8.16,17.91])
 export const roofHeight=3.75
 export const ramp={foot:43.8,head:64.8,lintel:47.8,z:8.83,half:1.62,wall:.16,drop:3.6}
 export const rampHeight=x=>ramp.drop*Math.max(0,Math.min(1,(x-ramp.foot)/(ramp.head-ramp.foot)))

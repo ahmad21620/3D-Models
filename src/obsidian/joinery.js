@@ -1,3 +1,4 @@
+import {ceilingKit,fittedCeiling,pinboard,feltWall,wallLining} from './interiorFit'
 import {liftCeiling} from './arrival'
 import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
@@ -177,22 +178,34 @@ function ceiling(k,q){
  }
 }
 
-function openZone(k,q,walk){
+function openZone(k,q,walk,run){
  const D=q.d/2
  if(!walk)return
  if(q.key==='1-13')return liftCeiling(k)
+ if(['forum','gallery','lounge'].includes(q.type))return fittedCeiling(run,q,-D)
  if(q.type==='foyer')mobile(k,q)
- if(q.type==='garden')gardenFrame(k,q)
+ if(q.type==='garden'){
+   gardenFrame(k,q)
+   for(const side of [-1,1]){
+     const x=side*q.w*.265+(side>0?-.44:.123)
+     for(const edge of [-1,1]){
+       run(walnut,x+edge*2.636,3.124,0,.12,.171,5.25)
+       run(gold,x+edge*2.636,3.033,0,.081,.017,5.18)
+     }
+     for(let j=-10;j<=10;j++)run(veneer('#b88a5a'),x,3.187,j*.241,5.256,.112,.076)
+   }
+   return
+ }
  const bars=Math.min(52,Math.ceil(q.w/.245))
  const span=q.w-.67
  for(let j=0;j<bars;j++){
    const x=((j+.5)/bars-.5)*span
-   k.box(q.i===2?veneer('#c4966e'):walnut,x,3.13,0,.053,.169,q.d-.78)
+   run(q.i===2?veneer('#c4966e'):walnut,x,3.13,0,.053,.169,q.d-.78)
  }
  for(const side of [-1,1]){
    const z=side*(D-.41)
-   k.box(ink,0,3.122,z,span+.14,.105,.139)
-   k.box(lightFor(q),0,3.061,z,span-.26,.019,.051)
+   run(ink,0,3.122,z,span+.14,.105,.139)
+   run(lightFor(q),0,3.061,z,span-.26,.019,.051)
  }
 }
 
@@ -239,14 +252,17 @@ function cafePanels(k,q,walk,rear){
  }
 }
 
-export function joinery(k,q,walk,rear=-q.d/2){
+export function joinery(k,q,walk,rear=-q.d/2,lights=[]){
+ const run=ceilingKit(k,q,lights)
  const W=q.w/2,D=q.d/2
+ const service=['garage','bike','service'].includes(q.type)
+ if(walk&&service)fittedCeiling(run,q,rear)
  if(walk&&q.i===0){
    const lane=q.type==='garage'
    for(let j=0;j<Math.floor(q.w/2.8);j++){
      const x=-W+1.46+2.8*j
-     k.box(ink,x,3.102,0,.18,.079,q.d-.81)
-     k.box('!#ecf6ff',x,3.048,0,.098,.033,q.d-.97)
+     run(ink,x,3.102,0,.18,.079,q.d-.81)
+     run('!#ecf6ff',x,3.048,0,.098,.033,q.d-.97)
      if(lane){
        k.box('#e5b34a',x,.081,-D+.287,1.42,.082,.177)
        for(let s of [-1,1])k.box(ink,x+s*.407,.124,-D+.287,.235,.005,.181)
@@ -254,11 +270,10 @@ export function joinery(k,q,walk,rear=-q.d/2){
    }
  }
  if(q.open){
-   if(q.i!==0)openZone(k,q,walk)
+   if(q.i!==0)openZone(k,q,walk,run)
    return
  }
  const midZ=(rear+D)/2,spanZ=D-rear
- const service=['garage','bike','service'].includes(q.type)
  if(cafeScreen(q)){
    if(walk)cafeCeiling(k,q,rear)
    cafePanels(k,q,walk,rear)
@@ -274,7 +289,10 @@ export function joinery(k,q,walk,rear=-q.d/2){
      for(let j=1;j<(spanZ-.09)/.119;j++)k.box('#9da8af',0,3.177,rear+j*.119,q.w,.071,.009)
      for(let x=-W+.76;x<W-.56;x+=1.19)for(let z=rear+.78;z<D;z+=1.19)
        k.box('!#fffaef',x,3.123,z,.042,.04,.206)
-   }else if(q.i!==0)ceiling(soffit,{...q,d:spanZ})
+   }else if(!service&&q.i!==0){
+     if(q.type==='reception')ceiling(soffit,{...q,d:spanZ})
+     else fittedCeiling(run,q,rear)
+   }
    if(!service){
      for(const side of [-1,1]){
        k.box(stone,side*(W-.155),.138,midZ,.034,.186,spanZ-.188)
@@ -287,7 +305,9 @@ export function joinery(k,q,walk,rear=-q.d/2){
      }
      if(receptionScreen(q))textiles(k,q)
      else if(q.key==='3-1')textileStudy(k,q)
-     else if(['meeting','lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
+     else if(q.type==='office')pinboard(k,q,midZ,spanZ)
+     else if(q.type==='meeting')feltWall(k,q,midZ,spanZ)
+     else if(['lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
      else textiles(k,q)
    }
  }
@@ -299,7 +319,10 @@ export function joinery(k,q,walk,rear=-q.d/2){
    for(let j=-2;j<=2;j++){
      const z=j*half*.5
      k.box(ink,x,y,z,.144,h,.046)
-     for(const face of [-1,1])k.box(steel('#ac9e88'),x+face*.077,y,z,.01,h,.028)
+     for(const face of [-1,1]){
+       k.box(steel('#ac9e88'),x+face*.081,y,z,.018,h,.036)
+       k.box(steel('#d7b986'),x+face*.092,y,z,.006,h,.013)
+     }
    }
    for(const at of [bottom+.022,top-.022]){
      k.box(ink,x,at,0,.142,.044,2*half)
@@ -314,6 +337,11 @@ export function joinery(k,q,walk,rear=-q.d/2){
      k.box(walnut,x+face*.10,3.073,0,.072,.296,spanZ-.154)
      k.box(lightFor(q),x+face*.101,2.916,0,.066,.016,spanZ-.164)
    }
+   return
+ }
+ if(['office','meeting','gallery','lounge'].includes(q.type)){
+   wallLining(k,q,midZ,spanZ)
+   if(!walk)k.box(stone,W-.159,.138,midZ,.042,.19,spanZ-.29)
    return
  }
  if(!service){

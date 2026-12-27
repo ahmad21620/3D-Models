@@ -24,6 +24,7 @@ try{
    await p.route(/\/src\/obsidian\/visibility\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
      const body=src.replace(/function seeSite\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return true;')
+       .replace(/function seesOverhang\([^)]*\)\s*\{/,'$& if(globalThis.noClip)return true;')
        .replace(/part.visible\s*=/,'part.visible = globalThis.noClip||')
      assert.notEqual(body,src)
      await r.fulfill({response,body})
@@ -51,7 +52,11 @@ try{
  }`})
  const stats=[]
  const lobby=[[2.91,.39],[4.48,1.52],[4.48,3.8],[4.08,5.1],[4.08,8.35],[.52,7.3],[6.58,7.29]]
- const poses=[...lobby.flatMap(([x,z])=>[0,1.4,2.77,3.78,4.52,5.93].map((a,j)=>({
+ const returnViews=[[8.55,19.65],[13.7,6.7],[10.72,19.65]]
+ const mezzanine=returnViews.flatMap(([x,z])=>[0,.62,1.57,2.1,3.14,3.88,4.71,5.51].map((a,j)=>({
+   i:2,x,z,a,pitch:[.3,-.25,.04,.57,-.19,.41,.38,-.1][j],outside:false,y:0
+ })))
+ const poses=[...mezzanine,...lobby.flatMap(([x,z])=>[0,1.4,2.77,3.78,4.52,5.93].map((a,j)=>({
      i:1,x,z,a,pitch:[.71,-.25,.04,.57,-.19,.41][j],outside:false,y:0
    }))),...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots),
    ...[0,1.57,-1.57,3.14,-2.09,.47].map(a=>({...shots.mullions,terrace:{x:10.85,z:20.1,a,pitch:-.39}}))]

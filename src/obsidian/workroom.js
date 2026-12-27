@@ -11,6 +11,13 @@ export function deskKit(make,role){
  b(graphite,-.04,1.052,-.247,.046,.048,.174,.50)
  for(const x of [-.307,-.073])cy(graphite,x,x<-.2?.995:1.052,-.318,.061,.084,.061)
  b(alloy,0,1.063,-.181,.119,.138,.033)
+ // Strain relief clips parallel the two arms. The trunk terminates at
+ // the desk clamp, with a matching return into the under-desk tray.
+ b(graphite,-.19,1.002,-.337,.245,.009,.009,0,0,.24)
+ b(graphite,-.328,.882,-.319,.008,.207,.008)
+ b(graphite,-.307,.698,-.314,.024,.094,.023)
+ for(const x of [-.27,-.11])b(graphite,x,1.023+.24*(x+.19),-.324,.015,.057,.046)
+ cy(alloy,-.307,1.083,-.313,.046,.014,.046)
  b(graphite,.23,.77,-.32,.37,.017,.083)
  for(let j=0;j<3;j++){
    cy(white,.153+j*.071,.78,-.32,.046,.003,.046)
@@ -18,23 +25,66 @@ export function deskKit(make,role){
  }
  if(role==='screened'){
    r(linen('#919794'),0,1.069,-.378,1.57,.607,.042)
-   for(const s of [-1,1])b(alloy,.582*s,.804,-.366,.05,.195,.065)
+   const welt=linen('#5d6966')
+   b(welt,0,1.358,-.357,1.536,.005,.004)
+   for(const s of [-1,1]){
+     b(welt,.77*s,1.069,-.357,.005,.578,.004)
+     b(alloy,.582*s,.804,-.366,.05,.195,.065)
+     b(graphite,.582*s,.766,-.342,.067,.012,.07)
+     cy(graphite,.582*s,.868,-.334,.015,.007,.015,0,Math.PI/2)
+   }
+   // Magnetic slip rail and two individually staggered reference cards.
+   b(graphite,.535,1.257,-.35,.351,.019,.016)
+   for(const s of [-1,1]){
+     b(s<0?'#d6c6a9':'#b8c5bb',.535+s*.082,1.158,-.347,.135,.188,.003,0,0,s*.035)
+     b(alloy,.535+s*.082,1.25,-.341,.026,.023,.011)
+     for(let j=0;j<3;j++)b('#85857b',.526+s*.082,1.202-j*.013,-.345,.062+j*.011,.002,.001)
+   }
  }else if(role==='focus'){
    cy(alloy,-.681,.991,-.215,.018,.462,.018)
    cy(graphite,-.681,.775,-.215,.141,.029,.141)
    b(graphite,-.57,1.217,-.215,.257,.027,.039)
+   cy(graphite,-.681,1.215,-.215,.05,.049,.05,0,Math.PI/2)
+   cy(alloy,-.681,1.215,-.188,.02,.008,.02,0,Math.PI/2)
+   b(alloy,-.681,.79,-.172,.028,.007,.016)
+   for(const s of [-1,1])b(graphite,-.57,1.203,-.215+s*.018,.256,.012,.004)
    b('!#ffefcc',-.57,1.202,-.215,.225,.006,.029)
  }else{
    r(veneer('#835638'),-.65,.786,-.156,.264,.05,.236)
-   for(let j=0;j<4;j++)cy(j%2?alloy:graphite,-.7+j*.032,.82,-.15,.011,.158,.011,0,Math.PI/2)
+   for(let j=0;j<4;j++){
+     const x=-.7+j*.032
+     cy(j%2?alloy:graphite,x,.816,-.15,.011,.158,.011,0,Math.PI/2)
+     b(white,x,.82,-.205,.008,.005,.028)
+   }
+   for(const s of [-1,1])b(veneer('#593d2e'),-.65+s*.123,.814,-.156,.009,.017,.212)
  }
 }
 
 export function fittings(make,o,clear){
  const b=make('b'),r=make('r'),c=make('c'),ring=make('t')
  const t=o.role
- if(t==='session')meetingTable(make,0,clear)
- else if(t==='brief')screen(make,0)
+ if(t==='session'){
+   meetingTable(make,0,clear)
+   if(!clear){
+     // Boardroom microphone consoles, or a slim wireless presenter dock.
+     if(o.color===3){
+       for(const s of [-1,1]){
+         b(graphite,s*.416,.776,0,.129,.032,.093)
+         b(alloy,s*.416,.794,0,.111,.005,.073)
+         for(let j=-2;j<=2;j++)b(graphite,s*.416,.797,j*.01,.069,.002,.004)
+       }
+     }else{
+       b(graphite,.548,.767,.181,.113,.014,.193)
+       b(white,.548,.778,.181,.061,.013,.149)
+       b(graphite,.548,.786,.161,.038,.004,.046)
+     }
+   }
+ }else if(t==='brief'){
+   screen(make,0)
+   b(graphite,0,1.803,.019,.147,.045,.072)
+   c(alloy,0,1.804,.056,.038,.01,.038,0,Math.PI/2)
+   c(graphite,0,1.804,.062,.025,.005,.025,0,Math.PI/2)
+ }
  else if(t==='drawers'||t==='lockers'||t==='stores'){
    const low=t==='drawers',open=t==='stores'
    const h=low?.8:2,w=low?1.7:1.48,d=low?.48:.37
@@ -49,16 +99,30 @@ export function fittings(make,o,clear){
          r(i===o.color?powder('#a2764b'):white,x,y+.187,.134,.452,.333,.089)
          b(graphite,x,y+.221,.182,.123,.039,.004)
          b('#d5c9a9',x,y+.129,.181,.18,.061,.004)
+         b(graphite,x-.019,y+.141,.1835,.103,.007,.001)
+         b(graphite,x-.036,y+.12,.1835,.069,.004,.001)
+         b(i===1?powder('#995132'):powder('#456159'),x+.066,y+.129,.184,.023,.049,.002)
+         b(alloy,x,y+.237,.181,.15,.008,.008)
        }
      }
    }else for(let j=0;j<4;j++){
      const x=(j-1.5)*w/4
-     b(low?veneer('#916746'):powder(['#485c64','#8d978b','#c4b498'][o.color%3]),x,h*.5+.042,d*.5-.015,w/4-.008,h-.112,.03)
-     b(graphite,x,h*.73,d/2+.011,.126,.024,.024)
-     if(!low)for(let k=0;k<4;k++)b(graphite,x,1.793+k*.032,d/2+.002,.17,.009,.006)
+     b(low?veneer('#916746'):powder(['#485c64','#8d978b','#c4b498'][o.color%3]),x,h*.5+.042,d*.5-.019,w/4-.008,h-.112,.03)
+     b(graphite,x,h*.73,d/2-.003,.126,.024,.006)
+     if(!low){
+       for(let k=0;k<4;k++)b(graphite,x,1.793+k*.032,d/2-.004,.17,.009,.005)
+       b(white,x,1.648,.182,.135,.064,.004)
+       b(graphite,x,1.649,.185,.07,.009,.001)
+       for(let n=0;n<=j;n++)b(alloy,x-.046+n*.031,1.603,.182,.019,.009,.003)
+     }else{
+       for(const y of [.298,.519]){
+         b(graphite,x,y,.236,w/4-.009,.005,.003)
+         b(alloy,x,y-.033,.237,.123,.009,.004)
+       }
+     }
    }
  }else if(t==='rack'){
-   const enamel=powder(['#a56f48','#617064','#828b94','#b74e37','#374147','#caa461'][o.color])
+   const enamel=powder(['#a56f48','#617064','#828b94','#b74e37','#374147','#caa461'][o.color??0])
    for(const s of [-1,1]){
      const x=s*.511
      ring(graphite,x,.332,0,.662,.662,.32)
@@ -75,6 +139,23 @@ export function fittings(make,o,clear){
    c(graphite,.304,.9,0,.032,.515,.032,0,Math.PI/2)
    c(graphite,-.079,.29,0,.174,.059,.174,0,Math.PI/2)
    b(alloy,-.079,.29,0,.026,.037,.339)
+   // Chain runs, derailleur, opposed cranks, pedal blocks and brake levers.
+   for(const s of [-1,1]){
+     b(alloy,-.294,.31+s*.048,.054,.436,.007,.009,0,0,-.093+s*.149)
+     b(graphite,-.079,.29+s*.067,s*.123,.022,.149,.019)
+     b(alloy,-.079,.29+s*.142,s*.168,.079,.023,.111)
+     b(enamel,-.079,.29+s*.142,s*.224,.041,.013,.004)
+     c(graphite,.304,.9,s*.201,.043,.122,.043,0,Math.PI/2)
+     b(alloy,.331,.894,s*.176,.081,.013,.018)
+     b(alloy,.371,.888,s*.206,.013,.01,.087)
+   }
+   c(alloy,-.511,.332,.05,.064,.033,.064,0,Math.PI/2)
+   c(alloy,-.079,.29,.052,.161,.013,.161,0,Math.PI/2)
+   b(graphite,-.505,.294,.055,.024,.099,.022,0,0,.22)
+   b(graphite,-.206,.837,-.091,.02,.033,.081)
+   b(powder('#943526'),-.323,.826,0,.026,.03,.063)
+   b(white,.337,.866,0,.04,.031,.061)
+   b(graphite,-.185,.758,-.093,.052,.033,.196)
  }else return false
  return true
 }

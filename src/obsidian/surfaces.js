@@ -26,7 +26,7 @@ const base={value:layer(null,true)},detail={value:layer(null,false)}
 // the deviation from mean reflectance. G/B are tangent-space slopes.
 function architectural(bytes){
  const n=bytes?1024:1
- const a=new T.DataArrayTexture(bytes||new Uint8Array(12).fill(128),n,n,3)
+ const a=new T.DataArrayTexture(bytes||new Uint8Array(24).fill(128),n,n,6)
  a.wrapS=a.wrapT=T.RepeatWrapping
  a.minFilter=T.LinearMipmapLinearFilter
  a.magFilter=T.LinearFilter
@@ -51,9 +51,19 @@ async function decode(file,n=tileSize,depth=mapped.length){
  }
  return new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data.buffer)
 }
+async function scans(){
+ const bank=new Uint8Array(6*1024*1024*4)
+ const raw=await decode('architecture',1024,3)
+ bank.set(raw)
+ await Promise.all(['oak','walnut','marble'].map(async(name,i)=>{
+   const data=await decode('cafe-'+name,1024,1).catch(()=>raw.subarray((i===2?2:1)*4194304,(i===2?3:2)*4194304))
+   bank.set(data,(3+i)*4194304)
+ }))
+ return bank
+}
 export function prepareSurfaces(){
  if(!pending)pending=Promise.all([decode('albedo'),decode('normal-roughness'),
-   decode('architecture',1024,3).catch(()=>null)]).then(([rgb,nr,arch])=>{
+   scans().catch(()=>null)]).then(([rgb,nr,arch])=>{
    if(arch){relief.value.dispose();relief.value=architectural(arch)}
    base.value.dispose();detail.value.dispose()
    base.value=layer(rgb,true);detail.value=layer(nr,false)
@@ -337,6 +347,66 @@ const joineryColor=`
  }
 `
 
+// The long axis of the sawn oak and rotary-cut walnut scans is U.
+// The stone scan includes its own staggered joints and honed edges.
+const roomColor=`
+ #include <color_fragment>
+ float kind=surfaceID;
+ float finishMetal=kind==4.?1.:0.;
+ float finishRough=.75;
+ vec2 slope=vec2(0.);
+ if(kind==1.){
+   vec3 scan=texture(relief,vec3(finishUV.yx*1.07,woodLayer)).rgb-.502;
+   diffuseColor.rgb*=1.+1.97*scan.r;
+   slope=scan.bg*vec2(.34,.21);
+   finishRough=clamp(.346-.41*scan.r,.22,.52);
+ }else if(kind==6.||kind==0.){
+   bool honed=kind==6.&&stoneLayer>3.&&finishUV.w>.9;
+   float layer=kind==0.?0.:honed?stoneLayer:2.;
+   vec3 scan=texture(relief,vec3(finishUV.xy*(honed?.52:1.),layer)).rgb-.502;
+   diffuseColor.rgb*=1.+(honed?1.26:1.04)*scan.r;
+   slope=(honed?.2:.48)*scan.gb;
+   finishRough=(kind==0.?.76:honed?.29:.46)-.22*scan.r;
+ }else if(kind==4.||kind==5.){
+   vec3 satin=texture(finishDetail,vec3(finishUV.xy,kind-1.)).rgb;
+   slope=(satin.rg-.5)*vec2(.34,.16);
+   finishRough=kind==4.?clamp(satin.b-.061,.155,.39):satin.b+.046;
+   diffuseColor.rgb*=1.+.32*(satin.r-.5);
+ }else if(kind==9.){
+   float mid=abs(finishUV.x-.5);
+   diffuseColor.rgb*=.71+.45*finishUV.y+.51*(1.-smoothstep(.004,.016+fwidth(mid),mid));
+   finishRough=.44+.16*finishUV.y;
+ }else{
+   vec3 uvw=vec3(finishUV.xy,kind-1.);
+   vec3 grain=texture(finishBase,uvw).rgb;
+   vec3 data=texture(finishDetail,uvw).rgb;
+   diffuseColor.rgb*=grain*1.58;
+   finishRough=data.b;
+   slope=data.rg*2.-1.;
+   if(kind==2.&&finishUV.w>.9){
+     // Quarter-turn carpet tile nap, a half-metre repeat with a linear
+     // broken stripe. Fade just the yarn pattern past its sampling limit.
+     vec2 p=finishUV.xy*vec2(.31478,.3901);
+     vec2 cell=floor(p*2.);
+     float turn=mod(cell.x+cell.y,2.);
+     float yarn=mix(p.x,p.y,turn);
+     vec2 scale=fwidth(p);
+     float crisp=1.-smoothstep(.002,.012,max(scale.x,scale.y));
+     float streak=fract(yarn*76.5+dot(cell,vec2(.31,.17)));
+     diffuseColor.rgb*=1.+.038*(turn-.5)+.072*(streak-.5)*crisp;
+     vec2 rim=rugHalf-abs(p);
+     float inset=min(rim.x,rim.y);
+     if(inset<.021){
+       vec2 edgeUV=vec2(rim.x<rim.y?p.y:p.x,inset)/.021;
+       vec3 thread=texture2D(stitch,edgeUV).rgb;
+       float amount=1.-smoothstep(.017,.021,inset);
+       diffuseColor.rgb*=mix(1.,thread.r*1.35,amount);
+       slope+=amount*(thread.gb-.5);
+     }
+   }
+ }
+`
+
 const applied=new WeakSet()
 export function texture(root){
  root.traverse(o=>{
@@ -374,10 +444,13 @@ export function texture(root){
    const bistro=o.userData.bistro
    const scan=o.userData.marble?'marble':bistro==='J'?'walnut':bistro==='O'||bistro==='B'?'oak':null
    const casework=o.userData.casework
+   const carGlass=m.userData.windscreen
+   const zone=root.userData.finishRoom
+   const fitted=zone&&!blades&&!scan&&!bistro&&!casework
    const pixels=scan&&cafeScan(scan,m)
    const fixed=m.userData.finishID
    const staticKind=fixed===0||fixed===6?fixed:null
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v7-'+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v8-'+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
      s.uniforms.relief=relief
@@ -385,6 +458,11 @@ export function texture(root){
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}
      if(scan)s.uniforms.cafeScan=pixels
+     if(fitted){
+       const oak=zone.type==='office'&&!/Directors|Quiet/.test(zone.name)||zone.type==='gallery'||zone.type==='cafe'
+       s.uniforms.woodLayer={value:oak?3:4}
+       s.uniforms.stoneLayer={value:zone.i>0&&zone.type!=='service'?5:2}
+     }
      const mapping=blades?`
        #include <project_vertex>
        surfaceID=9.;
@@ -410,13 +488,18 @@ export function texture(root){
          finishUV.xy=p.xz*.25;
        `):project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
-     s.fragmentShader=(scan?'uniform sampler2D cafeScan;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
+     s.fragmentShader=(fitted?'uniform float woodLayer,stoneLayer;\n':'')+(scan?'uniform sampler2D cafeScan;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
        scan?scanShader(scan)+(bistro==='B'?barShade:''):bistro==='L'?
        '#include <color_fragment>\nconst float kind=4.,finishMetal=1.;float finishRough=.115;vec2 slope=vec2(0.);':
-       casework?joineryColor:blades||staticKind!==null?color.replace('float kind=surfaceID;','const float kind='+(blades?9:staticKind)+'.;'):color)
+       casework?joineryColor:fitted?staticKind===null?roomColor:
+       roomColor.replace('float kind=surfaceID;','const float kind='+staticKind+'.;'):blades||staticKind!==null?color.replace('float kind=surfaceID;','const float kind='+(blades?9:staticKind)+'.;'):color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')
        .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=finishMetal;')
-       .replace('#include <normal_fragment_maps>',bump)
+       .replace('#include <normal_fragment_maps>',bump+(carGlass?`
+         float rake=1.-abs(dot(normal,normalize(vViewPosition)));
+         diffuseColor.a+=.63*rake*rake;
+         finishRough=.146;
+       `:''))
        .replace('#include <opaque_fragment>',sheen)
    }
  })

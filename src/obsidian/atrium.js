@@ -66,9 +66,17 @@ export function concourse(g,k,i){
          b('!#ffdfaa',x+direction*.069,1.322,z+side*.996,.022,2.53,.022)
          for(let j=0;j<7;j++)b(steel('#ba9975'),x+direction*.061,.274,z+side*(.061+j*.136),.01,.016,.083)
        }
+       // Raised bronze head, a shadow line at the door and a recessed
+       // warm slot under the outer cap. Stay inside the jamb projection.
+       b(edge,x+direction*.048,2.561,z,.042,.112,2.073)
+       b(bronze,x+direction*.078,2.598,z,.038,.057,2.173)
+       b('!#ffdda1',x+direction*.081,2.558,z,.015,.017,1.968)
+       b(steel('#d1bb95'),x+direction*.061,.065,z,.016,.047,1.953)
+       b(bronze,x+direction*.027,2.798,z,.038,.289,.583)
        b(powder('#292a2a'),x+direction*.048,2.798,z,.065,.253,.54)
        for(const s of [-1,1])b('!#ffdfa9',x+direction*.087,2.792,z+s*.055,.014,.024,.149,0,s*.61)
      }
+     b(bronze,x+direction*.024,1.218,13,.038,.562,.222)
      b(powder('#292a2a'),x+direction*.041,1.218,13,.064,.529,.195)
      for(const h of [1.142,1.287])k.cyl('!#ffdfa9',x+direction*.085,h,13,.062,.025,.062,0,0,Math.PI/2)
    }

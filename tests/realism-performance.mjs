@@ -10,6 +10,9 @@ import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {loadWalk,shots} from './realism-camera.mjs'
 
+// --garage isolates the street ramp and a round trip via both stairs.
+const garageRun=process.argv.includes('--garage')
+const buildingRun=process.argv.includes('--building')
 const cafeRun=process.argv.includes('--cafe')
 const accessRun=process.argv.includes('--access')
 const quick=process.argv.includes('--quick')
@@ -37,6 +40,15 @@ const routes={
     [8,43,8.83,Math.PI,-.08,'turn'],[11,43,18.9,Math.PI+.2,-.1,'parking'],
     [13,43,18.9,0,-.08,'turn'],[16,43,8.83,0,-.08,'parking'],
     [17,43,8.83,-Math.PI/2,.12,'turn'],[24,69,8.83,-Math.PI/2,.12,'up']
+  ]},
+  garageStairs:{level:1,outside:false,points:[
+    [0,40.5,19.65,0,-.28,'east'],[3.1,40.5,9.6,.65,-.28,'down'],
+    [4.1,38.3,9.6,2.36,-.28,'landing'],[7.2,38.3,19.65,2.8,-.19,'garage'],
+    [8.2,38.3,19.65,Math.PI/2,-.08,'turn'],[17.2,8.6,19.65,Math.PI/2,-.08,'cross'],
+    [18.2,8.6,19.65,0,.14,'west'],[21.3,8.6,9.6,-.65,.14,'up'],
+    [22.3,10.8,9.6,-2.36,.14,'landing'],[25.4,10.8,19.65,-2.8,.07,'lobby'],
+    [26.4,10.8,19.65,-Math.PI/2,-.08,'turn'],[35.4,40.5,19.65,-Math.PI/2,-.08,'cross'],
+    [36.4,40.5,19.65,0,-.28,'east']
   ]},
   roof:{level:6,outside:false,points:[
     [0,8.55,19.65,0,.14,'start'],[3.1,8.55,9.6,-.65,.14,'up'],
@@ -320,7 +332,10 @@ try{
       assert.ok(rows.every(r=>r.calls>0&&r.triangles>0))
       if(id==='cafe')assert.ok(rows.some(r=>r.side==='1-0')&&rows.some(r=>r.side!=='1-0'))
       if(id==='roof')assert.ok(rows.some(r=>r.roof&&!r.flight))
-      if(id==='ramp')assert.ok(rows.some(r=>r.i===0))
+      if(id==='ramp'||id==='garageStairs')assert.ok(rows.some(r=>r.i===0))
+      if(id==='garageStairs')for(const east of [true,false]){
+        assert.ok(rows.some(r=>r.flight&&(r.x>20)===east))
+      }
       if(id==='office'){
         assert.ok(rows.some(r=>r.side==='3-0'))
         assert.ok(rows.filter(r=>r.rebuild).length>=2*(params.repeat||1))
@@ -328,8 +343,8 @@ try{
       if(id==='arrival')assert.ok(rows.some(r=>r.side!=='outside'))
       return run
     }
-    if(accessRun||cafeRun){
-      for(const id of cafeRun?['cafe']:['ramp','roof','arrival','office']){
+    if(accessRun||cafeRun||buildingRun||garageRun){
+      for(const id of garageRun?['ramp','garageStairs']:buildingRun?['office','cafe','ramp','roof']:cafeRun?['cafe']:['ramp','roof','arrival','office']){
         if(process.argv.includes('--profile'))await record('profile-'+id,id,{mode:'query',seconds:10,splitGround:true})
         const r=await record(id+'-1',id,{seconds:quick?9:routes[id].points.at(-1)[0]})
         const frames=[...new Set(r.trace.present)]

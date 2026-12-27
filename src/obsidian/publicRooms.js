@@ -113,8 +113,15 @@ export function publicPiece(o,make,dye){
    b('!#ffe2b7',0,2.873,.138,1.469,.023,.018)
    b(coal,0,1.892,.151,1.54,1.934,.067)
    make('m'+(4+section))('!#ffffff',0,1.91,.191,1.54,1.782,1)
-   for(let j=0;j<3;j++)r(coal,(j-1)*.39,.767,.19,.382,.161,.161)
+   for(let j=0;j<3;j++){
+     const x=(j-1)*.39
+     r(coal,x,.767,.19,.382,.161,.161)
+     b(linen('#303131'),x,.767,.27,.34,.118,.008)
+     b(metal,x+.129,.734,.275,.04,.008,.003)
+   }
  }else if(['welcome','checkin','machine','pantry','serve'].includes(role)){
+   const floor=Number(o.id?.split('-')[0])||1
+   const cream=powder(['#cbc6bc','#cbc6bc','#d2c8b7','#647b77','#795547','#4d5964','#aca08b'][floor]||'#cbc6bc')
    const desk=role==='welcome',island=role==='serve',low=role==='checkin',w=desk||island?2.2:1.8
    const H=low?.83:desk||island?1.05:.932
    const staff=desk||island||low?-1:1
@@ -152,6 +159,13 @@ export function publicPiece(o,make,dye){
      r(coal,-.11,H+.306,0,.647,.378,.037)
      make('m1')('!#ffffff',-.11,H+.306,-.022,.622,.349,1,Math.PI)
      b(coal,-.16,H+.011,-.223,.43,.022,.13)
+     // Customer-facing sign holder and document slot.
+     b(metal,.63,H+.009,.135,.356,.018,.089)
+     b(coal,.63,H+.109,.135,.31,.191,.018,0,-.12)
+     b(cream,.63,H+.111,.145,.284,.162,.003,0,-.12)
+     for(let j=0;j<3;j++)b(malt,.63,H+.13-.016*j,.145+.002*j,.14-.032*j,.004,.004,0,-.12)
+     b(coal,.388,H+.003,-.197,.255,.006,.088)
+     b(metal,.388,H+.007,-.197,.222,.003,.008)
      c(metal,-.875,H+.21,.06,.019,.42,.019)
      c(coal,-.875,H+.012,.06,.174,.024,.174)
      f(cream,-.875,H+.444,.06,.231,.148,.231)

@@ -19,6 +19,20 @@ Obsidian saves, comparisons and fixture totals include the entire building. The 
 
 Checkout is simulated. Use sample contact details. The application does not send an order or process payment. The 3D views require WebGL 2. Without WebGL, use the selection lists and editor controls. Lighting, construction and walking are visual approximations.
 
+## Obsidian lighting assets
+
+Walk uses scanned material layers, per-room floor occlusion and local reflections. The lobby café retains its dedicated floor lightmap and glass captures. For the other rooms, moving a preset fixture or piece of furniture switches that room to live contact shadows, lighting volumes and the generic environment until the layout matches again. Exterior views through the glass always use the live scene.
+
+After changing a preset, room order, geometry or lighting, start Vite on port 4174. Use Chrome with the detailed chair model available. Run these commands in order from the project root.
+
+```sh
+node design/obsidian/assets/building_bake.mjs --shadows
+node design/obsidian/assets/building_bake.mjs --reflections
+node tests/realism-building.mjs evidence/realism/rooms --fitted
+```
+
+The first pass projects the furniture onto each finished floor from hemisphere, window and ceiling samples. The second pass captures the lit rooms with recursive reflections disabled. Keep both WebP files and the probe centres in `public/finishes/building-*` together. The survey checks camera access and lighting coverage for every area, then moves and restores a fixture and desk. Run `node tests/realism-performance.mjs --building --1080p --output=evidence/realism/native` with a fresh output directory to measure presented frames on the Intel HD 630. Add `--profile` for separate GPU timings.
+
 ## Verification
 
 With the preview running at port 4174 and Edge installed, use a fresh output directory name for each capture series. The scripts use isolated browser contexts.
@@ -27,6 +41,7 @@ With the preview running at port 4174 and Edge installed, use a fresh output dir
 - `node tests/atlas.mjs atlas-run` records motion from the village into the studio, walking and return.
 - `node tests/building.mjs project-run` exercises furniture, lighting, saving, comparison, budget, checkout and stairs.
 - `node tests/district.mjs district-run` visits all three residences and seven plans, checks all six fixture types and samples frame intervals.
+- `node tests/realism-garage.mjs evidence/realism/entrances` runs both stairwells and the street ramp in both directions in Chrome. It checks clearance across the rendered openings and saves each camera view. Use `node tests/realism-ramp-view.mjs evidence/realism/ramp` for the angled view comparisons and `node tests/realism-performance.mjs --garage --1080p --output=evidence/realism/garage-native` for displayed frame timing.
 - `node tests/landings.mjs stairs-run` tests the 320 px viewport and stair round trips using the visible map position.
 - `node tests/accessible.mjs fallback-run` checks reduced motion, unavailable WebGL, named saves and restoration.
 - `npx esbuild tests/geometry.js --platform=node --format=esm --bundle --outfile=dist-obsidian/geometry.mjs` followed by `node dist-obsidian/geometry.mjs` checks preset furnishing overlaps, reachable entries and both stair cores. Rebuild before distributing the preview to exclude the test bundle.

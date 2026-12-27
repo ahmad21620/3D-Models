@@ -67,7 +67,7 @@ export function covered(walls,eye,x,z,X,Z){
  return until>=1
 }
 
-function hidden(walls,eye,{min,max}){
+export function hidden(walls,eye,{min,max}){
  const x=eye.x<min.x?min.x:eye.x>max.x?max.x:null
  const z=eye.z<min.z?min.z:eye.z>max.z?max.z:null
  return (x!==null||z!==null)&&
@@ -75,7 +75,7 @@ function hidden(walls,eye,{min,max}){
    (z===null||covered(walls,eye,min.x,z,max.x,z))
 }
 
-function canSee(walls,eye,q,door,window){
+export function canSee(walls,eye,q,door,window){
  const [x,z]=local(q,eye.x,eye.z)
  const d=q.d/2
  if(z<-d+.33)return !hidden(walls,eye,window)

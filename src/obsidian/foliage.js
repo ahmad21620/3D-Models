@@ -129,7 +129,7 @@ export function mapleMaterial(mat,env){
      vec3 slope=_lightpos-_lightneg;
      vec3 n=normalize(mat3(modelMatrix)*slope/length(modelMatrix[0].xyz)+vec3(0.,.21,0.));
      float openness=.5*_lightpos.y+.125*(_lightpos.x+_lightneg.x+_lightpos.z+_lightneg.z);
-     canopyLight=mix(leafEarth,leafSky,.7+.29*n.y)*(.38+.81*openness);
+     canopyLight=mix(leafEarth,leafSky,.7+.29*n.y)*(.49+.76*openness);
      // A cool, low-saturation understorey below the younger warm shoots.
      canopyLight*=mix(vec3(.86,.95,1.14),vec3(1.09,1.,.88),openness);
      skyBend=mat3(viewMatrix)*n;
@@ -199,7 +199,7 @@ export function sprayMaterial(mat,env,grass){
      float exposed=smoothstep(.18,.93,access);
      float openness=mix(.61,1.,exposed);
      vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
-     vColor.rgb*=fill*daylight*(.34+.78*access)+leafBeam*access*openness*(wrap+through*vec3(1.24,1.12,.68));
+     vColor.rgb*=fill*daylight*(.49+.69*access)+leafBeam*access*openness*(wrap+through*vec3(1.24,1.12,.68));
      // Suspend a neutral diffuse component in the thin leaves. Vegetation
      // retains its luminance in shade without pushing green into cyan.
      float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));

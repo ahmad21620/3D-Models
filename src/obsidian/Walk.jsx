@@ -1,3 +1,5 @@
+import {preparePrints} from './wallFit'
+import {prepareBuildingLight,releaseBuildingLight} from './buildingLight'
 import {asBuilt} from './cafeLighting'
 import {stoneReturn} from './roomReflection'
 import {finish as surfaceID,concrete} from './finishLibrary'
@@ -7,8 +9,8 @@ import {depthShell,finishDepth} from './depthShell'
 import {optics,diffuserGlow} from './air'
 import {attachDepth,hardwareSun} from './hardwareSun'
 import {cropProjection,spatialBatches} from './spatialBatches'
-import {seeSite,showShell,storeyBounds} from './visibility'
-import {visibleRooms,chairVisibility} from './visibleRooms'
+import {seesOverhang,seeSite,showShell,storeyBounds} from './visibility'
+import {visibleRooms,chairVisibility,hidden,canSee} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
@@ -135,8 +137,9 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
  }
  }
  k.finish();scene.add(g)
+ if(!archive)g.userData.finishRoom={i,type:'concourse'}
  texture(g)
- indirectHall(g,i,time)
+ indirectHall(g,i,time,!archive)
  if(i===1&&!archive)stoneReturn(skins[0],'arrival',time)
  g.userData.rooms=[]
  for(const q of plans[i]){
@@ -149,7 +152,7 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    room.add(lamps)
    lamps.userData.luminaires=true
    daylight(room,q,time,true,live,false,weather)
-   if(q.key==='1-13'&&!archive){
+   if(q.key==='1-13'&&!archive&&!room.userData.fitted){
      for(const m of room.children)if(m.userData.finishes?.includes(surfaceID.concrete)&&m.material.isMeshStandardMaterial)stoneReturn(m,'foyer',time)
    }
    if(!q.open&&q.type!=='garage')plaque(group,q.name,0,2.99,q.d/2+.102,1.53)
@@ -202,15 +205,26 @@ function rampRooms(basement,eye){
  if(eye.x<lintel+.18||Math.abs(across)>half-.06)return
  const d=eye.x-foot
  const left=(half+.09+across)/d,right=(half+.09-across)/d
- const through=box=>{
-   const dx=Math.max(d,eye.x-box.min.x)
-   return box.max.z>=eye.z-left*dx&&box.min.z<=eye.z+right*dx
+ // The 2.876 m lintel bounds the highest visible point beyond it.
+ // Use the nearest edge of each box and allow 44 mm at the lip. For a
+ // viewer above the lintel every ray that continues west must descend
+ // below the full-height partitions, even during the street preview.
+ const slope=(eye.y-basement.position.y-2.92)/(eye.x-lintel)
+ const walls=basement.userData.walls
+ const through=({min,max})=>{
+   const dx=Math.max(d,eye.x-min.x)
+   if(max.z<eye.z-left*dx||min.z>eye.z+right*dx)return false
+   if(max.x>=foot||slope<=0)return true
+   return min.y<=2.92-(lintel-max.x)*slope&&!hidden(walls,eye,{min,max})
  }
- for(const {group,bounds,contents} of basement.userData.rooms){
+ for(const {group,bounds,contents,q,door,window} of basement.userData.rooms){
    if(!group.visible)continue
    if(!through(bounds)){group.visible=false;continue}
+   const closed=slope>0&&bounds.max.x<foot&&!q.open&&q.type!=='garage'&&
+     !canSee(walls,eye,q,door,window)
    for(const mesh of contents){
-     if(mesh.visible&&mesh.userData.walkBounds&&!through(mesh.userData.walkBounds))mesh.visible=false
+     const box=mesh.userData.walkBounds
+     if(mesh.visible&&(closed||box&&!through(box)))mesh.visible=false
    }
  }
 }
@@ -336,6 +350,8 @@ export function Walk({path,go,studio}){
    if(cancelled)return
    renderer.compile(district.scene,district.camera)
    renderer.compile(glassPass,camera)
+   await preparePrints()
+   await prepareBuildingLight()
    for(let i=0;i<levels.length;i++){
      await nextTask()
      if(cancelled)return
@@ -410,9 +426,8 @@ export function Walk({path,go,studio}){
  const sideView=enclosed?.sideWindow&&frustum.intersectsBox(enclosed.sideWindow)
  const seesHall=(!pos.roof||!!pos.flight)&&!hiddenExit&&(!enclosed||sideView||frustum.intersectsBox(enclosed.door))
  const windowVisible=current>0&&enclosed&&hasWindow(q)&&frustum.intersectsBox(enclosed.window)
- // On the three full-width office floors, a corridor can see the site
- // only through these facade openings. The narrower floors and the
- // stair exit retain their own visibility and projection rules.
+ // Crop street draws to visible facade openings in the halls. The
+ // stair exit and the roof have independent projection rules.
  siteOpenings.length=0
  // At eye height in the west lobby the ceiling and the closed sides
  // of the stair cores screen every higher storey. Even the far tip of
@@ -420,15 +435,28 @@ export function Walk({path,go,studio}){
  // west of x=28. Keep the outside, stair and shadow paths unchanged.
  const westLobby=current===1&&!pos.outside&&!pos.flight&&pos.x>.48&&pos.x<6.65&&
    pos.z>.36&&pos.z<9.44&&camera.position.y>1.45&&camera.position.y<1.78
- const corridor=!enclosed&&current>=3&&current<=5&&(!shaft||pos.z>=17.7)
- const driveView=!current&&!shaft&&!enclosed&&frustum.intersectsBox(portal)
+ const inset=(current===1||current===2)&&!pos.outside&&!shaft&&pos.x<41.5&&
+   camera.position.y>.16&&camera.position.y<3.12
+ const corridor=!enclosed&&(inset||current>=3&&current<=5)&&(!shaft||pos.z>=17.7)
+ // Above the opening the street can be straight ahead while the
+ // entire horizontal cut is below or behind the camera.
+ const driveView=!current&&!shaft&&!enclosed&&(
+   camera.position.y>=portal.min.y&&rampLane(pos.x,pos.z)||frustum.intersectsBox(portal))
  const seesDistrict=onRoof&&!hiddenExit||driveView||windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,(corridor||westLobby)&&siteOpenings))
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.
- const sealed=(hiddenExit||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
+ const behindCeiling=inset&&!seesOverhang(current,camera.position,frustum,world.userData.walls)
+ const sealed=(hiddenExit||behindCeiling||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
  // Keep the stair enclosure around the eye, even when the projection
  // of its exit is entirely on the far side of the roof.
  showShell(world.userData.shell,frustum,sealed||westLobby,renderer.shadowMap.needsUpdate)
+ if(current===2){
+   // The top of the ground-floor fascia meets the mezzanine floor
+   // at y=0. Retain the actual edge even at a subpixel grazing angle.
+   const ground=shell.children[0]
+   ground.userData.interior.visible=!(behindCeiling&&!renderer.shadowMap.needsUpdate)
+   if(behindCeiling)ground.visible=true
+ }
  if(onRoof){
    shell.children.at(-1).visible=true
    if(!renderer.shadowMap.needsUpdate&&behindDeck(camera.position)){
@@ -442,7 +470,7 @@ export function Walk({path,go,studio}){
  // Door-only culling cannot bound the second sightline into the cafe.
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
  world.userData.floorBatches?.(vp,renderer.shadowMap.needsUpdate)
- world.userData.prime(!pos.outside)
+ if(current)world.userData.prime(!pos.outside)
  if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
  const basement=levelsInUse.get(0).world
  const drive=basement.userData.approach
@@ -485,6 +513,7 @@ export function Walk({path,go,studio}){
      for(const m of e.contents)m.visible=true
    }
    if(!renderer.shadowMap.needsUpdate)rampRooms(basement,camera.position)
+   if(!current)basement.userData.prime(true)
  }
  liveVista=false
  lens.draw(scene,camera,true,0,target=>{
@@ -513,7 +542,7 @@ export function Walk({path,go,studio}){
  })
  // Composite the interior decals over the live district with its depth
  // still bound. A window seen through the cafe must not overwrite the film.
- if(current>0&&!sealed){
+ if(current===1||current>1&&!sealed){
    cafeGlass.position.y=rise[1]-rise[current]
    reception.position.y=transom.bottom+(transom.top-transom.bottom)/2+cafeGlass.position.y
    glassPass.updateMatrixWorld()
@@ -597,6 +626,7 @@ export function Walk({path,go,studio}){
    cancelled=true
    disconnect()
    renderer.domElement.style.visibility=''
+   releaseBuildingLight()
    district.dispose();lens.dispose();dispose(glassPass)
    if(world)scene.remove(world)
    detachPreview()
