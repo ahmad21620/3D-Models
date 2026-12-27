@@ -52,7 +52,14 @@ try{
      rects.push({x,z,w,d})
    }},room,true)
    const area=rects.reduce((sum,r)=>sum+r.w*r.d,0)
-   assert.ok(Math.abs(area-room.w*(room.d/2-rearLimit(room)))<1e-5,room.key+' incomplete floor')
+   // A closed room terminates inside its wall cores. Check the
+   // finished footprint and the wall overlap as well as total area.
+   const trim=room.open?0:.058,back=rearLimit(room)+(room.open?0:.042)
+   const half=room.w/2-trim
+   for(const {x,z,w,d} of rects){
+     assert.ok(Math.abs(x)+w/2<=half+1e-6&&z-d/2>=back-1e-6&&z+d/2<=room.d/2+1e-6,room.key+' escapes room')
+   }
+   assert.ok(Math.abs(area-2*half*(room.d/2-back))<1e-5,room.key+' incomplete floor')
  }
  // Use a large unobstructed specimen so every type, even the car, fits
  // entirely on each side of the textile edge after a quarter turn.
@@ -60,7 +67,7 @@ try{
  const pieces=[]
  roomFloor({rnd:()=>.5,box:(color,x,y,z,w,h,d)=>pieces.push({color,x,z,w,d,top:y+h/2})},suite,true)
  const floors=[0,suite.d*.425].map(z=>pieces.find(r=>Math.abs(r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2))
- assert.ok(['#958571','#b2a390'].includes(floors[0].color))
+ assert.equal(floors[0].color,'#85817a')
  assert.notEqual(floors[0].color,floors[1].color)
  for(const [walk,lod] of [[false,0],[true,0],[true,1]]){
   for(const [t,desc] of Object.entries(inventory)){

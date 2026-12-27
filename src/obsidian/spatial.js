@@ -1,3 +1,4 @@
+import {asBuilt} from './cafeLighting'
 import {cores} from './access'
 import {finish,veneer,concrete,steel} from './finishLibrary'
 import {receptionGlass} from './cafeGlazing'
@@ -47,6 +48,7 @@ export function roomFloor(k,q,local=false,selected=false){
  }
  const plain=q.type==='bike'?concrete('#c5ad8f'):veneer(q.type==='office'?'#c5ad8f':'#e2c7a6')
  if(q.type==='service'||q.i===0&&q.type!=='lounge')return piece(concrete('#a19e94'),-W,W,rear,D)
+ if(q.key==='1-0')return piece(concrete('#dccfbe'),-W,W,rear,D)
  if(q.type==='cafe'||q.type==='reception')return piece(concrete('#b6b2aa'),-W,W,rear,D)
  if(!local||q.type==='bike')return piece(plain,-W,W,rear,D)
  let left=-W,right=W,back=rear,front=D
@@ -140,7 +142,13 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  const r=new T.Group(),k=kit(r,walk)
  const W=q.w/2,D=q.d/2,rear=rearLimit(q)
  partition(k,q,3.24,!walk,true)
- roomFloor(k,q,true)
+ if(q.key==='1-0'){
+   const tile=kit(r,walk)
+   roomFloor(tile,q,true)
+   tile.finish()
+   r.children.at(-1).userData.marble=true
+   r.userData.furnished=walk&&asBuilt(items)
+ }else roomFloor(k,q,true)
  if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,concrete('#bea17f'))
  joinery(k,q,walk,rear)
  if(!walk&&receptionScreen(q))r.add(receptionGlass(true))
@@ -153,7 +161,12 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
- texture(r);if(items)contact(r,q,items,walk,lights)
+ if(walk&&q.key==='1-0')for(const mesh of r.children){
+   const f=mesh.userData.finishes
+   if(mesh.geometry.type==='ExtrudeGeometry'&&mesh.userData.ids?.every(id=>items?.some(o=>o.id===id&&o.role==='serve')))mesh.userData.bistro='B'
+   mesh.userData.casework=!!f&&f.every(id=>id===0||id===1||id===4||id===5||id===6)
+ }
+ texture(r);if(items&&!r.userData.furnished)contact(r,q,items,walk,lights)
  return r
 }
 

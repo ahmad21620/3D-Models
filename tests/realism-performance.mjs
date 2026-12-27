@@ -1,4 +1,4 @@
-// node tests/village-gpu.mjs --dry --output=evidence/realism/02
+// node tests/realism-performance.mjs --cafe --profile --1080p --output=evidence/realism/cafe/native
 // New Chrome profile, no weather, native resolution, no user data.
 // --access measures the east ramp and the two-way roof stair at both sizes.
 // Use --quick to exercise routes and instrumentation before a long run.
@@ -10,6 +10,7 @@ import {join} from 'node:path'
 import {chromium} from 'playwright'
 import {loadWalk,shots} from './realism-camera.mjs'
 
+const cafeRun=process.argv.includes('--cafe')
 const accessRun=process.argv.includes('--access')
 const quick=process.argv.includes('--quick')
 const fullHD=process.argv.includes('--1080p')
@@ -24,6 +25,13 @@ const power=()=>process.platform!=='win32'?'unknown':execFileSync('powershell.ex
 // Seconds, x, z, heading, pitch, segment name. Pass every corner exactly
 // even when a long frame spans several path segments. Each path closes.
 const routes={
+  cafe:{level:1,outside:false,points:[
+    [0,4.08,8.35,0,-.12,'hall'],[2.2,4.08,5.1,.28,-.18,'door'],
+    [3.2,4.48,4.12,.8,-.25,'tables'],[5.2,4.48,1.52,1.69,-.21,'chairs'],
+    [7.6,4.48,1.52,3.14,-.24,'pan'],[10,4.48,2.1,4.52,-.25,'bar'],
+    [12.7,4.48,4.1,3.41,-.09,'glass'],[13.8,4.08,5.1,3.14,-.02,'aisle'],
+    [16.2,4.08,8.35,3.14,.04,'exit'],[18.4,4.08,8.35,Math.PI*2,-.12,'turn']
+  ]},
   ramp:{level:1,outside:true,y:-1/3,points:[
     [0,69,8.83,Math.PI/2,-.18,'street'],[7,43,8.83,Math.PI/2,-.13,'down'],
     [8,43,8.83,Math.PI,-.08,'turn'],[11,43,18.9,Math.PI+.2,-.1,'parking'],
@@ -310,6 +318,7 @@ try{
         assert.equal(check.visible,'visible')
       }
       assert.ok(rows.every(r=>r.calls>0&&r.triangles>0))
+      if(id==='cafe')assert.ok(rows.some(r=>r.side==='1-0')&&rows.some(r=>r.side!=='1-0'))
       if(id==='roof')assert.ok(rows.some(r=>r.roof&&!r.flight))
       if(id==='ramp')assert.ok(rows.some(r=>r.i===0))
       if(id==='office'){
@@ -319,12 +328,19 @@ try{
       if(id==='arrival')assert.ok(rows.some(r=>r.side!=='outside'))
       return run
     }
-    if(accessRun){
-      for(const id of ['ramp','roof','arrival','office']){
+    if(accessRun||cafeRun){
+      for(const id of cafeRun?['cafe']:['ramp','roof','arrival','office']){
         if(process.argv.includes('--profile'))await record('profile-'+id,id,{mode:'query',seconds:10,splitGround:true})
         const r=await record(id+'-1',id,{seconds:quick?9:routes[id].points.at(-1)[0]})
         const frames=[...new Set(r.trace.present)]
         const gaps=frames.slice(1).map((v,j)=>v-frames[j]).sort((a,b)=>a-b)
+        // Count actual presentations, including late frames and stalls.
+        let min=Infinity,when=0
+        for(let t=0;t+1000<=r.trace.duration;t+=100){
+          const fps=frames.filter(x=>x>=t&&x<t+1000).length
+          if(fps<min){min=fps;when=t}
+        }
+        console.log(id,'minimum sampled 1s',min,'at',when,'ms')
         console.log(id,'presented FPS',Math.round(frames.length*1e4/r.trace.duration)/10,
           'p95 ms',gaps[Math.floor(gaps.length*.95)],'worst ms',gaps.at(-1))
       }

@@ -297,3 +297,22 @@ node tests/realism-stair-view.mjs evidence/realism/access/stairs
 node tests/realism-stability.mjs evidence/realism/access/stability
 node tests/realism-performance.mjs --access --output=evidence/realism/access/presented
 ```
+
+### Ground-floor café
+
+Open `?view=walk&level=1&area=0&weather=0` for the default café view. Walk uses the actual courtyard and reception geometry through the glass. The editor keeps its cutaway view. The open centre of the glazed partition is the way out.
+
+The ceiling grid uses vertex lighting on instanced aluminum blades. Table and chair batches keep their own surface coordinates, including the continuous grain across the two curved plywood blanks. The three compact scan maps store material contrast in red and tangent slopes in green and blue. Source materials are [Oak Veneer 02](https://polyhaven.com/a/oak_veneer_02), [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) and [Marble 01](https://polyhaven.com/a/marble_01) under [CC0](https://polyhaven.com/license). The offline packing script verifies each original against the provider manifest. Walk serves the finished maps locally.
+
+The floor bake uses metre-space geometry from Walk. Red, green and blue encode visibility-weighted irradiance from the façade, a diffuse wall and ceiling bounce, and the permanent luminaires. Alpha records cosine-weighted hemisphere visibility. The shader handles sun, weather and editable fixtures separately. The material and door reflections use prefiltered, box-projected captures. Like all single-point environment captures, they approximate the parallax of objects away from the boundary. Lighting edits remain live, while furniture edits select the live occlusion volume, contact layer and empty-room reflection to avoid stale content.
+
+Rebuild the scans when their sources change. Rebuild the lightmap, layout metadata and furnished captures together when changing furniture or architecture. Run the capture script with the Vite development server running on port 4174. Use a new output folder for each Chrome timing run. The performance test checks the Intel adapter, full-resolution drawing buffer, four samples and loaded detail assets. It reports displayed frames over the entire route and one-second samples every 100 ms.
+
+```powershell
+node design/obsidian/assets/cafe_finishes.mjs
+node design/obsidian/assets/cafe_light.mjs
+node design/obsidian/assets/room_reflections.mjs --cafe
+node tests/realism-cafe-layout.mjs
+node tests/realism-cafe.mjs evidence/realism/cafe/views 1 2 3 mobile
+node tests/realism-performance.mjs --cafe --profile --1080p --output=evidence/realism/cafe/native
+```

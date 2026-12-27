@@ -50,7 +50,10 @@ try{
    return {count:world.userData.rooms.reduce((n,r)=>n+(r.group.visible?r.contents.filter(m=>m.visible).length:0),0),png:renderer.domElement.toDataURL().split(',')[1],info}
  }`})
  const stats=[]
- const poses=[...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots),
+ const lobby=[[2.91,.39],[4.48,1.52],[4.48,3.8],[4.08,5.1],[4.08,8.35],[.52,7.3],[6.58,7.29]]
+ const poses=[...lobby.flatMap(([x,z])=>[0,1.4,2.77,3.78,4.52,5.93].map((a,j)=>({
+     i:1,x,z,a,pitch:[.71,-.25,.04,.57,-.19,.41][j],outside:false,y:0
+   }))),...approach(2).filter((v,i)=>i%4===0&&v.pose.x>42.2).map(v=>v.pose),...Array.from({length:6},(_,i)=>({...shots.studio,x:13.7,z:6.7+i*2.35,a:.32,pitch:-.11})),...Object.values(shots),
    ...[0,1.57,-1.57,3.14,-2.09,.47].map(a=>({...shots.mullions,terrace:{x:10.85,z:20.1,a,pitch:-.39}}))]
  for(const pose of poses){
    const counts=[]

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// Static, furniture-free capture. Use the same optical centre across
+// A static capture of the named layout. Use the same optical centre across
 // opposite sides of the glass, with a different wall hit for each ray.
 // All transmission is still drawn directly from the live world.
 export function plate(name,material){

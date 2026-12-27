@@ -1,3 +1,4 @@
+import {asBuilt} from './cafeLighting'
 import {stoneReturn} from './roomReflection'
 import {finish as surfaceID,concrete} from './finishLibrary'
 import {indirectHall} from './indirectHall'
@@ -248,7 +249,7 @@ export function Walk({path,go,studio}){
  const camera=new T.PerspectiveCamera(73,1,.105,1000),keys=new Set(),pos=p.current
  let current=-1,world,raf,drag,prev=0,dirty=true,elapsed=0
  const lens=makeLens(renderer,true)
- const glassPass=new T.Scene(),cafeGlass=cafeGlazing(studio.time)
+ const glassPass=new T.Scene(),cafeGlass=cafeGlazing(studio.time,asBuilt((studio.book['1-0']||presets['1-0']).items))
  const reception=receptionGlass(false,studio.time)
  glassPass.add(cafeGlass,reception)
  const crop=portalScissor(),siteOpenings=[]
@@ -413,15 +414,21 @@ export function Walk({path,go,studio}){
  // only through these facade openings. The narrower floors and the
  // stair exit retain their own visibility and projection rules.
  siteOpenings.length=0
+ // At eye height in the west lobby the ceiling and the closed sides
+ // of the stair cores screen every higher storey. Even the far tip of
+ // the level-3 cantilever (x=69, y>=7.6) projects onto this ceiling
+ // west of x=28. Keep the outside, stair and shadow paths unchanged.
+ const westLobby=current===1&&!pos.outside&&!pos.flight&&pos.x>.48&&pos.x<6.65&&
+   pos.z>.36&&pos.z<9.44&&camera.position.y>1.45&&camera.position.y<1.78
  const corridor=!enclosed&&current>=3&&current<=5&&(!shaft||pos.z>=17.7)
  const driveView=!current&&!shaft&&!enclosed&&frustum.intersectsBox(portal)
- const seesDistrict=onRoof&&!hiddenExit||driveView||windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,corridor&&siteOpenings))
+ const seesDistrict=onRoof&&!hiddenExit||driveView||windowVisible||seesHall&&current>0&&(pos.outside||seeSite(current,camera.position,frustum,world.userData.walls,(corridor||westLobby)&&siteOpenings))
  // The middle floors share the widest convex outline. Their floor and ceiling
  // occlude all other storeys except at a stair opening, which has its own shaft.
  const sealed=(hiddenExit||current>=3&&current<=5&&camera.position.y>.1&&camera.position.y<3.19)&&!renderer.shadowMap.needsUpdate
  // Keep the stair enclosure around the eye, even when the projection
  // of its exit is entirely on the far side of the roof.
- showShell(world.userData.shell,frustum,sealed,renderer.shadowMap.needsUpdate)
+ showShell(world.userData.shell,frustum,sealed||westLobby,renderer.shadowMap.needsUpdate)
  if(onRoof){
    shell.children.at(-1).visible=true
    if(!renderer.shadowMap.needsUpdate&&behindDeck(camera.position)){

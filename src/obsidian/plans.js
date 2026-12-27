@@ -74,15 +74,26 @@ export function furnishing(q,original=false){
    fit('machine','coffeeBar',3.33,-1.34,270)
    fit('pantry','coffeeBar',3.33,.5,270)
    fit('serve','bar',1.57,-.56,270)
-   for(const [x,z,r] of [[-2.46,-1.55,0],[-2.29,1.22,0],[-.32,-1.63,90]]){
-     fit('bistro','round',x,z)
-     for(const side of [-1,1]){
-       const u=r?0:side*.86,v=r?side*.87:0
-       fit('bistro','chair',x+u,z+v,(r+(side>0?270:90))%360,side===1?1:3)
-     }
-   }
-   fit('bistro','chair',-2.2,2.13,185,3)
+   // Preserve the saved item sequence through the palm. Extra loose
+   // chairs occupy the two sides of the west tables facing the windows.
+   fit('bistro','round',-2.46,-1.55)
+   fit('bistro','chair',-3.36,-1.44,99,1)
+   fit('bistro','chair',-1.6,-1.55,265,3)
+   fit('bistro','round',-2.37,1.43)
+   fit('bistro','chair',-3.26,1.35,84,3)
+   fit('bistro','chair',-1.46,1.51,262,1)
+   fit('bistro','round',-.32,-1.13)
+   fit('bistro','chair',-.33,-2.01,4,1)
+   fit('bistro','chair',-.24,-.23,188,3)
+   fit('bistro','chair',-2.23,2.33,190,3)
    add('palm',3.24,2.29)
+   fit('bistro','chair',-2.34,-2.44,353,3)
+   fit('bistro','chair',-2.56,-.68,176,1)
+   fit('bistro','chair',-2.29,.56,355,1)
+   // A fourth two-top fits beside the central route to the glass doors.
+   fit('bistro','round',-.69,.65)
+   fit('bistro','chair',-.98,-.28,6,1)
+   fit('bistro','chair',-.56,1.56,192,3)
    return out
  }
  if(!original&&q.key==='1-5'){

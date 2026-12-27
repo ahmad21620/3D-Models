@@ -74,13 +74,16 @@ export function kit(root,walk=false){
    }
    geo.u=walk?mould('u',lumbar):lumbar()
  }
- const glow=key.endsWith('!')
+ if(kind==='q')geo.q=primitive('b',()=>new T.BoxGeometry())
+ const glow=key.endsWith('!')||kind==='q'
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
    key[0]==='g'||isVessel(kind)?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
  if(key[0]==='h')geo.h=geo[key]
  if(key[0]==='l')mat.side=T.DoubleSide
  if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
+ if(kind==='q')mesh.userData.grid=true
+ if(kind==='J'||kind==='O'||kind==='L')mesh.userData.bistro=kind
  mesh.userData.ids=items.map(x=>x[2])
  mesh.userData.finishes=Uint8Array.from(items,x=>mat.userData.finishID??x[3])
  items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c)})
@@ -96,7 +99,7 @@ export function kit(root,walk=false){
    geo[key]=g
    put(key,color,x,y,z,1,1,1)
  }
- return {put,box,ball,cyl,finish,rnd,relief,chair:chairs.chair}
+ return {put,box,grid:(...v)=>put('q',...v),ball,cyl,finish,rnd,relief,chair:chairs.chair}
 }
 // The two stair openings have aligned corners. A triangulator can bridge
 // them with one long edge on one side and three edges on the other. Those

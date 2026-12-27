@@ -115,6 +115,7 @@ export function walkable(i,x,z,book){
 export function spawn(i,area,book){
  const q=plans[i][area]
  if(q){
+ if(q.key==='1-0'&&!book[q.key])return {i,x:2.91,z:.39,a:3.32,pitch:-.241}
  if(q.type==='meeting'){
  const [x,z]=world(q,-1.28,q.d/2-.48)
  if(walkable(i,x,z,book))return {i,x,z,a:q.a-.405,pitch:-.135}

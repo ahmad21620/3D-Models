@@ -196,6 +196,49 @@ function openZone(k,q,walk){
  }
 }
 
+// Open-cell aluminium, laid out on whole modules so the light trays
+// replace individual cells. Keep all components in the existing box batches.
+function cafeCeiling(k,q,rear){
+ const W=q.w/2,D=q.d/2
+ const edge=.73
+ const left=-W+.21,right=W-edge,front=D-.091,back=rear+.15
+ const w=right-left,d=front-back,x=(left+right)/2,z=(front+back)/2
+ const nx=Math.round(w/.1),nz=Math.round(d/.1),dx=w/nx,dz=d/nz
+ const grid=k.grid||k.box,blade='#c3ced7'
+ grid('#303c47',0,3.214,z,q.w-.28,.022,d+.018)
+ for(let i=0;i<=nx;i++)grid(blade,left+dx*i,3.181,z,.008,.044,d)
+ for(let i=0;i<=nz;i++)grid(blade,x,3.1815,back+dz*i,w,.043,.008)
+ const margin=n=>((n-1)%10)*.5
+ for(let i=Math.ceil(margin(nx));i<nx;i+=10){
+   for(let j=Math.ceil(margin(nz));j<nz;j+=10){
+     const u=left+(i+.5)*dx,v=back+(j+.5)*dz
+     k.box('#81909b',u,3.177,v,.046,.048,dz-.01)
+     k.box('!#fbfdff',u,3.145,v,.031,.023,dz-.018)
+   }
+ }
+ // The deeper tray over the service wall carries a continuous diffuser.
+ const trim=veneer('#a67149')
+ k.box(trim,0,3.097,back-.048,q.w-.27,.24,.1)
+ k.box(trim,-W+.174,3.087,z,.082,.256,d)
+ k.box(trim,right+edge/2-.067,3.065,z,edge-.134,.295,d)
+ k.box('#6c4931',right+.018,2.915,z,.036,.014,d)
+ k.box('#83644c',right+.266,2.91,z,.411,.02,d-.08)
+ k.box('!#fff0d9',right+.266,2.896,z,.385,.011,d-.105)
+}
+
+function cafePanels(k,q,walk,rear){
+ const mid=(rear+q.d/2-.09)*.5,depth=q.d/2-.09-rear
+ for(const sign of walk?[-1,1]:[1]){
+   const x=sign*(q.w/2-.146),count=6,bay=depth/count
+   k.box('#674932',x,1.58,mid,.022,2.77,depth)
+   for(let j=0;j<count;j++){
+     const tint=sign>0?veneer(j%2?'#b98a5e':'#bf9063'):'#e1dace'
+     k.box(tint,x-sign*.013,1.58,mid+bay*(j-2.5),.008,2.752,bay-.005)
+   }
+   k.box(stone,x-sign*.016,.126,mid,.035,.183,depth)
+ }
+}
+
 export function joinery(k,q,walk,rear=-q.d/2){
  const W=q.w/2,D=q.d/2
  if(walk&&q.i===0){
@@ -216,6 +259,11 @@ export function joinery(k,q,walk,rear=-q.d/2){
  }
  const midZ=(rear+D)/2,spanZ=D-rear
  const service=['garage','bike','service'].includes(q.type)
+ if(cafeScreen(q)){
+   if(walk)cafeCeiling(k,q,rear)
+   cafePanels(k,q,walk,rear)
+   return
+ }
  if(walk){
    if(q.type!=='garage'&&!cafeScreen(q)){portal(k,q);corridorPanels(k,q)}
    const offset=(rear+D)/2

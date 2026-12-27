@@ -1,3 +1,4 @@
+import {cafeCommon,cafeFloor,cafeInterior,cafeBounce,cafeSpec,floorLight,localCapture,gridLight} from './cafeLighting'
 import {roomVolume} from './roomVolume'
 import * as T from 'three'
 import {glazing,rearPlane,hasWindow} from './enclosure'
@@ -119,7 +120,7 @@ const frag=`
    return w.r*skyRadiance*1.35+roomFill*(.57+w.b*.58+vec3(.31,.18,.09)*w.g);
  }
 `
-const lighting=`
+const interior=`
  vec3 worldN=inverseTransformDirection(normal,viewMatrix);
  vec3 N=worldN;
  N.xz=roomTurn*N.xz;
@@ -169,6 +170,8 @@ const lighting=`
  // tints soffits and the underside of worktops.
  vec3 bounceTint=mix(vec3(1.),vec3(1.09,.92,.78),max(0.,-N.y));
  vec3 irr=(roomFill*coeff.b*(.85+.22*N.y)+returnLight*bounceTint)*ao+cool*ao*access;
+`
+const lighting=`
  if(activeBeam>.5&&depth>=0.){
    vec2 hit=localPos.xy+throughGlass.xy*depth;
    float u=hit.x+roomSpan.x*.5;
@@ -189,6 +192,9 @@ const lighting=`
      vec3(.34,.226,.13)*high+.086*skyRadiance;
    irr=mix(irr,hallLight,outsideWall);
  #endif
+ #if defined(CAFE) && !defined(BAKED_FLOOR)
+ ${cafeBounce}
+ #endif
  vec3 V=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
  float f=1.-clamp(dot(normal,V),0.,1.);
  float edge=f*f*f*f*f;
@@ -201,6 +207,9 @@ const lighting=`
  R.xz=roomTurn*R.xz;
  vec3 highlights=vec3(0.);
  float alpha=finishRough*finishRough;
+ #ifdef CAFE
+   alpha=max(.042,alpha);
+ #endif
  for(int i=0;i<lampCount;i++){
    vec3 delta=bulbs[i].xyz-localPos;
    float d2=dot(delta,delta);
@@ -212,7 +221,11 @@ const lighting=`
    // Only the part of the emitter visible from the surface contributes
    // to the direct highlight, including under table edge overhangs.
    flux*=mix(ao,1.,.16)*(1.-outsideWall);
-   irr+=flux;
+   #ifdef BAKED_FLOOR
+     irr+=flux*.47;
+   #else
+     irr+=flux;
+   #endif
      // Broaden the lobe by the apparent angular radius of the diffuser.
      float width=.009+alpha*alpha+bulbs[i].w*inv;
      float denom=width+max(0.,1.-dot(L,R));
@@ -222,6 +235,14 @@ const lighting=`
  // They need neither an octahedral lookup nor a projected window.
  float polished=1.-smoothstep(.285,.71,finishRough);
  vec3 spec=roomFill*.48;
+ #ifdef CAFE
+   ${cafeSpec}
+   #ifdef BAKED_FLOOR
+     irr*=.83*ao;
+   #else
+     irr*=.8;
+   #endif
+ #else
  if(polished>0.){
    float windowShape=hasGlass>.5?reflectedOpening(R,depth,finishRough):0.;
    // The atlas already includes skylight. Replace the sky lobe inside
@@ -235,9 +256,13 @@ const lighting=`
    vec3 pane=skyRadiance*visibility*(.56+.31*polished);
    spec=mix(spec,mix(indirect,pane,windowShape),polished);
  }
+ #endif
  spec+=.119*(1.-alpha)*highlights;
  // A rough coat scatters grazing energy out of the mirror direction.
  float mirrorWeight=1.-.85*finishRough;
+ #ifdef BAKED_FLOOR
+   mirrorWeight*=1.33;
+ #endif
  F=mix(F,f0Room,alpha*(1.-finishMetal));
  vec3 outgoingLight=diffuseColor.rgb*irr*(1.-finishMetal)*(1.-mirrorWeight*F)
     +spec*F*mirrorWeight*ao;
@@ -296,17 +321,23 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  u.desktopShade={value:field.desktop}
  u.fieldOrigin={value:field.origin}
  u.fieldScale={value:field.scale}
- const release=()=>{u.lampBounce.value.dispose();if(!volume)field.dispose()}
+ const cafe=q.key==='1-0',furnished=root.userData.furnished
+ const captureOwner=cafe&&new T.EventDispatcher()
+ const capture=cafe&&localCapture(captureOwner,furnished)
+ const release=()=>{if(captureOwner)captureOwner.dispatchEvent({type:'dispose'});u.lampBounce.value.dispose();if(!volume)field.dispose()}
  let retained=0
  root.traverse(mesh=>{
    const mat=mesh.material
+   if(mesh.userData.grid){gridLight(mat,u);return}
    if(!mat?.isMeshStandardMaterial)return
    const dynamic=moving||mesh.userData.interiorContents||mesh.parent?.userData.luminaires
    const capacity=u.bulbs.value.length
    retained++
    mat.addEventListener('dispose',()=>{if(!--retained)release()})
    const prior=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity
+   const tile=cafe&&furnished&&mesh.userData.marble
+   const transfer=tile&&floorLight(mat)
+   mat.customProgramCacheKey=()=>key+(dynamic?'-probe':'-chart')+capacity+(tile?'-stone':cafe?'-cafe':'')
    mat.userData.probe=!!dynamic
    mat.onBeforeCompile=function(s,r){
      prior.call(this,s,r)
@@ -316,7 +347,17 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
      const first=s.fragmentShader.indexOf('#include <lights_physical_fragment>')
      const last=s.fragmentShader.indexOf('#include <tonemapping_fragment>',first)
      if(first<0||last<0)throw Error('Room lighting shader changed')
-     s.fragmentShader=head+frag.replaceAll('[32]','['+capacity+']')+s.fragmentShader.slice(0,first)+lighting+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
+     const direct=cafe?(tile?'#define BAKED_FLOOR\n':'')+'#define CAFE\n'+cafeCommon:''
+     if(cafe){
+       s.uniforms.captureRoom=capture
+       s.uniforms.captureEye={value:new T.Vector3(0,1.62,furnished?0:3)}
+       s.uniforms.captureGain={get value(){
+         return mat.userData.baking?0:Math.min(1.13,.46+.24*u.skyRadiance.value.g)
+       }}
+       if(tile)s.uniforms.cafeTransfer=transfer
+     }
+     const light=(cafe?(tile?cafeFloor:cafeInterior):interior)+lighting
+     s.fragmentShader=head+direct+frag.replaceAll('[32]','['+capacity+']')+s.fragmentShader.slice(0,first)+light+'\n#include <opaque_fragment>\n'+s.fragmentShader.slice(last)
    }
    mat.needsUpdate=true
  })

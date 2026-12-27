@@ -275,6 +275,68 @@ const sheen=`
  if(kind==2.||kind==3.)gl_FragColor.rgb+=diffuseColor.rgb*.24*sqrt(edgeLight);
 `
 
+
+// One local, linear packed scan per batch. These pieces are never mixed
+// with other primitives, so no additional material groups are needed.
+function cafeScan(name,material){
+ if(typeof document==='undefined')return {value:null}
+ const tex=new T.TextureLoader().load('/finishes/cafe-'+name+'.jpg',()=>{
+   window.dispatchEvent(new Event('vesper:finish-ready'))
+ })
+ tex.wrapS=tex.wrapT=T.RepeatWrapping
+ tex.anisotropy=4
+ material.addEventListener('dispose',()=>tex.dispose())
+ return {value:tex}
+}
+const scanned=`
+ #include <color_fragment>
+ float kind=surfaceID;
+ float finishMetal=0.;
+ float finishRough=.36;
+ vec2 slope=vec2(0.);
+ if(kind==1.||kind==6.){
+   vec3 scan=texture2D(cafeScan,finishUV.xy).rgb-.502;
+   diffuseColor.rgb*=1.+SCAN_CONTRAST*scan.r;
+   slope=SCAN_NORMAL*scan.gb;
+   finishRough=clamp(SCAN_ROUGH-.33*scan.r,.22,.52);
+ }
+`
+const barShade=`
+ // Accessory footprints are fixed in the island's own coordinates.
+ // Short contact penumbrae travel with the counter when it is moved.
+ if(finishUV.w>.9){
+   vec2 tray=abs(rugHalf-vec2(.31,-.078))-vec2(.299,.147);
+   vec2 till=abs(rugHalf-vec2(-.51,.031))-vec2(.085,.104);
+   vec2 box=abs(rugHalf-vec2(.847,-.04))-vec2(.10,.076);
+   float d=min(length(max(tray,0.)),min(length(max(till,0.)),length(max(box,0.))));
+   diffuseColor.rgb*=1.-.60/(1.+1150.*d*d);
+ }else diffuseColor.rgb*=.79;
+`
+function scanShader(name){
+ const [contrast,slope,rough]=name==='marble'?['1.07','.13','.31']:
+   name==='oak'?['1.94','.2','.36']:['1.85','.22','.304']
+ return scanned.replace('SCAN_CONTRAST',contrast).replace('SCAN_NORMAL',slope).replace('SCAN_ROUGH',rough)
+}
+
+
+// In Walk the cafe's casework is immutable and batches contain only
+// these five surface types. Use one scan for the wood and one for the
+// stone, and keep the satin metal smooth at narrow viewing angles.
+const joineryColor=`
+ #include <color_fragment>
+ float kind=surfaceID;
+ float finishMetal=kind==4.?1.:0.;
+ float finishRough=kind==4.?.27:kind==5.?.455:.63;
+ vec2 slope=vec2(0.);
+ if(kind==1.||kind==0.||kind==6.){
+   float layer=kind==1.?1.:kind==0.?0.:2.;
+   vec3 scan=texture(relief,vec3(finishUV.xy,layer)).rgb-.5;
+   diffuseColor.rgb*=1.+(kind==1.?1.62:.77)*scan.r;
+   slope=scan.gb*(kind==1.?.37:.23);
+   finishRough=(kind==1.?.358:kind==6.?.423:.64)-.22*scan.r;
+ }
+`
+
 const applied=new WeakSet()
 export function texture(root){
  root.traverse(o=>{
@@ -309,25 +371,49 @@ export function texture(root){
    const blades=o.isInstancedMesh&&o.userData.finishes?.length&&o.userData.finishes.every(id=>id===9)
    // Immutable, single-finish Walk surfaces such as the two large
    // structural skins can drop every unrelated material branch.
+   const bistro=o.userData.bistro
+   const scan=o.userData.marble?'marble':bistro==='J'?'walnut':bistro==='O'||bistro==='B'?'oak':null
+   const casework=o.userData.casework
+   const pixels=scan&&cafeScan(scan,m)
    const fixed=m.userData.finishID
    const staticKind=fixed===0||fixed===6?fixed:null
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v6-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v7-'+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
      s.uniforms.relief=relief
      s.uniforms.finishBase=base
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}
+     if(scan)s.uniforms.cafeScan=pixels
      const mapping=blades?`
        #include <project_vertex>
        surfaceID=9.;
        finishUV=vec4(uv,1.,0.);
        grainAxis=vec3(0.);
        rugHalf=vec2(0.);
-     `:project
+     `:scan?project+(
+       scan==='walnut'?`
+         finishUV.xy=uv+phase*vec2(.51,.89);
+         grainAxis=normalize(axes[0]);
+         finishUV.z=1.;
+       `:bistro==='B'?`
+         // Long-grain edging along the front and returns of the slab.
+         finishUV.xy=plane;
+         grainAxis=normalize(U);
+         finishUV.z=sign(dot(cross(U,V),transformedNormal));
+         rugHalf=position.xz;
+       `:scan==='oak'?`
+         finishUV.xy=position.xz+phase*vec2(.52,.61);
+         grainAxis=normalize(axes[0]);
+         finishUV.z=-1.;
+       `:`
+         finishUV.xy=p.xz*.25;
+       `):project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
-     s.fragmentShader=fragment+s.fragmentShader.replace('#include <color_fragment>',
-       blades||staticKind!==null?color.replace('float kind=surfaceID;','const float kind='+(blades?9:staticKind)+'.;'):color)
+     s.fragmentShader=(scan?'uniform sampler2D cafeScan;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
+       scan?scanShader(scan)+(bistro==='B'?barShade:''):bistro==='L'?
+       '#include <color_fragment>\nconst float kind=4.,finishMetal=1.;float finishRough=.115;vec2 slope=vec2(0.);':
+       casework?joineryColor:blades||staticKind!==null?color.replace('float kind=surfaceID;','const float kind='+(blades?9:staticKind)+'.;'):color)
        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=finishRough;')
        .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=finishMetal;')
        .replace('#include <normal_fragment_maps>',bump)

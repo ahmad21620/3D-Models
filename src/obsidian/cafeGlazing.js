@@ -51,7 +51,7 @@ export function receptionGlass(local=false,time=1){
 
 // The open centre remains the only passage. Mark the fixed side panes with
 // a pair of overlapping rounded decals and a band of etched diagonal lines.
-export function cafeGlazing(time){
+export function cafeGlazing(time,furnished=false){
  const q=plans[1].find(cafeScreen)
  const mat=new T.ShaderMaterial({
    transparent:true,depthWrite:false,forceSinglePass:true,side:T.DoubleSide,
@@ -73,17 +73,22 @@ export function cafeGlazing(time){
        float aa=max(.0004,fwidth(d));
        return 1.-smoothstep(-aa,aa,d);
      }
+     // Integral of a periodic 8 mm etch on a 34 mm pitch. Integrating a
+     // pixel footprint keeps the stripe coverage stable at oblique angles.
+     float etchedLength(float t){
+       return floor(t)*.2353+min(fract(t),.2353);
+     }
      void main(){
        vec2 p=sheet;
-       float peak=abs(fract((p.x+.18)/2.86)-.5)*1.46;
+       float peak=abs(fract((p.x+.42)/3.35)-.5)*1.32;
        float h=p.y-peak;
-       float aa=max(.0004,fwidth(h));
-       float stripe=abs(fract(h/.038)-.5)*.038;
-       float etch=clamp(.5+(.006-stripe)/aa,0.,1.)*min(.012/aa,1.)
-         *smoothstep(.24,.26,h)*(1.-smoothstep(.74,.76,h));
-       vec2 a=p-vec2(-1.75,1.63);
-       float copper=decal(a,vec2(.322,.825),.171);
-       float rust=decal(a+vec2(.202,-.081),vec2(.403,.499),.29);
+       float halfPixel=max(.001,fwidth(h)*.5);
+       float etch=(etchedLength((h+halfPixel)/.034)-etchedLength((h-halfPixel)/.034))
+         *(.017/halfPixel)*smoothstep(.17,.19,h)*(1.-smoothstep(.725,.745,h));
+       // Looking into the office from the caf�, +X is screen left. The
+       // smaller oxblood film sits over the left side of the amber film.
+       float copper=decal(p-vec2(-2.191,1.665),vec2(.459,.947),.195);
+       float rust=decal(p-vec2(-1.751,1.612),vec2(.535,.506),.31);
        float graphic=max(copper,rust);
        vec3 viewDir=normalize(observer);
        float fres=dielectricReturn(viewDir.z);
@@ -91,14 +96,18 @@ export function cafeGlazing(time){
        vec3 ray=vec3(-viewDir.xy,viewDir.z);
        vec3 room=interiorLight(pos,ray,vec3(4.,1.62,6.),vec3(0.),vec3(8.,3.24,11.44),.92);
        float reflectance=2.*fres/(1.+fres);
-       vec3 dye=mix(vec3(.5,.152,.036),vec3(.292,.061,.021),rust);
-       vec3 tint=mix(.034+room*1.14,dye+room*.144,graphic);
-       gl_FragColor=vec4(mix(tint,vec3(.88,.812,.724),etch*.81)*exposure,
-         mix(mix(reflectance,.93,graphic),.97,.64*etch));
+       vec3 dye=mix(vec3(.386,.092,.019),vec3(.205,.042,.019),rust);
+       dye*=1.-.24*copper*rust;
+       // The reflective outer surface also covers the applied vinyl.
+       float film=mix(.93*graphic,1.,.61*etch);
+       vec3 pigment=mix(dye,vec3(.88,.841,.77),.61*etch/max(.001,film));
+       float opacity=reflectance+(1.-reflectance)*film;
+       vec3 radiance=(.021+room)*reflectance+pigment*(opacity-reflectance);
+       gl_FragColor=vec4(radiance*exposure/max(.001,opacity),opacity);
        #include <colorspace_fragment>
      }`
  })
- mat.uniforms.captureRoom=plate('cafe',mat)
+ mat.uniforms.captureRoom=plate(furnished?'cafe-glass':'cafe',mat)
  const mesh=new T.InstancedMesh(new T.PlaneGeometry(),mat,2)
  const w=q.w/2-.138-.908
  for(let j=0;j<2;j++)mesh.setMatrixAt(j,new T.Matrix4().makeScale(w,2.77,1)

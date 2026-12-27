@@ -1,3 +1,4 @@
+import {steel,powder,veneer} from './finishLibrary'
 import {plans,world,local,outline,rise} from './plans'
 
 // Distances are in building metres. A plan anchor stays where it was drawn.
@@ -214,15 +215,43 @@ export function partition(k,q,H=3.24,cut=false,localSpace=false,shell=false){
      const width=W-.9025
      if(cafeScreen(q)){
        const x=side*(W-width*.5)
-       box('#776b5e',x,.057,D,width,.096,.134)
-       box('#ae7346',x,H*.94,D,width,H*.12,.16)
-       for(const t of [W-.141,.9025+width*.5]){
-         box('#83776b',side*t,H*.44,D,.052,H*.88,.119)
-         box('#c1b09a',side*t,H*.44,D-.064,.027,H*.88,.011)
+       if(!localSpace){
+         box('#776b5e',x,.057,D,width,.096,.134)
+         box('#ae7346',x,H*.94,D,width,H*.12,.16)
+         for(const t of [W-.141,.9025+width*.5])box('#83776b',side*t,H*.44,D,.052,H*.88,.119)
+         box('#614631',side*.86,H*.44,D,.085,H*.88,.152)
+         continue
        }
+       const frame=powder('#c4bcb0'),cap=steel('#dad7cd'),seal='#564e43'
+       const head=H*.88
+       box(frame,x,.063,D,width,.079,.084)
+       box(cap,x,.096,D,width,.015,.096)
+       box(seal,x,.106,D,width,.007,.029)
+       box(frame,x,head-.019,D,width,.038,.086)
+       box(seal,x,head-.042,D,width,.009,.033)
+       box(frame,side*(W-.144),head*.5,D,.048,head,.084)
+       // Flush butt joint between panes. Leave the logo uninterrupted.
+       box('#9caaa8',side*2.85,head*.5,D,.006,head,.01)
+       box(frame,side*.86,head*.5,D,.085,head,.124)
+       box(seal,side*.906,head*.5,D,.009,head,.032)
+       for(const face of [-1,1]){
+         box(cap,side*.86,head*.5,D+face*.064,.059,head,.006)
+         box(seal,side*.834,head*.5,D+face*.068,.005,head,.003)
+         if(side===1){
+           box(cap,.863,1.08,D+face*.072,.058,.194,.013)
+           box(seal,.863,1.08,D+face*.08,.041,.134,.005)
+         }else for(const y of [.29,1.42,2.56]){
+           box(cap,-.847,y,D+face*.076,.044,.092,.024)
+         }
+       }
+       continue
      }else box('#d6d3cb',side*(W-width*.5),H/2,D,width,H,.103)
      box('#614631',side*.86,H*.44,D,.085,H*.88,.152)
    }
  }
- if(front)box('#ae7346',0,H*.94,D,1.805,H*.12,.16)
+ if(front&&localSpace&&cafeScreen(q)){
+   box(veneer('#a97146'),0,H*.94,D,q.w,H*.12,.184)
+   box(powder('#bfb7ab'),0,H*.88-.019,D,1.805,.038,.124)
+   box(steel('#c8bfb0'),0,H*.88+.009,D,q.w,.018,.193)
+ }else if(front)box('#ae7346',0,H*.94,D,1.805,H*.12,.16)
 }

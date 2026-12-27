@@ -15,7 +15,10 @@ export function depthShell(level){
    boxes.push(m)
  }
  const box=(_,x,y,z,w,h,d,yaw=0)=>{
-   if(h<2.8||Math.min(w,d)<.03)return
+   // Only prime full-height solids. The distant facade proxy also
+   // contains 2.85 m mullions that do not coincide with the glass
+   // butt joints of the detailed walkable room.
+   if(h<3.23||Math.min(w,d)<.03)return
    insert(x,y,z,w,h,d,yaw)
    if(h>=3.24&&y-h/2<=0&&y+h/2>=3.24){
      const u=w>d?w*.5-.012:0,v=w>d?0:d*.5-.012
@@ -59,7 +62,7 @@ export function finishDepth(root,depth){
  group.renderOrder=-2
  root.updateMatrixWorld(true)
  root.traverse(o=>{
-   if(!o.isInstancedMesh||o.geometry.type!=='BoxGeometry'||!o.geometry.attributes.finishIndex||
+   if(!o.isInstancedMesh||(o.geometry.type!=='BoxGeometry'&&!(o.userData.casework&&o.geometry.type==='RoundedBoxGeometry'))||!o.geometry.attributes.finishIndex||
       !o.material.isMeshStandardMaterial||o.material.transparent||!o.material.colorWrite||!o.count)return
    const proxy=new T.InstancedMesh(o.geometry,material,0)
    proxy.instanceMatrix=o.instanceMatrix
