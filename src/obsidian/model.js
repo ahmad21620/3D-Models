@@ -86,6 +86,7 @@ export function kit(root,walk=false){
  if(key[0]==='h')geo.h=geo[key]
  if(key[0]==='l')mat.side=T.DoubleSide
  if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
+ if(kind==='E'||kind==='N')mat.defines={...mat.defines,WRAPPED_SEAT:1}
  if(kind==='q')mesh.userData.grid=true
  if(kind==='J'||kind==='O'||kind==='L')mesh.userData.bistro=kind
  mesh.userData.ids=items.map(x=>x[2])

@@ -30,7 +30,7 @@ export function concourse(g,k,i){
    for(const side of [-1,1]){
      b(edge,x+side*1.433,3.166,z,.116,.099,2.979)
      b(edge,x,3.166,z+side*1.431,2.75,.099,.12)
-     b(bronze,x+side*1.382,3.166,z,.015,.037,2.75)
+     b(bronze,x+side*1.377,3.166,z,.015,.037,2.72)
      b('!#ffdfaa',x,3.169,z+side*1.359,2.72,.026,.034)
    }
    for(let j=-4;j<=4;j++)b(veneer('#97643d'),x+j*.254,3.203,z,.241,.035,2.69)

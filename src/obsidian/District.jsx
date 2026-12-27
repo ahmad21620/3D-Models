@@ -3,7 +3,10 @@ import {Atlas,reduced} from './Atlas'
 import {plans,levels} from './plans'
 import {Walk} from './Walk'
 import {Editor} from './Editor'
-import {useProject} from './project'
+import {useProject,useBuildingView} from './project'
+import {editingEnabled} from '../viewMode'
+import {AreaViewer} from '../Viewer'
+const useDistrict=editingEnabled?useProject:useBuildingView
 function read(){
  const s=new URLSearchParams(location.search),page=s.get('view')
  const level=plans[+s.get('level')]&&s.has('level')?+s.get('level'):3
@@ -21,7 +24,7 @@ function read(){
 export function District(){
  const [path,set]=useState(read),wrap=useRef(),last=useRef(path.page)
  const [pending,wait]=useState(''),ticket=useRef(0),atlas=useRef()
- const studio=useProject(plans[path.level][path.area??0])
+ const studio=useDistrict(plans[path.level][path.area??0])
  useEffect(()=>{
  const pop=()=>{ticket.current++;wait('');set(read())};addEventListener('popstate',pop)
  return ()=>removeEventListener('popstate',pop)
@@ -73,7 +76,7 @@ export function District(){
  },[path])
  const args={path,go,studio}
  return <div ref={wrap} tabIndex={-1} className="district">
- {path.page==='studio'?<Editor key={studio.q.key} {...args}/>:path.page==='walk'?<Walk {...args}/>:<Atlas leave={atlas} key={path.page} {...args} book={studio.book}/>}
+ {path.page==='studio'?(editingEnabled?<Editor key={studio.q.key} {...args}/>:<AreaViewer {...args}/>):path.page==='walk'?<Walk {...args}/>:<Atlas leave={atlas} key={path.page} {...args} book={studio.book}/>}
  {pending&&<div className="districtPending" role="status">Opening {pending}...</div>}
  </div>
 }

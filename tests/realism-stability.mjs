@@ -20,7 +20,11 @@ try{
  for(let i=0;i<7;i++)for(const [x,z,a,pitch,name] of [[8.55,19.65,0,.53,'stairs'],[13.8,19.3,-1.59,.32,'corridor'],[34,19.3,1.58,.23,'back'],[18,7.44,-1.54,.12,'wall'],[30,6.78,1.63,.32,'doors']]){
    views[name+i]={i,x,z,a,pitch}
  }
- Object.assign(views,{roof:{i:6,x:10.85,z:20.1,a:-2.09,pitch:.1,roof:true,y:3.75},
+ Object.assign(views,{
+   sill:{i:2,x:40.7,z:20.55,a:-2.34,pitch:-.58},
+   sillTop:{i:6,x:59,z:.91,a:-.91,pitch:-.55},
+   entranceGlass:{i:1,x:40,z:19,a:-2.35,pitch:-.56},
+   roof:{i:6,x:10.85,z:20.1,a:-2.09,pitch:.1,roof:true,y:3.75},
    ramp:{i:0,x:55,z:8.83,a:Math.PI*.5,pitch:-.16,y:1.92},
    climb:{i:0,x:55,z:8.83,a:-Math.PI*.5,pitch:.16,y:1.92},
    lintel:{i:0,x:48.6,z:8.83,a:-1.22,pitch:.26,y:.823},

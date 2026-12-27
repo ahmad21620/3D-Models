@@ -1,3 +1,5 @@
+import {prepareSurfaces} from './surfaces'
+import {editingEnabled} from '../viewMode'
 import {preparePrints} from './wallFit'
 import {prepareBuildingLight,releaseBuildingLight} from './buildingLight'
 import {asBuilt} from './cafeLighting'
@@ -9,13 +11,13 @@ import {depthShell,finishDepth} from './depthShell'
 import {optics,diffuserGlow} from './air'
 import {attachDepth,hardwareSun} from './hardwareSun'
 import {cropProjection,spatialBatches} from './spatialBatches'
-import {seesOverhang,seeSite,showShell,storeyBounds} from './visibility'
+import {seesOverhang,seeSite,showShell,storeyBounds,screenUpperFloors} from './visibility'
 import {visibleRooms,chairVisibility,hidden,canSee} from './visibleRooms'
 import {portalScissor} from './portalScissor'
 import {flightGeometry,stair,balusters} from './stairs'
 import {supportedLights} from './support'
 import {approach,parking,rampOpening} from './garage'
-import {roofHeight,roofSpawn,roofBlocks,ramp,rampLane,behindDeck} from './access'
+import {roofHeight,roofSpawn,ramp,rampLane,behindDeck} from './access'
 import {eyeHeight} from './site'
 import {rearPlane,hasWindow,viewWidth,receptionScreen,transom} from './enclosure'
 import {cafeGlazing,receptionGlass} from './cafeGlazing'
@@ -268,7 +270,7 @@ export function Walk({path,go,studio}){
  glassPass.add(cafeGlass,reception)
  const crop=portalScissor(),siteOpenings=[]
  let liveVista=false,lastRoom,lastStatus,lastSide
- const frustum=new T.Frustum(),vp=new T.Matrix4(),exitBounds=new T.Box3()
+ const frustum=new T.Frustum(),vp=new T.Matrix4(),throughExit=new T.Matrix4(),exitBounds=new T.Box3()
  const gate={scissor:new T.Vector4()}
  renderer.shadowMap.autoUpdate=false
  const ready=()=>{dirty=true}
@@ -350,7 +352,7 @@ export function Walk({path,go,studio}){
    if(cancelled)return
    renderer.compile(district.scene,district.camera)
    renderer.compile(glassPass,camera)
-   await preparePrints()
+   await Promise.all([preparePrints(),prepareSurfaces()])
    await prepareBuildingLight()
    for(let i=0;i<levels.length;i++){
      await nextTask()
@@ -408,7 +410,7 @@ export function Walk({path,go,studio}){
  // The side returns, upper landing and soffit close the other exits.
  // Restrict only what is beyond the stairwell. Keep walls, handrails and
  // the whole tread assembly in the original projection and full buffer.
- let open=true
+ let open=true,remoteVP=vp
  gate.scissorTest=false
  // Keep the full ground-floor envelope at the split basement entrance.
  if(shaft&&pos.z<17.6&&!renderer.shadowMap.needsUpdate&&current>1){
@@ -418,8 +420,11 @@ export function Walk({path,go,studio}){
    gate.height=renderer.domElement.height
    open=crop(gate,vp,exitBounds)
    if(open){
-     cropProjection(vp,gate)
-     frustum.setFromProjectionMatrix(vp)
+     // Only rooms and the shell beyond the doorway use this projection.
+     // The stair instances in floorBatches must match the full depth pass.
+     remoteVP=throughExit.copy(vp)
+     cropProjection(remoteVP,gate)
+     frustum.setFromProjectionMatrix(remoteVP)
    }
  }
  const hiddenExit=shaft&&pos.z<17.7&&(!open||!frustum.intersectsBox(exitBounds))
@@ -450,6 +455,7 @@ export function Walk({path,go,studio}){
  // Keep the stair enclosure around the eye, even when the projection
  // of its exit is entirely on the far side of the roof.
  showShell(world.userData.shell,frustum,sealed||westLobby,renderer.shadowMap.needsUpdate)
+ if(current===1&&!pos.flight&&!renderer.shadowMap.needsUpdate)screenUpperFloors(shell,camera.position,pos.outside)
  if(current===2){
    // The top of the ground-floor fascia meets the mezzanine floor
    // at y=0. Retain the actual edge even at a subpixel grazing angle.
@@ -471,7 +477,7 @@ export function Walk({path,go,studio}){
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
  world.userData.floorBatches?.(vp,renderer.shadowMap.needsUpdate)
  if(current)world.userData.prime(!pos.outside)
- if(shell.visible)gather(vp,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
+ if(shell.visible)gather(remoteVP,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
  const basement=levelsInUse.get(0).world
  const drive=basement.userData.approach
  if(current>0){
@@ -600,7 +606,7 @@ export function Walk({path,go,studio}){
  }
  raf=requestAnimationFrame(tick)
  }
- function down(e){if(e.key==='Escape'){exit();return}if(e.key.startsWith('Arrow')||e.key==='PageUp'||e.key==='PageDown')e.preventDefault();keys.add(e.key.toLowerCase())}
+ function down(e){if(e.key==='Escape'){if(!e.repeat)exit();return}if(e.key.startsWith('Arrow')||e.key==='PageUp'||e.key==='PageDown')e.preventDefault();keys.add(e.key.toLowerCase())}
  const up=e=>keys.delete(e.key.toLowerCase()),blur=()=>{keys.clear();stick.current=[0,0];drag=null;prev=0;turnRate=0;stride=0}
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',blur)
  el.onpointerdown=e=>{drag=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId)}
@@ -644,10 +650,10 @@ export function Walk({path,go,studio}){
  return <div className="walking">
  <div className="viewport" role="img" ref={ref} aria-label={outside?'Walk through the village':'Walk through Obsidian'}/>
  <div className="walkTop"><button onClick={exit}>← Exit walk</button><b role="status">{error?'WebGL unavailable':!where?'Opening Walk...':outside||p.current.roof||p.current.flight?where:levels[p.current.i]+' / '+where}</b>
- {inside&&<button className="editHere" onClick={()=>go({page:'studio',level:inside.i,area:plans[inside.i].indexOf(inside)},true)}>Edit area ↗</button>}</div>
+ {inside&&<button className={editingEnabled?'editHere':'viewHere'} onClick={()=>go({page:'studio',level:inside.i,area:plans[inside.i].indexOf(inside)},true)}>{editingEnabled?'Edit area':'View area'} ↗</button>}</div>
  <div className="pad" aria-label="Drag to move" onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);steer(e)}} onPointerMove={steer} onLostPointerCapture={e=>{stick.current=[0,0];e.currentTarget.firstChild.style.translate='0px 0px'}}><span>✥</span></div>
  <div className="walkTip">{error?'WebGL unavailable. Return to the floor plan.':<><span>WASD to move · Arrows to turn · </span>Drag to look</>}</div>
- {outside?<VillageInset mapRef={ref} dial={dial}/>:<div className="mapInset"><svg role="img" aria-label="Floor map" viewBox="-2 -2 73 51"><polygon fill="#c6bdab" points={outline(p.current.i).map(v=>v.join(',')).join(' ')}/>{p.current.i===0&&<rect x={ramp.foot} y={ramp.z-ramp.half} width={ramp.head-ramp.foot} height={2*ramp.half} fill="#506547"/>}{p.current.roof?roofBlocks.map(([x,z,w,d],i)=><rect key={i} x={x-w/2} y={z-d/2} width={w} height={d} fill="#506547"/>):plans[p.current.i].map(q=><rect key={q.key} width={q.w} height={q.d} x={-q.w/2} y={-q.d/2} fill={q===inside?'#ff8b38':'#80766a'} transform={'translate('+q.x+' '+q.z+') rotate('+(-q.a*180/PI)+')'}/>)}{cores.map(x=><text key={x} x={x-2} y="14" fontSize="5">⇅</text>)}<g ref={el=>{ref.currentMap=el}}><circle r="2" fill="#ff6200" stroke="white" strokeWidth=".6"/><path ref={dial} d="M0 -5L-1.6 -2H1.6Z" fill="#24201b"/></g></svg></div>}
+ <VillageInset mapRef={ref} dial={dial} outside={outside} position={p.current} inside={inside}/>
  </div>
 }
 import './walk.css'

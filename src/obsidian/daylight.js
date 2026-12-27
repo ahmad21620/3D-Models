@@ -60,6 +60,7 @@ const vertex=`
 const frag=`
  ${fittedShader}
  uniform sampler2D transferAtlas,lampBounce,desktopShade;
+ uniform vec4 pictureRail;
  uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
  uniform vec2 bay;
  uniform vec4 cut;
@@ -200,7 +201,14 @@ const interior=`
    float upper=smoothstep(1.86,3.19,localPos.y);
    float lift=.44+.56*max(N.y,0.);
    irr+=roomFill*ao*(.34*lift*topShade+vec3(.39,.30,.21)*upper*(1.-abs(N.y)));
-   irr+=skyRadiance*hasGlass*ao*access*(.064+.052*max(-N.z,0.))*(1.-smoothstep(.2,roomSpan.y+.8,depth));
+   // Grazing light below the perimeter return, with a cooler edge
+   // towards the glazing. Keep contact shadows in the reveal.
+   vec2 rim=roomSpan*.5-abs(localPos.xz);
+   float fall=3.127-localPos.y;
+   float gap=max(.0,min(rim.x,rim.y)-.107);
+   float band=1./(1.+19.*fall*fall+22.*gap*gap);
+   irr+=vec3(.39,.267,.154)*ao*band*(.94-.48*N.y);
+   irr+=skyRadiance*hasGlass*ao*access*(.073+.052*max(-N.z,0.))*(1.-smoothstep(.2,roomSpan.y+.8,depth));
  #endif
 `
 const lighting=`
@@ -216,7 +224,21 @@ const lighting=`
    float blocker=textureLod(solids,roomUV+.15*offsetN+fieldScale*localSun*.72,1.).r;
    irr+=beamRadiance*(1.-blocker)*light*max(0.,dot(localSun,N));
  }
- irr+=texture2D(lampBounce,floorUV).rgb*(.52-.31*N.y)*ao;
+ // Indirect light from the actual fixture plan returns to ceilings and
+ // wall heads. Each picture light shares its mounting point with wallFit.
+ irr+=texture2D(lampBounce,floorUV).rgb*(.61-.36*N.y)*ao;
+ if(pictureRail.z!=0.){
+   float d=(localPos.z-pictureRail.y)*pictureRail.z;
+   if(d>0.&&d<.61){
+     float x=localPos.x-pictureRail.x;
+     float y=2.58-localPos.y;
+     x-=2.19*clamp(floor(x/2.19+.5),-pictureRail.w,pictureRail.w);
+     float reach=max(0.,abs(x)-.27)/(.44+.61*max(0.,y));
+     float spot=smoothstep(-.04,.21,y)/(1.+1.45*y*y+2.6*reach*reach);
+     float rail=1./(1.+17.*(y+.39)*(y+.39));
+     irr+=ao*(1.-smoothstep(.15,.61,d))*vec3(1.,.72,.42)*(spot*1.14+rail*.68);
+   }
+ }
  #ifndef MOVEABLE
    // Reflected strip light above the reveal, plus cool return off stone.
    float high=exp(-abs(3.13-localPos.y)*2.65);
@@ -311,7 +333,11 @@ const lighting=`
    outgoingLight+=beamRadiance*windowAir(localPos,depth);
    if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;
  }
- if(kind==2.||kind==3.)outgoingLight+=diffuseColor.rgb*irr*.12*sqrt(edge);
+ if(kind==2.||kind==3.){
+   // Broad fibre sheen takes on the illuminant at oblique angles.
+   vec3 fibre=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.58);
+   outgoingLight+=fibre*irr*(kind==3.?.285:.117)*f*f;
+ }
 `
 function uniforms(q,time,walking,lights,weather,old){
  const {h,local,step,incidence,visible,slope,center}=solar(q,time,weather)
@@ -361,6 +387,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  const u=uniforms(q,time,walking,lights,weather,previous?.u)
  states.set(root,{u,time,lights,weather})
  if(previous)return
+ u.pictureRail={value:root.userData.pictureRail||new T.Vector4(0,0,0,0)}
  const field=volume||roomVolume(q)
  if(!volume)field.update(root)
  u.solids={value:field.field}

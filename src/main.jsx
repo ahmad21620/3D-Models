@@ -1,4 +1,6 @@
 import React,{useEffect,useLayoutEffect,useRef,useState} from 'react'
+import {editingEnabled} from './viewMode'
+import {HomeViewer} from './Viewer'
 import {createRoot} from 'react-dom/client'
 import Stage from './Stage'
 import {rooms,times,money,sum} from './model'
@@ -112,7 +114,7 @@ function App(){
  </div>
 }
 const app=createRoot(document.getElementById('root'))
-if(new URLSearchParams(location.search).has('home'))app.render(<App/>)
+if(new URLSearchParams(location.search).has('home'))app.render(editingEnabled?<App/>:<HomeViewer/>)
 else Promise.all([
  prepareModels(),
  Promise.race([Promise.all([prepareSurfaces(),prepareTransport(),prepareGround(),prepareStreets()]),new Promise(resolve=>setTimeout(resolve,2400))])

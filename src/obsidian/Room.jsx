@@ -1,3 +1,4 @@
+import {prepareSurfaces} from './surfaces'
 import {roomVolume} from './roomVolume'
 import {supportedLights} from './support'
 import {illuminate} from './solar'
@@ -61,13 +62,13 @@ function target(l,q){
  return new V(clamp(x,-q.w/2,q.w/2),.1,clamp(z,-q.d/2,q.d/2))
 }
 
-export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,resetRef}){
+export function Room({data,studio,furniture,item,choose,mode,camera,cameraTilt,canvasRef,resetRef}){
  const ref=useRef(),box=useRef(),api=useRef(),now=useRef()
  const [failed,fail]=useState(false)
  const {room:q,items,lights,time,selected}=data
  const selectedLamp=lights.find(l=>l.id===selected)
  const lampAim=!furniture&&mode===2&&selectedLamp
- now.current={data,studio,furniture,choose,camera,lampAim}
+ now.current={data,studio,furniture,choose,camera,cameraTilt,lampAim}
  useLayoutEffect(()=>{
  const el=ref.current
  if(canvasRef)canvasRef.current=null
@@ -78,14 +79,16 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  light(Math.max(q.w,7))
  const arrange=editable(scene,(k,o)=>object(k,o,0,o.clearTop)),hang=editable(scene,fixture)
  const room=sample(q,null)
+ let waiting=true,disposed=false
+ prepareSurfaces().then(()=>{waiting=false;if(!disposed)update()})
  scene.add(room)
  const shade=contact(room,q,[])
  const field=roomVolume(q)
  let current,contents,fixtures,view,lamps,drag,raf,a=-.61,tilt=.54
  function draw(){
  raf=null
- const {data,camera}=now.current
- if(!el.clientWidth||!el.clientHeight)return
+ const {data,camera,cameraTilt}=now.current
+ if(waiting||!el.clientWidth||!el.clientHeight)return
  const covered=scene=>scene?.lights.filter(l=>l.p===5).map(l=>l.support).sort().join('|')
  const clearTop=covered(data),rearrange=current?.items!==data.items||clearTop!==covered(current)
  if(rearrange){
@@ -109,6 +112,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  }
  current=data
  if(camera!==undefined)a=-camera*PI/180
+ if(cameraTilt!==undefined)tilt=cameraTilt*PI/180
  const ratio=el.clientWidth/el.clientHeight
  const w=q.w*Math.cos(a)-q.d*Math.sin(a),d=q.d*Math.cos(a)-q.w*Math.sin(a)
  const h=d*Math.sin(tilt)+3.6*Math.cos(tilt)+.38
@@ -199,19 +203,19 @@ export function Room({data,studio,furniture,item,choose,mode,camera,canvasRef,re
  else if(e.ctrlKey||e.metaKey)abort()
  else if(e.key.startsWith('Arrow'))e.preventDefault()
  }
- window.addEventListener('keydown',key,true)
- window.addEventListener('blur',abort)
+ if(studio)window.addEventListener('keydown',key,true)
+ if(studio)window.addEventListener('blur',abort)
  api.current={update,start,move,finish}
  if(resetRef)resetRef.current=()=>{a=-.61;tilt=.54;update()}
  const ro=new ResizeObserver(update);ro.observe(el);draw()
  window.addEventListener('vesper:finish-ready',update)
- return ()=>{window.removeEventListener('vesper:finish-ready',update);window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);view?.dispose();field.dispose();dispose(scene);env.release()}
+ return ()=>{disposed=true;window.removeEventListener('vesper:finish-ready',update);window.removeEventListener('keydown',key,true);window.removeEventListener('blur',abort);abort();ro.disconnect();cancelAnimationFrame(raf);view?.dispose();field.dispose();dispose(scene);env.release()}
  },[q.key])
- useLayoutEffect(()=>api.current?.update(),[items,lights,furniture,item,mode,camera,time,selected])
+ useLayoutEffect(()=>api.current?.update(),[items,lights,furniture,item,mode,camera,cameraTilt,time,selected])
  const bind=(id,aim)=>({onPointerDown:e=>api.current?.start(e,id,aim),onPointerMove:e=>api.current?.move(e),onPointerUp:e=>api.current?.finish(e),onLostPointerCapture:e=>api.current?.finish(e),onPointerCancel:e=>api.current?.finish(e)})
  return <div className="workModel" ref={box}>
- <div className="viewport" role="img" ref={ref} {...bind()} aria-label={q.name+' cutaway'}/>
- {failed?<p className="fallbackNote">WebGL unavailable. Edit with the inspector or enable 3D and reload.</p>:studio&&<>
+ <div className="viewport" role="img" ref={ref} {...(studio?bind():{})} aria-label={q.name+' cutaway'}/>
+ {failed?<p className="fallbackNote">WebGL unavailable. Enable 3D and reload.</p>:studio&&<>
  {(furniture?items.filter(o=>o.id===item):lights).map(o=><button key={o.id} data-object={o.id} className={'workPin '+(o.t||o.id===selected?'chosen':'')} aria-label={o.t?'Move '+itemName(o):'Select '+products[o.p].name} {...bind(o.id)}
  onClick={e=>{if(e.detail===0&&!o.t)studio.select(o.id)}}
  onKeyDown={e=>{if(e.defaultPrevented||!e.key.startsWith('Arrow'))return

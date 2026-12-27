@@ -13,11 +13,12 @@ export function library(make,wood,seed){
  for(let row=0;row<=5;row++){
    const y=.08+row*.38
    b(wood,0,y,0,1.412,.034,.364)
+   b(veneer('#735138'),0,y,.183,1.41,.03,.004)
    if(row===5)continue
    const dir=(row+seed)%2?1:-1
    const base=y+.017
    let edge=-.695
-   for(let j=0;j<16;j++){
+   for(let j=0;j<12+(seed+row)%5;j++){
      const n=seed+row*13+j*23
      const w=.026+.006*(n%7),h=.201+.015*(n%9),z=.096+.008*(n%6)
      const x=dir*(edge+w*.5)
@@ -37,18 +38,27 @@ export function library(make,wood,seed){
  }
 }
 
-export function credenza(make,wood){
- const b=make('b')
- b(charcoal,0,.044,0,1.58,.088,.374)
- b(veneer('#463126'),0,.422,-.017,1.686,.67,.431)
- b(wood,0,.778,0,1.7,.044,.48)
- for(let j=-1;j<=1;j++){
-   const x=j*.562
-   for(let k=0;k<2;k++){
-     const y=.253+.334*k
-     b(wood,x,y,.21,.556,.327,.023)
-     b(charcoal,x,y+.102,.222,.167,.027,.005)
-     b(alloy,x,y+.113,.23,.173,.006,.02)
+// Sheet construction keeps edges square while the narrow, separate
+// fronts reveal a dark pull rail. Both models retain the 1.7 x .48 m
+// cabinet footprint and 800 mm work surface.
+export function credenza(make,wood,drawers=false){
+ const b=make('b'),bronze=steel('#ab9270')
+ const n=drawers?4:3,bay=1.644/n
+ b(charcoal,0,.03,0,1.58,.06,.374)
+ b(charcoal,0,.074,0,1.58,.028,.374)
+ b(wood,0,.096,0,1.68,.016,.459)
+ b(wood,0,.43,-.221,1.654,.67,.018)
+ for(const s of [-1,1])b(wood,s*.832,.43,0,.018,.668,.46)
+ b(charcoal,0,.432,.191,1.646,.662,.028)
+ b(charcoal,0,.763,0,1.678,.018,.449)
+ b(wood,0,.786,0,1.7,.028,.48)
+ const bands=drawers?[.107,.369,.588,.756]:[.107,.429,.756]
+ for(let j=0;j<n;j++){
+   const x=(j-(n-1)/2)*bay
+   for(let i=1;i<bands.length;i++){
+     const a=bands[i-1],top=bands[i]-.018
+     b(wood,x,(a+top)/2,.217,bay-.004,top-a,.024)
+     b(bronze,x,top+.001,.223,bay-.014,.004,.03)
    }
  }
 }

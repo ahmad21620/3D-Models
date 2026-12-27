@@ -10,11 +10,14 @@ export function liftCeiling(k){
    const z=.9
    b(shadow,x,3.196,z,6.42,.029,4.32)
    // Eggcrate panels. Put light channels on the joints, outside the return.
-   for(let j=-20;j<=20;j++)b(powder('#97a6ab'),x+j*.16,3.127,z,.014,.112,4.32)
-   for(let j=-13;j<=13;j++)b(powder('#b0bdbe'),x,3.127,z+j*.16,6.412,.112,.014)
+   for(let j=-20;j<=20;j++)b(powder('#97a6ab'),x+j*.16,3.148,z,.009,.067,4.32)
+   for(let j=-13;j<=13;j++)b(powder('#b0bdbe'),x,3.149,z+j*.16,6.412,.066,.009)
    for(const s of [-1,1]){
      b(oak,x+s*3.245,3.133,z,.068,.168,4.46)
      b(oak,x,3.133,z+s*2.196,6.42,.168,.072)
+     b(steel('#ac997a'),x,3.062,z+s*2.154,6.416,.019,.016)
+     b(shadow,x+s*3.189,3.087,z,.056,.069,4.304)
+     b('!#ffeac9',x+s*3.189,3.049,z,.018,.009,4.24)
      for(const u of [-2.32,-.72,.72,2.32]){
        b(shadow,x+u,3.095,z+s*.96,.082,.114,1.51)
        b('!#fff6dc',x+u,3.033,z+s*.96,.043,.012,1.456)

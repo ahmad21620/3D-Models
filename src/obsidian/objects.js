@@ -36,20 +36,19 @@ export function object(k,o,lod=0,clearTop=false){
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
  const round=make(lod?'b':'r'),b=make('b'),cy=make('c'),bl=make('s'),flare=make('f'),ring=make('t')
- if(!lod&&t==='arm'&&(id?.startsWith('1-13')||id?.startsWith('2-10f')||o.role==='reading')){
+ if(!lod&&t==='arm'){
    const leg=steel('#8d8377')
    for(const s of [-1,1])for(const v of [-1,1]){
      cy(leg,.286*s,.158,.269*v,.029,.306,.029,0,-v*.245,s*.245)
      cy(ink,.322*s,.012,.305*v,.035,.024,.035)
      cy(leg,.25*s,.287,.231*v,.069,.021,.069)
    }
-   round(veneer('#593725'),0,.296,.007,.749,.055,.688)
-   make('E')(veneer('#936646'),0,0,0,1,1,1)
-   round(fabric,0,.382,.063,.713,.136,.66,0,-.037)
-   round(fabric,0,.616,-.232,.605,.431,.135,0,-.193)
-   round(linen('#b6a794'),-.038,.505,-.072,.452,.154,.156,.06,-.18,.042)
-   b(linen('#695d50'),0,.38,.392,.564,.004,.005)
-   for(const s of [-1,1])cy(leg,s*.399,.37,.025,.026,.025,.026,0,0,PI/2)
+   // The lining, pan and timber share the same local datum. A tucked
+   // bolster follows the recline instead of spanning the chair's corners.
+   make('E')(veneer('#885c3d'),0,0,0,1,1,1)
+   make('N')(fabric,0,0,0,1,1,1)
+   make('Z')(linen('#b6a794'),-.016,.527,-.222,.409,.126,.184,.044,1.26,.025)
+   for(const s of [-1,1])cy(leg,s*.399,.37,.025,.021,.011,.021,0,0,PI/2)
    return
  }
  const foot=(height,thin=.045)=>{for(let i of [-1,1])for(let j of [-1,1])b(ink,i*w*.417,height/2,j*d*.39,thin,height,thin)}
@@ -230,25 +229,28 @@ export function object(k,o,lod=0,clearTop=false){
    }
  }
  if(t!=='bench'){
- round(fabric,0,.584,-.345,w,.545,.19,0,-.085)
- for(let i of [-1,1]){round(fabric,i*(w/2-.071),.49,0,.142,.32,.82);round(fabric,i*(w-.31)/4,.45,.05,(w-.325)/2,.118,.625)}
+ round(fabric,0,.584,lod?-.345:-.325,w,.545,.19,0,-.085)
+ const pad=lod?round:make('A')
+ for(const i of [-1,1]){
+   round(fabric,i*(w/2-.071),.49,0,.142,.32,.82)
+   pad(fabric,i*(w-.31)/4,.45,.05,(w-.325)/2,.118,.625)
+ }
  if(!lod&&t==='sofa'){
    for(const j of [-1,1]){
-     round(fabric,j*.447,.712,-.186,.875,.475,.179,0,-.16)
-     round(linen(tones[((o.color||0)+1)%6]),j*.697,.671,.042,.417,.381,.124,j*.22,-.19,j*.27)
+     pad(fabric,j*.447,.712,-.186,.875,.179,.475,0,PI/2-.16)
+     make('Z')(linen(tones[((o.color||0)+1)%6]),j*.681,.671,.028,.406,.167,.401,j*.22,1.18,j*.27)
    }
-   b(gold,0,.21,.438,1.973,.013,.012)
+   b(gold,0,.21,.435,1.973,.013,.01)
    for(const s of [-1,1]){
-     b(linen('#766a5e'),s*.46,.464,.362,.826,.004,.005)
      b(wood,0,.184,s*.411,2.088,.044,.035)
    }
- }else if(!lod)bl(linen(tones[((o.color||0)+2)%6]),w*.26,.66,-.114,.397,.38,.185,.12,-.3,-.25)
+ }
  }
  }else if(t==='round'){
  if(!lod){
    cy(black,0,.064,0,.142,.051,.142)
    cy(black,0,.677,0,.269,.032,.269)
-   cy(black,0,.692,0,1,.013,1)
+   cy(black,0,.684,0,.984,.013,.984)
  }
  cy(ink,0,.034,0,.5,.068,.5);cy(gold,0,.36,0,.1,.72,.1);cy(wood,0,.72,0,1,.06,1)
  }else if(t==='tree'||t==='palm'){

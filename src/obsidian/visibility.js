@@ -64,3 +64,20 @@ export function showShell(shell,frustum,sealed,shadow){
    part.visible=shadow||((!sealed||part.position.y===0)&&frustum.intersectsBox(b))
  }
 }
+
+// The ceiling closes the convex part of the ground storey. Only rays
+// through the east windows can reach the overhang. Project the top of
+// the clear opening (with a guard) to the furthest edge of the building.
+// The supports, driveway and underside stay on the ground-floor part.
+export function screenUpperFloors(shell,eye,outside){
+ const {x,y,z}=eye
+ if(y<.08||y>3.1)return
+ if(!outside&&x<41.5){
+   const high=y+(3.17-y)*(69.5-x)/(41.7-x)
+   if(high<7.3)for(const part of shell.children)if(part.userData.floor>1)part.visible=false
+ }else if(outside&&x>44&&x<67.1&&z>2&&z<12.5){
+   // Below the solid eastern end of the slab. The 1.9 m minimum
+   // inset preserves the outward extent of the upper facade trim.
+   for(const part of shell.children)if(part.userData.floor>3)part.visible=false
+ }
+}

@@ -2,7 +2,7 @@
 // transitions in both cores. No data migration or browser flag is needed.
 import assert from 'node:assert/strict'
 import {createServer} from 'vite'
-import {Matrix4,Scene,Vector3,Box3,Shape,ShapeGeometry,Vector2} from 'three'
+import {Raycaster,Matrix4,Scene,Vector3,Box3,Shape,ShapeGeometry,Vector2} from 'three'
 import {writeFile} from 'node:fs/promises'
 const server=await createServer({server:{middlewareMode:true,hmr:false,watch:null},optimizeDeps:{noDiscovery:true}})
 try{
@@ -46,6 +46,45 @@ try{
  }
  const {sill,head}=glazing
  const close=(x,y,n=1e-5)=>assert.ok(Math.abs(x-y)<n,x+' != '+y)
+ // The penthouse steps back. A ray through every sample in the exposed
+ // footprint must meet the real, load-bearing roof, even with no interior.
+ const {setbackRoof}=await load('structure')
+ const roof=new Scene(),cap=setbackRoof(roof,kit(roof,true))
+ roof.updateMatrixWorld(true)
+ const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0))
+ const inside=(p,x,z)=>p.every(([a,b],j)=>{
+   const [u,v]=p[(j+1)%p.length]
+   return (u-a)*(z-b)-(v-b)*(x-a)>0
+ })
+ let samples=0
+ for(let x=.127;x<69;x+=.31)for(let z=.133;z<47;z+=.31){
+   if(!inside(outline(5),x,z))continue
+   ray.ray.origin.set(x,5,z)
+   const hit=ray.intersectObject(cap)[0]
+   if(inside(outline(6),x,z))assert.ok(!hit,'overlap with penthouse '+[x,z])
+   else{
+     assert.ok(hit,'roof gap '+[x,z])
+     close(hit.point.y,rise[6]-rise[5]+.022)
+     samples++
+   }
+ }
+ assert.ok(samples>1000)
+ const {stemGeometry}=await load('treeWood')
+ const stem=stemGeometry([{points:[new Vector3(),new Vector3(.3,1.8,0),new Vector3(.9,3,.2)],radii:[.23,.17,.08],sides:12}])
+ assert.equal(stem.index.count,2*12*6)
+ const {position,normal,uv}=stem.attributes
+ // Continuous bark and smooth shading across both bends and wrap seams.
+ assert.equal(position.count,3*13)
+ for(const i of [0,13,26]){
+   for(const a of [position,normal]){
+     const v=j=>new Vector3().fromBufferAttribute(a,j)
+     close(v(i).distanceTo(v(i+12)),0)
+   }
+   const turns=uv.getX(i+12)-uv.getX(i)
+   close(turns,Math.round(turns))
+   if(i)assert.ok(uv.getY(i)>uv.getY(i-13))
+ }
+ console.log(samples,'setback roof samples, no penthouse overlap, continuous branch rings')
  const report={openings:0,roundTrips:0,partyWalls:0,panelPoints:0,diagonal:[],levelCounts:plans.map(rows=>rows.length),cores:[],dimensions:{}}
  const scene=new Scene()
  curtainWall(scene,{horizon:{}},districtPosition,scale,1)
@@ -56,6 +95,15 @@ try{
  for(let i=0;i<plans.length;i++){
    const structure=[]
    outerWalls({box:(...b)=>structure.push(b)},i)
+   if(i>0&&i<6){
+     const height=rise[i+1]-rise[i]
+     const heads=structure.filter(([c])=>c==='#313439')
+     assert.ok(heads.length)
+     for(const [,x,y,z,w,h,d] of heads){
+       // A broad spandrel top may never coincide with the indoor floor.
+       if(d>.22)assert.ok(y+h/2<=height-.025)
+     }
+   }
    const columns=structure.filter(([c])=>c==='#26292a')
    for(const [color,x,y,z,w,h,d] of columns){
      close(y-h/2,sill);close(y+h/2,head)
@@ -117,8 +165,9 @@ try{
      for(const s of [-1,1]){
        const x=Q*s
        close(f.axis.dist(world(q,x,f.at(x))),0)
+       // Identify full-height side panels by their wall plane, not paint.
+       const panels=walk.filter(([,u,,,w,h])=>Math.sign(u)===s&&Math.abs(Math.abs(u)-w*.5-Q+.134)<1e-5&&h===3.24)
        if(s===1&&receptionScreen(q)){
-         const panels=walk.filter(([color])=>color==='#e6d9c4')
          assert.equal(panels.length,2)
          const [left,right]=panels
          for(const [,u,,,w,h] of panels){close(u-w*.5,Q-.134);close(h,3.24)}
@@ -128,7 +177,8 @@ try{
          close(right[3]+right[6]/2,q.d/2-.0515)
          continue
        }
-       const [,u,,z,w,h,d]=walk.find(([color])=>color===(s===1?'#e6d9c4':'#c3ab93'))
+       assert.equal(panels.length,1,q.key)
+       const [,u,,z,w,h,d]=panels[0]
        close(Math.abs(u)-w*.5,Q-.134)
        close(z+d/2,q.d/2-.0515)
        assert.ok(z-d/2-f.at(x)<.005)
@@ -205,7 +255,7 @@ try{
    assert.ok(hits.length)
    return hits
  }
- const rim=instances(root,(x,y,z)=>Math.abs(x-9.6)<1e-4&&Math.abs(z+10)<1e-4&&Math.abs(y-.637)<1e-4)[0]
+ const rim=instances(root,(x,y,z,mesh)=>mesh.name==='Rolled brass planters'&&Math.abs(x-9.6)<1e-4&&Math.abs(z+10)<1e-4)[0]
  dims.planterRim=floorHeight(rim.max.y)
  const [x,y,z]=root.userData.lamps
  dims.streetLight=metres(Math.max(...instances(root,(a,h,b)=>Math.hypot(a-x,b-z)<.1&&h>2.75).map(bb=>bb.max.y)))
@@ -217,7 +267,7 @@ try{
  dims.entryPull=[pull.min.y,pull.max.y]
  dims.eye=eyeHeight
  dims.districtEye=scale*eyeHeight
- close(dims.planterRim,.3865/.51)
+ close(dims.planterRim,(.655-.27)/scale)
  close(dims.curbAboveStreet,.081/.51)
  close(dims.entryPull[0],.92);close(dims.entryPull[1],1.85)
  assert.ok(dims.streetLight>6&&dims.streetLight<7)

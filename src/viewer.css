@@ -1,0 +1,25 @@
+.sceneViewer{height:100dvh;min-height:274px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.viewerBar,.viewerTools{display:flex;align-items:center;gap:8px;padding:10px clamp(12px,2vw,28px);font-size:.9rem;font-weight:700}
+.viewerBar{border-bottom:1px solid var(--line);padding-top:max(10px,env(safe-area-inset-top))}
+.viewerBar .logo{margin-right:12px}
+.viewerBar button,.viewerBar select,.viewerTools button{min-height:44px;min-width:44px;padding:0 12px;color:var(--ink);background:var(--sheet);border:1px solid #87847d;border-radius:6px;white-space:nowrap;cursor:pointer}
+.viewerBar .viewerChoice{margin-right:auto;min-width:0;max-width:100%;text-overflow:ellipsis}
+.viewerBar .viewerWalk{background:var(--accent);border-color:#ae4909}
+.viewerBar button:hover,.viewerTools button:hover{background:#fff}
+.viewerStage{position:relative;min-width:0;min-height:0;overflow:hidden;touch-action:none;user-select:none;cursor:grab}
+.viewerStage:active{cursor:grabbing}
+.viewerStage:focus-visible{outline:3px solid #185a8f;outline-offset:-4px}
+.viewerStage>*{pointer-events:none}
+.viewerStage .workModel,.viewerStage .viewport{position:absolute;inset:0;width:100%;height:100%}
+.viewerTools{justify-content:center;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.viewerTools span{color:#514e49;font-weight:500;margin-right:10px}
+@media(max-width:800px){.viewerBar .logo,.viewerTools span{display:none}}
+@media(max-width:620px){
+ .viewerBar,.viewerTools{gap:5px;font-size:.84rem;padding-inline:8px}
+ .viewerBar{display:grid;grid-template-columns:auto minmax(0,1fr)}
+ .viewerBar button,.viewerBar select,.viewerTools button{padding-inline:7px}
+ .viewerBar .viewerChoice{width:100%}
+ .viewerBar select{min-width:0}
+ .viewerBar select:last-child{grid-column:1/-1}
+}
+@media(max-height:500px){.viewerBar,.viewerTools{padding-block:5px}}

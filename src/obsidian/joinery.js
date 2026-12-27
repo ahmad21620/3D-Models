@@ -3,42 +3,64 @@ import {liftCeiling} from './arrival'
 import {veneer,steel,concrete,pile,linen} from './finishLibrary'
 import {Shape} from 'three'
 import {cafeScreen,receptionScreen,transom} from './enclosure'
-import {mobile,gardenFrame,corridorPanels} from './gallery'
-import {gold,ink,white,tones} from './objects'
+import {mobile,gardenFrame} from './gallery'
+import {gold,ink} from './objects'
 
 const walnut=veneer('#5c3b28'), copper=veneer('#97643d'), stone=concrete('#bdad94')
 const lightFor=q=>q.i===2?'!#e8eee8':'!#ffdfa9'
 
-// Keep the 1.72m opening and the existing plaque clear. The reveals sit
-// outside the jambs, so none of the decorative layers projects into the door.
+// The return uses full-sized stone or veneer leaves on both sides of the
+// opening, with separate jamb seals, veneer lipping and a recessed diffuser.
+// No part enters the original opening or sits in front of the room sign.
 function portal(k,q){
  const W=q.w/2,D=q.d/2,beam=3.24*.88
- const wood=q.i===2?veneer('#b68559'):walnut
- const light=lightFor(q)
- const edge=Math.min(.46,W-1.08)
+ const utility=q.i===0||['service','bike'].includes(q.type)
+ const social=['reception','gallery','lounge'].includes(q.type)
+ const hardwood=q.i===2?veneer('#b69770'):veneer('#825e44')
+ const frame=utility?steel('#91928c'):steel('#b8a185')
+ const facing=utility?concrete('#b8b8b0'):hardwood
+ const pull=utility?.122:social?.334:.237
+ const start=.959+pull,end=W-.199,width=end-start
+ const light=utility?'!#edf2f0':'!#ffebc9'
  for(const side of [-1,1]){
    const wing=W-.915
    k.box(stone,side*(W-wing*.5),.09,D,wing,.167,.136)
    k.box(gold,side*(W-wing*.5),.179,D,wing,.009,.14)
    for(const face of [-1,1]){
-     const z=D+face*.066
-     k.box(wood,side*(.914+edge/2),1.585,z,edge-.02,3.17,.029)
-     const count=Math.max(1,Math.floor((edge-.105)/.046))
-     for(let j=0;j<count;j++){
-       k.box(j%3===0?copper:wood,side*(.964+(edge-.105)*(j+.5)/count),1.659,z+face*.02,.028,2.973,.013)
+     const b=(c,u,y,z,w,h,d)=>k.box(c,side*u,y,D+face*z,w,h,d)
+     // Stand the stop clear of the facing and return the cap past
+     // the substrate. Even a narrow shared edge shimmers along the hall.
+     b(ink,.906,beam*.5,.071,.096,beam,.045)
+     b(frame,.881,beam*.5,.093,.037,beam,.011)
+     b(facing,.95+pull/2,1.687,.07,pull,2.994,.037)
+     b(frame,.95+pull,1.683,.079,.011,2.984,.041)
+     if(!utility){
+       b(ink,.974,1.614,.091,.032,2.52,.012)
+       b(light,.974,1.614,.098,.009,2.493,.004)
      }
-     k.box(ink,side*.906,beam*.5,z,.096,beam,.045)
-     k.box(gold,side*.868,beam*.5,z+face*.027,.013,beam,.014)
-     const x=side*(.891+edge)
-     k.box(ink,x,1.56,z+face*.022,.055,2.54,.014)
-     k.box(light,x,1.59,z+face*.031,.018,2.42,.006)
+     if(width<.18)continue
+     const n=Math.ceil(width/(social?1.31:1.13)),pitch=width/n
+     const x=(start+end)/2
+     // Pale honed slabs outside, warm acoustic finish towards work areas.
+     b('#51483e',x,1.677,.063,width,2.976,.021)
+     for(let j=0;j<n;j++){
+       const at=start+pitch*(j+.5)
+       const pale=(j+q.i)%3===0
+       const panel=utility?concrete('#bbbcb6'):face===1?
+         concrete(pale?'#c9bbaa':'#c4b8a7'):social||q.type==='meeting'?
+         veneer(pale?'#916f53':'#89684d'):linen(pale?'#c7c1af':'#c4bfaf')
+       b(panel,at,1.624,.083,pitch-.006,2.855,.022)
+       if(social&&j===0)b(frame,at-pitch*.5+.024,1.624,.096,.008,2.853,.006)
+     }
+     b(facing,x,3.126,.087,width+.008,.127,.072)
+     b(ink,x,3.055,.097,width-.024,.018,.043)
+     if(!utility)b(light,x,3.045,.1,width-.081,.004,.014)
    }
-   // Satin bronze kick plates conceal the ends of the walnut flutes.
-   k.box(steel('#ba9975'),side*(.929+edge/2),.12,D,edge+.064,.24,.191)
+   k.box(frame,side*(.95+pull/2),.12,D,pull+.024,.24,.191)
  }
  for(const face of [-1,1]){
    k.box(ink,0,beam+.039,D+face*.089,1.88,.059,.022)
-   k.box(gold,0,beam+.019,D+face*.105,1.81,.011,.006)
+   k.box(frame,0,beam+.019,D+face*.105,1.81,.011,.006)
  }
  k.box(concrete('#b3aa99'),0,.0195,D+.0525,1.698,.039,.105)
  k.box(gold,0,.03925,D+.0525,1.7,.0005,.015)
@@ -130,25 +152,6 @@ function textileStudy(k,q){
  ribbons.forEach((g,i)=>k.relief('h'+q.key+'-felt-'+i,g,linen(colors[i]),frame+.045,mid,0))
  k.box(walnut,frame+.058,2.573,0,.135,.063,3.407)
  k.box(lightFor(q),frame+.079,2.537,0,.062,.009,3.28)
-}
-
-function textiles(k,q){
- const W=q.w/2,D=q.d/2
- const fabric=q.type==='office'?tones[q.i%2?0:5]:q.type==='gallery'?tones[2]:tones[4]
- const n=q.type==='office'?5:3
- const span=Math.min(q.d*.63,4.35),unit=span/n
- for(let j=0;j<n;j++){
-   const z=(j-(n-1)/2)*unit
-   k.box(ink,-W+.154,1.65,z,.04,1.536,unit-.022)
-   k.box(linen(fabric),-W+.181,1.65,z,.046,1.515,unit-.037)
-   for(let i=0;i<6;i++){
-     const len=.21+.71*(.5+.5*Math.sin((j*6+i)*.272+q.i))+.135*Math.sin(i*.65)
-     const offset=z+unit*(i-2.5)/7
-     k.box(i===2?gold:'#bca789',-W+.21,1.65,offset,.017,len,.018)
-   }
- }
- k.box(walnut,-W+.172,.845,0,.082,.041,span+.066)
- k.box(gold,-W+.214,.848,0,.008,.01,span+.051)
 }
 
 // Cope the acoustic rafts around the perimeter and leave the centre clear
@@ -280,7 +283,7 @@ export function joinery(k,q,walk,rear=-q.d/2,lights=[]){
    return
  }
  if(walk){
-   if(q.type!=='garage'&&!cafeScreen(q)){portal(k,q);corridorPanels(k,q)}
+   if(q.type!=='garage')portal(k,q)
    const offset=(rear+D)/2
    const soffit={box:(c,x,y,z,...args)=>k.box(c,x,y,z+offset,...args),cyl:(c,x,y,z,...args)=>k.cyl(c,x,y,z+offset,...args)}
    if(q.type==='cafe'){
@@ -298,17 +301,16 @@ export function joinery(k,q,walk,rear=-q.d/2,lights=[]){
        k.box(stone,side*(W-.155),.138,midZ,.034,.186,spanZ-.188)
        k.box(gold,side*(W-.156),.237,midZ,.039,.011,spanZ-.188)
      }
-     const panelCount=Math.ceil(q.d/1.38)
+     const panelCount=q.type==='meeting'?1:Math.ceil(q.d/1.38)
      for(let i=1;i<panelCount;i++){
        const z=rear+i*spanZ/panelCount
        k.box('#58463a',-W+.14,1.69,z,.016,2.91,.013)
      }
-     if(receptionScreen(q))textiles(k,q)
-     else if(q.key==='3-1')textileStudy(k,q)
+     if(q.key==='3-1')textileStudy(k,q)
      else if(q.type==='office')pinboard(k,q,midZ,spanZ)
      else if(q.type==='meeting')feltWall(k,q,midZ,spanZ)
-     else if(['lounge','cafe','reception'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
-     else textiles(k,q)
+     else if(['lounge','cafe'].includes(q.type))relief(k,q,.08,Math.min(q.d*.595,3.42))
+     else feltWall(k,q,midZ,spanZ)
    }
  }
  if(receptionScreen(q)){

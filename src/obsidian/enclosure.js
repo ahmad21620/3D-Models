@@ -103,7 +103,13 @@ export const partyWall=(q,s)=>shared.get(sideKey(q,s))
 
 function rails(beam,a,b,bays,post){
  const {sill,transom}=glazing
- beam('#51483e',a,b,sill/2,sill,.18,.012)
+ beam(powder('#55493f'),a,b,sill/2,sill,.18,.012)
+ // A recessed toe, a standing aluminium cover and the glazing gasket.
+ // Floor finishes terminate inside the cover, also in the cutaway.
+ beam(powder('#312f2d'),a,b,.039,.078,.045,-.089)
+ beam(steel('#967c60'),a,b,.081,.006,.037,-.094)
+ beam(powder('#62574d'),a,b,.227,.28,.036,-.085)
+ beam(steel('#9d876f'),a,b,sill-.006,.012,.22,.006)
  // Cut each transom to the clear opening. Uprights remain uninterrupted.
  const step=(b-a)/bays
  for(let j=0;j<=bays;j++){
@@ -153,7 +159,12 @@ export function outerWalls(k,i,cutHeight=Infinity){
      if(kind==='glass')rails(beam,lo,hi,bays,post)
      if(kind==='solid')beam(i?'#47494a':'#766859',lo,hi,glazing.head/2,glazing.head,i?.106:.174,i?.043:0)
    }
-   beam('#313439',0,length,(height+glazing.head)*.5,height-glazing.head,.36)
+   // The old head extended 180 mm under the next floor, its top exactly
+   // coplanar with the walking surface. Rebate the inside at the slab
+   // edge and land the outer lip underneath the next window's toe.
+   const shoulder=height-.026
+   beam('#313439',0,length,(shoulder+glazing.head)*.5,shoulder-glazing.head,.36)
+   beam('#313439',0,length,height-.013,.026,.203,.0785)
    beam('#a48660',0,length,height-.13,.067,.041,.2005)
  }
  for(const q of plans[i]){

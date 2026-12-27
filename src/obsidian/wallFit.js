@@ -72,14 +72,17 @@ export function wallFit(k,root,q,rear){
  for(let j=0;j<bays;j++){
    const x=(j-(bays-1)*.5)*step
    const outer=Math.abs(x)>span*.31
-   b(outer?wood:veneer(tint[j%2]),x,1.543,.03,step-.012,2.9,.018)
-   if(outer)for(let l=-6;l<=6;l++)b(oak,x+step*l/13,1.53,.048,.025,2.86,.022)
+   b(outer?wood:reverse?concrete('#c1b6a6'):veneer(tint[j%2]),x,1.543,.03,step-.006,2.9,.018)
+   if(outer)for(let l=-3;l<=3;l++)b(oak,x+step*l/7,1.53,.047,step/7-.018,2.86,.019)
    else b(trim,x+step*.5,1.529,.031,.004,2.797,.012)
  }
  b(edge,0,.118,.053,span,.16,.03)
  b(wood,0,3.073,.067,span,.174,.144)
- b('!#ffdfae',0,2.978,.12,span-.18,.017,.024)
+ b(edge,0,2.981,.096,span-.08,.018,.061)
+ b('!#ffe8c7',0,2.969,.096,span-.18,.008,.021)
+ b(trim,0,2.971,.132,span,.032,.011)
  const n=reverse?3:1
+ root.userData.pictureRail=new T.Vector4(mid,backing,sign,(n-1)*.5)
  for(let j=0;j<n;j++){
    const x=mid+(j-(n-1)*.5)*2.19,y=1.744
    const name=reverse?['art','print','lake'][(q.i+j)%3]:workshop?'lake':q.i%2?'art':'lake'
@@ -87,7 +90,12 @@ export function wallFit(k,root,q,rear){
    b(edge,x,y,.066,w+.066,h+.066,.05)
    b(trim,x,y,.092,w+.041,h+.041,.009)
    b('#e9e3d8',x,y,.099,w,h,.008)
-   b(wood,x,2.616,.121,.046,.048,.151)
+   // Projecting frame and a fine inner return around the recessed mount.
+   for(const side of [-1,1]){
+     b(wood,x+side*(w/2+.015),y,.101,.022,h+.052,.034)
+     b(wood,x,y+side*(h/2+.015),.101,w+.006,.022,.034)
+   }
+   for(const s of [-1,1])b(trim,x+s*.231,2.616,.121,.018,.018,.151)
    b(trim,x,2.602,.199,.721,.036,.044)
    b('!#fff1c9',x,2.579,.199,.68,.01,.026)
    // These are the project's own print assets. Crop the UV rectangle

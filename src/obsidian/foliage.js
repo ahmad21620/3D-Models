@@ -199,7 +199,12 @@ export function sprayMaterial(mat,env,grass){
      float exposed=smoothstep(.18,.93,access);
      float openness=mix(.61,1.,exposed);
      vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
-     vColor.rgb*=fill*daylight*(.49+.69*access)+leafBeam*access*openness*(wrap+through*vec3(1.24,1.12,.68));
+     // The underside picks up skylight scattered by neighbouring leaves.
+     // A stronger, yellow-green transmission lobe follows backlighting.
+     float thinTip=smoothstep(.35,.98,uv.y);
+     vec3 scattered=leafSky*vec3(.128,.152,.106)*(1.-exposed);
+     vec3 transmitted=through*vec3(1.45,1.28,.68)*(.83+.51*thinTip);
+     vColor.rgb*=fill*daylight*(.58+.73*access)+scattered+leafBeam*access*openness*(wrap+transmitted);
      // Suspend a neutral diffuse component in the thin leaves. Vegetation
      // retains its luminance in shade without pushing green into cyan.
      float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));
@@ -218,9 +223,11 @@ export function swayWood(mat,env){
      // the seam, lock the phase to the joint and retain metre-scale grain.
      s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
        #include <uv_vertex>
+       #ifdef USE_INSTANCING
        vec2 size=vec2(6.283185*length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz)) / .51;
        vec2 phase=fract(instanceMatrix[3].xz*vec2(2.37,4.73));
        vMapUv=uv*vec2(max(1.,floor(.5+size.x)),max(.16,size.y))+phase;
+       #endif
        vNormalMapUv=vMapUv;
      `)
      s.uniforms.leafSky=uniforms(env).leafSky
@@ -231,7 +238,11 @@ export function swayWood(mat,env){
      `)
    }
    s.vertexShader=wind+s.vertexShader.replace('#include <project_vertex>',`
-    vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
+    #ifdef USE_INSTANCING
+     vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
+    #else
+     vec3 p=transformed;
+    #endif
     vec4 mvPosition=modelViewMatrix*vec4(p+gust(p,0.,0.),1.);
     gl_Position=projectionMatrix*mvPosition;
    `)

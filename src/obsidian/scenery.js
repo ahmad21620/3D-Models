@@ -1,3 +1,4 @@
+import {stems} from './treeWood'
 import {planters,edging} from './planters'
 import {breakwater} from './limestone'
 import {streets} from './streets'
@@ -13,7 +14,9 @@ function branchMaterial(){
  if(scan?.map&&scan.normalMap){
    // The clone owns its disposal while sharing the image and sampler.
    const mat=new T.MeshLambertMaterial({map:scan.map.clone(),normalMap:scan.normalMap,color:'#eee6dd'})
-   mat.normalScale.set(.66,.66)
+   mat.normalScale.set(.78,.78)
+   mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping
+   mat.map.anisotropy=4
    mat.userData.treeBark=true
    return mat
  }
@@ -38,7 +41,7 @@ function branchMaterial(){
  }
  mat.map=new T.CanvasTexture(canvas)
  mat.map.colorSpace=T.SRGBColorSpace
- mat.map.wrapT=T.RepeatWrapping
+ mat.map.wrapS=mat.map.wrapT=T.RepeatWrapping
  mat.map.repeat.y=2
  return mat
 }
@@ -120,7 +123,8 @@ export function landscape(root,env,kit){
  // Keep crown radii clear of the tower slab, house roofs and pavilions.
  const sites=[[3,-10,17.95,14],[-33,12,11.5,8.5],[2,24,11.5,8.5],[37,-3,11.5,8.5]]
  const onPlot=(x,z,gap)=>sites.some(([u,v,w,d])=>Math.abs(x-u)<w+gap && Math.abs(z-v)<d+gap)
- // Tapered, jointed boughs share a curved section and one draw call.
+ // Small branches use one instanced open section. Larger limbs share continuous rings.
+ const branches=stems(root,env,branchMaterial()),trunks=[]
  const limbs=[],up=new T.Vector3(0,1,0)
  function limb(start,end,radius){
   const axis=end.clone().sub(start)
@@ -147,12 +151,11 @@ export function landscape(root,env,kit){
   const foot=new T.Vector3(x,-.025,z)
   const fork=new T.Vector3(x+Math.sin(z)*h*.021,h*(yard?.294:.34),z+Math.cos(x)*h*.019)
   const crown=new T.Vector3(x+.032*h*Math.cos(x),h*.81,z+.033*h*Math.sin(z))
-  limb(foot,fork,h*.0225)
+  trunks.push([foot,fork,crown])
   for(let j=0;j<4;j++){
     const a=1.57*j+x
     limb(foot.clone().lerp(fork,.29),new T.Vector3(x+Math.cos(a)*h*.049,-.021,z+Math.sin(a)*h*.049),h*.013)
   }
-  limb(fork,crown,h*.016)
   const count=narrow?6:9
   for(let i=0;i<count;i++){
    const a=i*2.4+rnd()*.55,t=i/count
@@ -234,10 +237,15 @@ export function landscape(root,env,kit){
  }
  // Half the neighbour spacing is available for each canopy. Preserve
  // trunk height and root position while reducing lateral competition.
- for(const t of habitat){
+ for(const [index,t] of habitat.entries()){
    const nearest=Math.min(...habitat.filter(u=>t!==u).map(u=>Math.hypot(u.x-t.x,u.z-t.z)))
    const scale=Math.min(1,nearest/(t.h*(t.species==='poplar'?.61:.957)))
    const shape=new T.Matrix4().makeScale(scale,1,scale).setPosition(t.x*(1-scale),0,t.z*(1-scale))
+   const [base,fork,crown]=trunks[index].map(p=>p.applyMatrix4(shape))
+   const r=t.h*.0225*scale
+   branches.sweep([base,base.clone().lerp(fork,.18),base.clone().lerp(fork,.62),fork,
+     fork.clone().lerp(crown,.45),fork.clone().lerp(crown,.82),crown],
+     [r*1.35,r,r*.79,r*.724,r*.53,r*.28,r*.025],9)
    for(let j=t.firstLimb;j<t.lastLimb;j++)limbs[j].premultiply(shape)
    for(let j=t.firstLeaf;j<t.lastLeaf;j++)canopy.parts[j][0].premultiply(shape)
    t.radius=t.h*scale*(t.species==='poplar'?.305:.4785)
@@ -261,8 +269,10 @@ export function landscape(root,env,kit){
   const base=new T.Vector3(x,-.04,z)
   const fork=new T.Vector3(x+.35*dx,1.84,z+.35*dz)
   const stem=new T.Vector3(x+dx*.79,h*.57,z+dz*.79)
-  limb(base,fork,.21)
-  limb(fork,stem,.19)
+  const imported=streetTree(root,env,x,z)
+  const rootFlare=base.clone().lerp(fork,.118),bend=base.clone().lerp(fork,.542)
+  bend.x+=.047*Math.sin(z)
+  bend.z+=.071*Math.cos(x)
   const leaves=pick(['#75804c','#456055','#898052','#586845'])
   for(let i=0;i<6;i++){
    const angle=i*2.39+x+z*.37,across=Math.sin(angle)*2.1
@@ -271,12 +281,17 @@ export function landscape(root,env,kit){
    const start=i<3?fork.clone().lerp(stem,i*.18):stem
    const elbow=start.clone().lerp(tip,.51)
    elbow.y+=rnd()*.54
-   limb(start,elbow,.134)
    const twig=elbow.clone().lerp(tip,.52)
    twig.x+=Math.cos(angle)*.31
    twig.z+=Math.sin(angle)*.29
-   limb(elbow,twig,.083)
-   limb(twig,tip,.055)
+   if(!imported){
+     // The leader continues right through the fork. Boughs start inside
+     // its heartwood and finish inside a spray, never on a flat cap.
+     if(i===5)branches.sweep([base,rootFlare,bend,fork,fork.clone().lerp(stem,.37),stem,elbow,twig,tip],
+       [.281,.211,.18,.163,.152,.131,.083,.045,.009],13)
+     else branches.sweep([start,start.clone().lerp(elbow,.34),elbow,twig,tip],
+       [.112,.093,.074,.042,.01],8)
+   }
    for(let j=0;j<3;j++){
     const a=angle+j*2.09
     const width=1.49+rnd()*.95
@@ -287,7 +302,6 @@ export function landscape(root,env,kit){
   }
   for(let j=leafStart;j<canopy.parts.length;j++)canopy.parts[j][3]='avenue'
   // Consume the same seeds in either path, including every later spray.
-  const imported=streetTree(root,env,x,z)
   if(imported){
     limbs.length=limbStart
     for(let i=leafStart;i<canopy.parts.length;i++)canopy.parts[i][2]=true
@@ -321,13 +335,12 @@ export function landscape(root,env,kit){
   }
   const base=new T.Vector3(x,.586,z)
   const knot=new T.Vector3(x+.065,1.1,z-.025)
-  limb(base,knot,.087)
   for(let j=0;j<5;j++){
    const a=j*2.4+index
    const bend=new T.Vector3(x+r*.36*Math.cos(a),1.25+j*.065,z+r*.36*Math.sin(a))
    const tip=new T.Vector3(x+r*.66*Math.cos(a+.24),1.56+j*.19+rnd()*.21,z+r*.66*Math.sin(a+.24))
-   limb(knot,bend,.046)
-   limb(bend,tip,.029)
+   if(j===4)branches.sweep([base,base.clone().lerp(knot,.48),knot,bend,tip],[.104,.074,.063,.029,.008],9)
+   else branches.sweep([knot,bend,tip],[.042,.024,.006],6)
    for(let i=0;i<3;i++){
     const b=a+i*2.39
     const end=tip.clone().add(new T.Vector3((.18+rnd()*.21)*Math.cos(b),.08+rnd()*.28,.31*Math.sin(b)))
@@ -346,16 +359,8 @@ export function landscape(root,env,kit){
   }
  }
  for(const z of [-17,-10.7,-3.15,3.8])arch(24.86,z,-1,0,5.25+rnd()*1.04)
- // Bow each section between its attachment points. The end rings stay
- // centred on the joints so neighbouring branches still meet.
- const section=new T.CylinderGeometry(.61,1,1,7,3)
- const pos=section.attributes.position
- for(let i=0;i<pos.count;i++){
-   const t=pos.getY(i)+.5
-   pos.setX(i,pos.getX(i)+1.62*t*(1-t))
-   pos.setZ(i,pos.getZ(i)+.18*Math.sin(t*Math.PI*2))
- }
- section.computeVertexNormals()
+ branches.finish()
+ const section=new T.CylinderGeometry(.56,1,1,6,1,true)
  const bark=new T.InstancedMesh(section,timber,limbs.length)
  limbs.forEach((m,i)=>bark.setMatrixAt(i,m))
  bark.userData.vegetation=true

@@ -6,7 +6,8 @@
     "dev": "vite",
     "build": "vite build --outDir dist-obsidian",
     "start": "vite preview --outDir dist-obsidian --host 127.0.0.1 --port 4174 --strictPort",
-    "test": "node tests/suite.mjs"
+    "test": "node tests/realism-viewer.mjs",
+    "test:editor": "node tests/suite.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

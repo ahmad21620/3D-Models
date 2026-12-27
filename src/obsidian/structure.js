@@ -9,6 +9,74 @@ import {outerWalls,partition,entry} from './enclosure'
 import {plaque,texture} from './finish'
 import {presets} from './project'
 
+// The penthouse pulls in at the east corner. Its floor cannot close the
+// projecting storey below. Form the terrace from the actual two outlines,
+// independent of which walkable interior is mounted at the moment.
+export function setbackRoof(part,k){
+ const below=outline(5),above=outline(6)
+ const points=[above[1],below[1],below[2],below[3],above[2]]
+ const y=rise[6]-rise[5]
+ const cap=slab(part,points,y-.18,.202,concrete('#adab9f'))
+ cap.name='East setback roof'
+ // Folded coping on the exposed edges, clear of the upper glazing.
+ for(const [j,end] of [[0,1],[1,2],[2,3]]){
+   const [x,z]=points[j],[u,v]=points[end]
+   const w=Math.hypot(u-x,v-z),yaw=Math.atan2(z-v,u-x)
+   k.box('#4c4a49',(x+u)/2,y+.077,(z+v)/2,w,.14,.295,yaw)
+   k.box('#957d61',(x+u)/2,y+.158,(z+v)/2,w,.022,.34,yaw)
+ }
+ return cap
+}
+
+// Seen up through the glass from the street. Keep the same ceiling plane
+// and shaft cutouts as the occupied floor, without loading six detailed
+// room sets. Filter the line emitters over the pixel footprint at grazing
+// angles. No light objects, additional shadow maps or per-frame updates.
+function distantInterior(interior,points,time,level){
+ const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
+ shape.holes.push(...stairOpenings())
+ const g=new T.ShapeGeometry(shape).rotateX(-Math.PI/2)
+ const mat=new T.MeshBasicMaterial({side:T.BackSide})
+ const ceiling=new T.Mesh(g,mat)
+ ceiling.position.y=3.26
+ ceiling.renderOrder=8
+ ceiling.name='Office ceiling'
+ interior.add(ceiling)
+ const warmth=[.83,.56,1.,.88][time]
+ mat.customProgramCacheKey=()=>'clerestory'
+ mat.onBeforeCompile=s=>{
+   s.uniforms.office={value:new T.Vector2(warmth,level)}
+   s.vertexShader='varying vec2 officeUV;\n'+s.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\nofficeUV=position.xz;')
+   s.fragmentShader='varying vec2 officeUV;uniform vec2 office;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    vec2 grid=officeUV/vec2(3.2,3.)+office.y*vec2(.17,.28);
+    vec2 p=abs(fract(grid)-.5)*vec2(3.2,3.);
+    vec2 aa=clamp(fwidth(officeUV),vec2(.005),vec2(1.));
+    vec2 halfSize=vec2(.97,.054);
+    vec2 strip=clamp((halfSize-p)/aa+.5,0.,1.)-clamp((-halfSize-p)/aa+.5,0.,1.);
+    float zone=fract(dot(floor(grid*.5),vec2(.38197,.671))+office.y*.37);
+    float live=mix(.28,1.,smoothstep(.07,.47,zone));
+    vec2 d=max(vec2(0.),p-vec2(.91,0.));
+    float glow=1./(1.+6.*dot(d,d));
+    vec3 lamp=mix(vec3(1.,.61,.33),vec3(1.,.89,.68),zone);
+    outgoingLight=vec3(.118,.122,.133)+office.x*lamp*(.093+live*(.18*glow+3.6*strip.x*strip.y));
+    #include <opaque_fragment>`)
+ }
+ // Return a little of the ceiling light to the partition heads and wood.
+ for(const mesh of interior.children){
+   if(!mesh.isInstancedMesh||!mesh.material.isMeshStandardMaterial||mesh.material.transparent)continue
+   const m=mesh.material
+   m.customProgramCacheKey=()=>'office-return'
+   m.onBeforeCompile=s=>{
+     s.uniforms.warmth={value:warmth}
+     s.vertexShader='varying float spill;\n'+s.vertexShader.replace('#include <project_vertex>',
+       '#include <project_vertex>\nspill=.115+.32*smoothstep(.04,3.2,(instanceMatrix*vec4(transformed,1.)).y);')
+     s.fragmentShader='varying float spill;uniform float warmth;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+       'outgoingLight+=diffuseColor.rgb*vec3(1.,.715,.457)*warmth*spill;\n#include <opaque_fragment>')
+   }
+ }
+}
+
 // Reuse the footprint and room placements on every storey. The active
 // level supplies its own floor, walls and furniture. The other storeys
 // remain in the scene when seen from the grounds or through the windows.
@@ -32,10 +100,35 @@ export function structure(level,book,archive=false,reuse=false,time=1){
      }
      if(reuse){
        contents.finish()
+       if(i>0)distantInterior(interior,points,time,i)
        interior.renderOrder=2
        part.userData={floor:i,interior}
        interior.userData.slabBase=rise[i]
        part.add(interior)
+     }
+   }
+   if(i===5){
+     const cap=setbackRoof(part,k)
+     if(!archive){
+       texture(cap)
+       const m=cap.material,prior=m.onBeforeCompile,key=m.customProgramCacheKey()
+       m.customProgramCacheKey=()=>key+'-setback'
+       m.onBeforeCompile=function(s,r){
+         prior.call(this,s,r)
+         s.vertexShader='varying vec2 roofP;\n'+s.vertexShader.replace('#include <project_vertex>',
+           '#include <project_vertex>\nroofP=position.xz;')
+         s.fragmentShader='varying vec2 roofP;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+           vec2 cell=roofP/.61;
+           vec2 aa=max(fwidth(cell),vec2(.0001));
+           vec2 edge=abs(fract(cell+.5)-.5);
+           vec2 joint=clamp(.5+(.005-edge)/aa,0.,1.)*min(vec2(1.),.01/aa);
+           float inset=min(69.-roofP.x,(47.-roofP.y-roofP.x*.471014)*.9046);
+           float wall=(roofP.x-64.)*.77524+roofP.y*.63167;
+           float ao=.42+.58*smoothstep(.04,.77,min(min(inset,roofP.y),wall));
+           outgoingLight=(outgoingLight+.23*diffuseColor.rgb*vec3(.86,.95,1.))*
+             ao*(1.-.52*max(joint.x,joint.y));
+           #include <opaque_fragment>`)
+       }
      }
    }
    if(top)terrace(part,archive,time)

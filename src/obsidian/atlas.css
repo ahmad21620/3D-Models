@@ -116,3 +116,16 @@
  .atlas.village header{flex-direction:column;justify-content:center;align-items:flex-start;gap:0}
  .atlas.village header span{padding:0;border:none;font-size:.75rem}
 }
+
+/* End the scroll window on a full row, above the fixed Walk button. */
+@media(max-width:849px),(max-height:569px){
+ .atlas.plan .areaKey{top:auto;height:142px;grid-auto-rows:44px;scroll-snap-type:y proximity;scrollbar-width:thin;scrollbar-color:#776553 #d7d0c4}
+ .areaKey button{scroll-snap-align:start}
+}
+@media(max-height:677px) and (max-width:849px){
+ .atlas.plan .areaKey{height:93px;bottom:max(14%,74px)}
+}
+@media(max-height:500px){
+ .atlas.plan .areaKey{height:93px;top:31%;left:50%;width:48%;grid-template-columns:1fr}
+ .atlas.plan .viewport{width:50%;top:28%;height:51%}
+}

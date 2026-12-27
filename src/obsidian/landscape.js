@@ -187,7 +187,7 @@ function finishes(material,env,solid){
     s.vertexShader='varying vec3 sitePos;\n'+s.vertexShader.replace('#include <project_vertex>',`
       #include <project_vertex>
       sitePos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`)
-    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone,cover,deckWood; uniform vec3 sunDir; uniform float cloud,rain,beamStrength;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='varying vec3 sitePos; uniform sampler2D grain,horizon,paver,castStone,cover,deckWood; uniform vec3 sunDir; uniform float cloud,rain,beamStrength,lightLevel;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 siteNormal=normalize(cross(dFdx(sitePos),dFdy(sitePos)));
       vec2 uvSite=abs(siteNormal.y)>.7?sitePos.xz:vec2(sitePos.x+sitePos.z,sitePos.y);
@@ -201,6 +201,7 @@ function finishes(material,env,solid){
         vec3 wear=texture2D(grain,sitePos.xz*.61).rgb;
         diffuseColor.rgb*=.32+.59*smoothstep(.22,.62,wear.b*fleck.g+.14)-rain*.21;
       }
+      vec3 plazaBounce=vec3(0.);
       if(glaze>.5){
         vec3 eyeDir=isOrthographic?vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]):normalize(cameraPosition-sitePos);
         vec3 reflected=reflect(-eyeDir,siteNormal);
@@ -298,6 +299,16 @@ function finishes(material,env,solid){
             vec2 entry=sitePos.xz-vec2(9.6,-7.635);
             vec2 coverRB=texture2D(cover,sitePos.xz/vec2(108.,76.)+.5).rb;
             diffuseColor.rgb*=(1.-.73*coverRB.y)*(1.-.20*coverRB.x);
+            // Project the covered drive's 5 x 4 m luminaire spacing
+            // onto the paving. Add the warm return after direct shading
+            // so that it remains visible under the canopy at night.
+            float porch=shade*smoothstep(41.8,43.6,floorXZ.x);
+            vec2 grid=clamp(floor((floorXZ-vec2(44.,2.))/vec2(5.,4.)+.5),vec2(0.),vec2(4.,12.));
+            grid.y=min(grid.y,floor((44.-(44.+grid.x*5.)*.471)*.25));
+            vec2 pool=floorXZ-vec2(44.,2.)-grid*vec2(5.,4.);
+            float returnLight=porch*(.105+.285/(1.+.41*dot(pool,pool)));
+            returnLight+=.74/(1.+dot(entry,entry)*.87);
+            plazaBounce=diffuseColor.rgb*vec3(1.,.576,.263)*returnLight*(1.08-.57*lightLevel+1.12*(1.-smoothstep(.13,.74,lightLevel)));
             float path=abs(entry.y);
             diffuseColor.rgb*=1.-.6*smoothstep(1.1,1.12,path)*(1.-smoothstep(1.17,1.19,path));
             diffuseColor.rgb+=vec3(.073,.043,.015)*exp(-abs(path-.94)*2.-abs(entry.x+1.62));
@@ -309,6 +320,7 @@ function finishes(material,env,solid){
       `).replace('#include <normal_fragment_maps>',`
         normal=normalize(normal+mat3(viewMatrix)*siteSlope);
       `).replace('#include <opaque_fragment>',`
+        outgoingLight+=plazaBounce;
         if(glaze>.5)outgoingLight=mix(outgoingLight,diffuseColor.rgb,.48);
         #include <opaque_fragment>`)
   }

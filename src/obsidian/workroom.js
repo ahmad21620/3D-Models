@@ -1,3 +1,4 @@
+import {credenza} from './furnitureDetails'
 import {powder,steel,veneer,linen} from './finishLibrary'
 import {screen,meetingTable} from './conference'
 
@@ -86,14 +87,20 @@ export function fittings(make,o,clear){
    c(graphite,0,1.804,.062,.025,.005,.025,0,Math.PI/2)
  }
  else if(t==='drawers'||t==='lockers'||t==='stores'){
-   const low=t==='drawers',open=t==='stores'
-   const h=low?.8:2,w=low?1.7:1.48,d=low?.48:.37
+   if(t==='drawers'){
+     credenza(make,veneer(['#926c50','#a38163','#91694e','#73513c'][o.color%4]||'#916746'),true)
+     return true
+   }
+   const open=t==='stores',w=1.48,d=.37
    b(graphite,0,.052,0,w-.153,.104,d-.11)
-   b(open?graphite:alloy,0,h*.5+.047,-.017,w,h-.094,d-.034)
+   b(graphite,0,1.05,-.172,w-.028,1.88,.026)
+   for(const s of [-1,1])b(alloy,s*(w/2-.008),1.045,0,.016,1.88,d)
+   for(const y of [.109,1.987])b(alloy,0,y,0,w,.022,d)
+   if(!open)b(graphite,0,1.04,.134,w-.032,1.88,.026)
    if(open){
      for(let j=0;j<4;j++){
        const y=.112+j*.464
-       b(alloy,0,y,.139,w,.031,.087)
+       b(alloy,0,y,.008,w-.033,.031,.349)
        for(let i=0;i<3;i++){
          const x=(i-1)*.471
          r(i===o.color?powder('#a2764b'):white,x,y+.187,.134,.452,.333,.089)
@@ -107,19 +114,14 @@ export function fittings(make,o,clear){
      }
    }else for(let j=0;j<4;j++){
      const x=(j-1.5)*w/4
-     b(low?veneer('#916746'):powder(['#485c64','#8d978b','#c4b498'][o.color%3]),x,h*.5+.042,d*.5-.019,w/4-.008,h-.112,.03)
-     b(graphite,x,h*.73,d/2-.003,.126,.024,.006)
-     if(!low){
-       for(let k=0;k<4;k++)b(graphite,x,1.793+k*.032,d/2-.004,.17,.009,.005)
-       b(white,x,1.648,.182,.135,.064,.004)
-       b(graphite,x,1.649,.185,.07,.009,.001)
-       for(let n=0;n<=j;n++)b(alloy,x-.046+n*.031,1.603,.182,.019,.009,.003)
-     }else{
-       for(const y of [.298,.519]){
-         b(graphite,x,y,.236,w/4-.009,.005,.003)
-         b(alloy,x,y-.033,.237,.123,.009,.004)
-       }
-     }
+     const enamel=powder(['#485c64','#8d978b','#c4b498'][o.color%3])
+     b(enamel,x,1.046,.164,w/4-.008,1.852,.03)
+     b(graphite,x+.104,1.094,.181,.044,.171,.006)
+     b(alloy,x+.12,1.094,.185,.008,.155,.006)
+     for(let k=0;k<4;k++)b(graphite,x,1.793+k*.032,.18,.17,.009,.005)
+     b(white,x,1.648,.182,.135,.064,.006)
+     b(graphite,x,1.649,.185,.07,.009,.001)
+     for(let n=0;n<=j;n++)b(alloy,x-.046+n*.031,1.603,.182,.019,.009,.006)
    }
  }else if(t==='rack'){
    const enamel=powder(['#a56f48','#617064','#828b94','#b74e37','#374147','#caa461'][o.color??0])

@@ -44,12 +44,17 @@ async function decode(file,n=tileSize,depth=mapped.length){
  if(img.naturalWidth!==n||img.naturalHeight!==n*depth)throw Error('Incorrect finish dimensions')
  const c=document.createElement('canvas')
  c.width=n;c.height=n*depth
- const ctx=c.getContext('2d')
+ // These pixels immediately return to the CPU before the WebGL array
+ // upload. Keep the staging surface off the GPU during a cold load.
+ const ctx=c.getContext('2d',{willReadFrequently:true})
  for(let i=0;i<depth;i++){
    ctx.setTransform(1,0,0,-1,0,(2*i+1)*n)
    ctx.drawImage(img,0,i*n,n,n,0,i*n,n,n)
  }
- return new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data.buffer)
+ const pixels=new Uint8Array(ctx.getImageData(0,0,c.width,c.height).data.buffer)
+ // The source is opaque JPEG. Never install a lost canvas as black wood.
+ for(let i=0;i<depth;i++)if(!pixels[i*n*n*4+3])throw Error('Empty finish layer '+file+' '+i)
+ return pixels
 }
 async function scans(){
  const bank=new Uint8Array(6*1024*1024*4)
@@ -162,6 +167,16 @@ const project=`
  bool along=(surfaceID==1.||surfaceID==4.)&&span.x>=span.y;
  vec3 U=top||!end?axes[0]:axes[2];
  vec3 V=top?axes[2]:axes[1];
+ #ifdef WRAPPED_SEAT
+   // Metric arc length on the bent ply. Crossing a diagonal must not
+   // flip the veneer or project the backing grain through the cushion.
+   plane=uv;
+   if(!top){
+     U=normalize(cross(axes[1],transformedNormal));
+     V=axes[1];
+   }
+   along=surfaceID==1.;
+ #endif
  grainAxis=normalize(along?V:U);
  float flip=sign(dot(cross(U,V),transformedNormal))*(along?-1.:1.);
  vec2 repeatScale=surfaceID==0.?vec2(.3125):density[clamp(int(surfaceID)-1,0,${depth-1})];
@@ -383,6 +398,12 @@ const roomColor=`
    diffuseColor.rgb*=grain*1.58;
    finishRough=data.b;
    slope=data.rg*2.-1.;
+   if(kind==3.){
+     // Yarn relief for tightly woven upholstery. Use the filtered scan
+     // itself so that no subpixel pattern aliases as the camera turns.
+     diffuseColor.rgb*=clamp(vec3(1.)+1.18*(grain-vec3(.632)),vec3(.67),vec3(1.37));
+     slope*=1.32;
+   }
    if(kind==2.&&finishUV.w>.9){
      // Quarter-turn carpet tile nap, a half-metre repeat with a linear
      // broken stripe. Fade just the yarn pattern past its sampling limit.

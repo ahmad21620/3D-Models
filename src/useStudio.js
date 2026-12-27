@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react'
 import {initial,add,canPlace,remove,maxLights,uid,sum,money,products} from './model'
 const home=Math.max(0,Math.min(2,Number(new URLSearchParams(location.search).get('home'))||0))
 const key='vesper.local.1'
-function restore(){
+export function readHome(){
  try{const data=JSON.parse(localStorage.getItem(key));if(data?.scene?.lights){
  if(data.scene.room!==home){data.homes={...data.homes,[data.scene.room]:data.scene};data.scene=data.homes[home]||initial(home)}
  const s=data.scene
@@ -12,7 +12,7 @@ function restore(){
  return {scene:initial(home),saved:[],orders:[],budget:3000}
 }
 export function useStudio(){
- const [store,setStore]=useState(restore),{scene}=store
+ const [store,setStore]=useState(readHome),{scene}=store
  const [warning,warn]=useState(''),[notice,say]=useState('')
  const source=useRef(store),past=useRef([]),future=useRef([]),before=useRef(null),timer=useRef()
  const notify=msg=>{clearTimeout(timer.current);say(msg);timer.current=setTimeout(()=>say(''),2100)}

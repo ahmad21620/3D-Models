@@ -54,6 +54,8 @@ export function planters(root,plots,env){
        float grazing=1.-clamp(dot(eye,normal),0.,1.);
        vec3 spec=mix(diffuseColor.rgb,vec3(.66),grazing*grazing*grazing);
        outgoingLight+=metalnessFactor*brightness*spec*(.085+surroundings*(.29+1.23*shelter));
+       float wash=.24+.39*rim+.37*max(0.,refl.y);
+       outgoingLight+=metalnessFactor*spec*vec3(.39,.212,.109)*wash*(1.-smoothstep(.15,.83,brightness));
        #include <opaque_fragment>`)
  }
  root.add(mesh)

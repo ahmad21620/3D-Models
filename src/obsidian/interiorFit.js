@@ -1,4 +1,4 @@
-import {linen,pile,powder,steel,veneer} from './finishLibrary'
+import {concrete,linen,pile,powder,steel,veneer} from './finishLibrary'
 
 const trim=steel('#b79973'),edge=powder('#343638'),oak=veneer('#b58a62'),wood=veneer('#744834')
 const palettes=[
@@ -84,36 +84,59 @@ export function fittedCeiling(run,q,rear){
    }
    return
  }
+ // The perimeter shadow gap is kept clear of the wall crowns. The
+ // enclosed return at the corridor end hides the edge of the soffit.
+ if(!q.open){
+   for(const s of [-1,1]){
+     run(edge,s*(W-.296),3.205,mid,.074,.068,depth-.41)
+     run('#d5cfc0',s*(W-.338),3.191,mid,.018,.097,depth-.41)
+   }
+   run(edge,0,3.207,D-.257,q.w-.71,.066,.097)
+   run('#c7bead',0,3.173,D-.268,q.w-.78,.012,.018)
+ }
  if(office){
    const banks=Math.max(2,Math.round(q.w/(study(q)?3.54:2.86)))
-   const pitch=(q.w-.9)/banks,blades=4+seed%3
+   const pitch=(q.w-.9)/banks
    for(let j=0;j<banks;j++){
-     const x=pitch*(j-(banks-1)/2),w=pitch-.25
-     for(const sign of [-1,1]){
-       const z=mid+sign*(depth/2-.86)
-       run(edge,x,3.198,z,w,.09,.062)
-       run(steel('#a7a5a0'),x,3.147,z,w-.15,.019,.045)
+     const x=pitch*(j-(banks-1)/2),w=pitch-.164
+     const slats=study(q)||((seed+j)%4===0)
+     // A shallow dark plenum and an acoustical infill. A narrow continuous
+     // recessed track separates adjoining rafts.
+     run('#565653',x,3.199,mid,w-.057,.087,depth-1.071)
+     if(slats){
+       const boards=Math.ceil(w/.104),module=w/boards
+       for(let i=0;i<boards;i++){
+         const timber=(i+seed)%5===0?veneer('#b3916e'):oak
+         run(timber,x-w/2+module*(i+.5),3.146,mid,module-.018,.021,depth-1.04)
+       }
+     }else{
+       const rows=depth>5?4:3,step=(depth-1.04)/rows
+       for(let r=0;r<rows;r++){
+         const z=mid+(r-(rows-1)/2)*step
+         run(linen('#d8d6ce'),x,3.138,z,w,.038,step-.008)
+       }
      }
-     for(let i=0;i<blades;i++){
-       const u=x+w*((i+.5)/blades-.5)
-       const h=.085+.023*((seed+i)%3)
-       run(study(q)?oak:linen(i%2?'#babcb4':'#d7d9d4'),u,3.151-h/2,mid,.066,h,depth-1.04)
-     }
-     const u=x+w*.5
-     run(edge,u,3.093,mid,.083,.128,depth-1.24)
-     run(light,u,3.022,mid,.051,.016,depth-1.34)
+     const u=x+w*.5+.067
+     run(edge,u,3.175,mid,.101,.136,depth-1.09)
+     run(light,u,3.103,mid,.042,.009,depth-1.27)
    }
    return
  }
  if(q.type==='meeting'){
    const span=q.w-.81,rows=board?5:3+(seed%2),pitch=(depth-.87)/rows
+   const bays=Math.ceil(span/2.5),bay=span/bays
    for(let j=0;j<rows;j++){
      const z=mid+(j-(rows-1)/2)*pitch
-     run(edge,0,3.206,z,span-.19,.09,pitch-.17)
-     run(linen(board?'#baa891':'#d4d2c8'),0,3.147,z,span,.067,pitch-.083)
+     run(edge,0,3.206,z,span-.065,.09,pitch-.085)
+     for(let i=0;i<bays;i++){
+       run(linen(board?'#c6b7a0':'#dedbd2'),(i-(bays-1)/2)*bay,3.147,z,bay-.008,.067,pitch-.059)
+     }
      if(j===rows-1)continue
-     run(board?wood:edge,0,3.173,z+pitch/2,span-.07,.122,.066)
-     run(light,0,3.109,z+pitch/2,span*.7,.013,.024)
+     run(edge,0,3.175,z+pitch/2,span-.012,.116,.05)
+     run(light,0,3.114,z+pitch/2,span*.71,.008,.021)
+   }
+   for(const s of [-1,1]){
+     run(board?wood:oak,s*(span*.5+.016),3.168,mid,.033,.125,depth-.87)
    }
    return
  }
@@ -135,64 +158,85 @@ export function fittedCeiling(run,q,rear){
 
 export function pinboard(k,q,mid,depth){
  const seed=variation(q),tones=palettes[seed%palettes.length]
- const x=-q.w/2+.154,n=study(q)?3:4+seed%2
- const span=Math.min(depth-.96,3.84),bay=span/n
- k.box(edge,x,1.58,mid,.04,1.55,span+.036)
- k.box(trim,x+.034,.817,mid,.061,.029,span+.058)
- for(let j=0;j<n;j++){
-   const z=mid+(j-(n-1)/2)*bay
-   const dry=j===(seed%n)
-   k.box(dry?powder('#e9e9df'):pile(tones[(j+seed)%3]),x+.029,1.58,z,.021,1.507,bay-.014)
-   if(dry){
-     for(let i=0;i<4;i++)k.box(tones[i],x+.048,1.41+i*.127,z+.079-i*.027,.014,.017,bay*(.32+i*.091))
-     continue
-   }
-   // Pinned plans, material samples and folded tabs on a felt substrate.
-   const y=1.69+.128*Math.cos(seed+j),u=z+bay*.052
-   k.box('#f0eadc',x+.043,y,u,.009,.47,bay*.5)
-   k.box(tones[0],x+.049,y+.17,u,.005,.03,bay*.411)
-   for(let i=0;i<3;i++)k.box(tones[(i+seed)%4],x+.05,y-.046,u+(i-1)*bay*.142,.007,.262-.054*i,bay*.114)
-   k.box(trim,x+.055,y+.215,u,.013,.023,.023)
-   k.box(tones[3],x+.057,y-.221,u-bay*.21,.01,.14,.133)
+ const x=-q.w/2+.154,span=Math.min(depth-1.42,3.54)
+ const frame=study(q)?wood:oak
+ const b=(c,u,y,z,h,w,d)=>k.box(c,x+u,y,mid+z,d,h,w)
+ // Narrow timber picture rail, cork pinning field and a flush enamel leaf.
+ const field=span*(study(q)?.39:.57),end=span-field
+ const sign=seed%2?1:-1
+ b(edge,0,1.595,0,1.396,span+.036,.04)
+ b(linen('#aa9982'),.029,1.595,-sign*end/2,1.372,field-.009,.021)
+ b(powder('#e9e9df'),.031,1.595,sign*field/2,1.372,end-.008,.021)
+ for(const s of [-1,1]){
+   b(frame,.022,1.595,s*(span*.5+.016),1.436,.033,.066)
+   b(frame,.02,1.595+s*.701,0,.03,span,.06)
+ }
+ b(trim,.051,.966,sign*field*.5,.014,end-.097,.059)
+ for(let i=0;i<3;i++)b(i===2?tones[3]:edge,.063,.982,sign*field*.5-.259+i*.18,.015,.136,.014)
+ // A single pinned drawing and material samples. Keep sheets to A3/A4
+ // rather than repeating oversized identical cards on every wall.
+ const at=-sign*end/2,y=1.712+Math.sin(seed)*.073
+ const plan=at-sign*.183
+ b('#f0eadc',.042,y,plan,.42,.594,.005)
+ for(const s of [-1,1]){
+   b('#656456',.046,y+s*.12,plan,.007,.493,.003)
+   b('#656456',.046,y,plan+s*.244,.24,.007,.003)
+   b(trim,.047,y+.185,plan+s*.252,.018,.018,.008)
+ }
+ b('#878272',.046,y+.037,plan-sign*.065,.165,.006,.003)
+ b('#878272',.046,y+.027,plan-sign*.154,.006,.179,.003)
+ b('#968f7c',.046,y-.164,plan+.136,.013,.204,.003)
+ for(let i=0;i<3;i++){
+   const z=at+sign*(.259+.037*i)
+   b([oak,linen(tones[1]),wood][i],.046+i*.007,y+.11-i*.137,z,.187,.178,.009)
+   b(trim,.054+i*.007,y+.186-i*.137,z,.014,.014,.008)
  }
 }
 
-// Geometric felt tiles have individual returns. A continuous satin reveal
-// holds the tile field clear of the skirting and ceiling trims.
 export function feltWall(k,q,mid,depth){
- const seed=variation(q),board=q.name==='Boardroom',palette=palettes[seed%palettes.length]
- const x=-q.w/2+.151,span=depth-.52,n=Math.round(span/(board?.57:.72)),bay=span/n
- k.box(board?wood:edge,x,1.587,mid,.033,2.664,span)
+ const seed=variation(q),board=q.name==='Boardroom'
+ const x=-q.w/2+.151,span=depth-.52,n=Math.ceil(span/(board?.74:.97)),bay=span/n
+ const tint=['#8b978e','#a09e96','#ae9a85','#9a8b7f','#879599'][seed%5]
+ k.box(edge,x,1.587,mid,.033,2.664,span)
+ const rail=board?1.071:.961
  for(let j=0;j<n;j++){
-   const z=mid+bay*(j-(n-1)/2),split=1.52+.42*Math.cos(seed+j*.86)
-   for(let i=0;i<2;i++){
-     const a=i?split:.383,b=i?2.798:split
-     const d=.023+.009*((j+seed+i)%3)
-     k.box(pile(palette[(j+seed+i)%3]),x+.016+d/2,(a+b)/2,z,d,b-a-.011,bay-.012)
-     if(i&&board)k.box(trim,x+.019+d,b-.134,z,.009,.009,bay-.057)
+   const z=mid+bay*(j-(n-1)/2)
+   // Flat cut veneer below, deep felt above. The shadow line at the
+   // junction runs at a consistent height across the entire room.
+   k.box(board?wood:oak,x+.029,(rail+.268)/2,z,.028,rail-.268,bay-.005)
+   k.box(pile(board?'#8a7762':tint),x+.031,(rail+2.931)/2,z,.031,2.869-rail,bay-.008)
+   if(board||j===seed%n)for(const s of [-1,1]){
+     k.box(board?wood:linen('#ccc1ac'),x+.053,1.935,z+s*(bay*.5-.033),.018,1.791,.019)
    }
-   if(board)k.box(wood,x+.037,1.59,z+bay*.5,.062,2.61,.024)
  }
- for(const y of [.34,2.835])k.box(trim,x+.028,y,mid,.048,.023,span)
+ k.box(trim,x+.034,rail+.01,mid,.027,.014,span)
+ k.box(board?wood:oak,x+.036,2.941,mid,.103,.069,span)
+ k.box('!#ffebc8',x+.066,2.903,mid,.018,.009,span-.065)
 }
 
 export function wallLining(k,q,mid,depth){
  const seed=variation(q),office=q.type==='office',board=q.name==='Boardroom'
  const x=q.w/2-.15,span=depth-.29
- const count=Math.ceil(span/(office?1.19:library(q)?.64:.91)),pitch=span/count
- const tint=palettes[seed%palettes.length]
+ const count=Math.ceil(span/(office?1.19:library(q)?.79:1.04)),pitch=span/count
+ const quiet=office&&!study(q)
+ const stone=q.type==='gallery'&&!library(q)
  k.box(edge,x,1.585,mid,.031,2.681,span)
  for(let j=0;j<count;j++){
-   const z=mid+pitch*(j-(count-1)/2),accent=(j+seed)%3===1
-   const c=board?wood:library(q)?oak:office&&!study(q)?linen(tint[accent?1:2]):veneer(accent?'#906542':'#a97a55')
-   k.box(c,x-.028,1.582,z,.029,2.658,pitch-.014)
+   const z=mid+pitch*(j-(count-1)/2),accent=(j+seed)%4===1
+   const c=board?wood:library(q)?oak:quiet?linen(accent?'#bdb9ac':'#c3c0b4'):
+     stone?concrete('#c7bcac'):veneer(accent?'#997354':'#a17a59')
+   k.box(c,x-.028,1.582,z,.029,2.658,pitch-.006)
    if(accent||board){
-     const at=z+pitch*.5-.036
-     k.box(trim,x-.045,1.584,at,.01,2.657,.011)
-     if(!office)k.box('!#ffe2b7',x-.046,1.594,at-.018,.008,2.377,.013)
+     const at=z+pitch*.5-.029
+     k.box(trim,x-.045,1.584,at,.01,2.657,.006)
    }
-   if(board||library(q))for(let i=0;i<4;i++)k.box(wood,x-.052,1.586,z-pitch*.39+i*.042,.021,2.652,.023)
+   if((board||library(q))&&(j===0||j===count-1)){
+     for(let i=0;i<8;i++)k.box(wood,x-.052,1.586,z+(i-3.5)*.064,.021,2.652,.044)
+   }
  }
- k.box(wood,x-.012,3.082,mid,.123,.285,span)
- k.box('!#ffe2b7',x-.036,2.932,mid,.046,.019,span-.048)
+ // Recessed linear washer within a two-piece timber pelmet.
+ k.box(wood,x-.012,3.097,mid,.123,.255,span)
+ k.box(edge,x-.023,2.945,mid,.088,.054,span)
+ k.box('!#ffe8c7',x-.037,2.915,mid,.021,.008,span-.048)
+ k.box(board?wood:oak,x-.069,2.938,mid,.012,.078,span)
 }

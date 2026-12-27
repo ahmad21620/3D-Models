@@ -151,6 +151,13 @@ function restore(){
  try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return restoreDesigns(x)}catch{}
  return {draft:preset,saved:[],orders:[],layoutVersion:2}
 }
+// A viewing session can change the sun without starting an edit or writing a draft.
+export function useBuildingView(q){
+ const [draft]=useState(()=>restore().draft)
+ const [time,setTime]=useState(draft.time)
+ return {q,book:draft.book,time,setTime,scene:at({...draft,time},q)}
+}
+
 export function useProject(q){
  const [store,set]=useState(restore),ref=useRef(store),past=useRef([]),future=useRef([]),group=useRef(),timer=useRef()
  const [notice,say]=useState(''),[warning,warn]=useState('')

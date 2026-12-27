@@ -145,13 +145,24 @@ export function publicPiece(o,make,dye){
      b(cream,.847,H+.22,-.031,.137,.025,.005,0,.68)
    }
    if(staff<0){
-     for(let j=0;j<Math.floor((w-.07)/.039);j++)b(j%4?malt:veneer('#b87745'),-w*.5+.067+j*.039,H*.49,.342,.027,H-.22,.026)
-     b('!#ffdfaf',0,H-.077,.343,w-.108,.009,.009)
+     // Set the counter front into a shadow rebate. Keep the centre
+     // quiet and restrict the reeded timber to the two corner returns.
+     const finish=island?ash:desk?stone:malt
+     const width=w-.49
+     for(const side of [-1,1]){
+       b(finish,side*width*.25,H*.49,.345,width*.5-.005,H-.22,.016)
+       for(let j=0;j<5;j++)b(malt,side*(width*.5+.026+j*.039),H*.49,.345,.028,H-.22,.023)
+       b(metal,side*(width*.5+.004),H*.49,.348,.005,H-.22,.017)
+     }
+     b(coal,0,H-.075,.342,w-.108,.035,.02)
+     b('!#ffebc9',0,H-.09,.348,w-.133,.009,.016)
    }
+   const pitch=(w-.08)/3
+   b(coal,0,H*.48,staff*.342,w-.072,H-.204,.014)
    for(let j=-1;j<=1;j++){
-     const x=j*(w-.08)/3
-     b(cream,x,H*.482,staff*.332,(w-.103)/3,H-.219,.041)
-     b(coal,x,H-.169,staff*.355,.159,.014,.01)
+     const x=j*pitch
+     b(cream,x,H*.482,staff*.351,pitch-.005,H-.219,.014)
+     b(metal,x,H-.131,staff*.354,pitch-.019,.005,.012)
    }
    if(desk){
      b(coal,-.11,H+.012,0,.24,.024,.19)
@@ -244,8 +255,8 @@ export function publicPiece(o,make,dye){
        const y=H+.4*j
        b(ash,0,y+.021,-.08,1.691,.042,.507)
        b('!#ffe3bd',0,y+.392,.123,1.639,.018,.018)
-       for(let i=0;i<8;i++){
-         const x=-.691+i*.19,h=j%2?.243:.13
+       for(let i=0;i<7;i++){
+         const x=(i-3)*.204+(j%2?.014:-.014),h=j%2?.212+(i%3)*.024:.124
          const mug=i%3?cream:malt
          c(mug,x,y+.042+h/2,-.01,.134,h,.134)
          if(!(j%2)){
@@ -257,7 +268,7 @@ export function publicPiece(o,make,dye){
            c(i%2?ash:stone,x,y+.132,-.01,.135,.064,.135)
            b(coal,x,y+.141,.058,.035,.01,.004)
          }
-         else ring(cream,x+.079,y+.129,-.01,.073,.082,.081)
+         else ring(mug,x+.079,y+.115,-.01,.073,.082,.081)
        }
      }
      b(ash,0,H+1.619,-.08,1.78,.038,.507)

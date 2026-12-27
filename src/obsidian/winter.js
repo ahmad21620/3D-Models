@@ -1,37 +1,23 @@
 import * as T from 'three'
-import {mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {linen,powder,veneer,leaf,bark,soil} from './finishLibrary'
 
-// The centre of each padded panel yields independently of the seam.
-export function cushion(){
- const g=mergeVertices(new RoundedBoxGeometry(1,1,1,2,.225))
- const p=g.attributes.position
- for(let j=0;j<p.count;j++){
-   const x=p.getX(j),z=p.getZ(j),y=p.getY(j)
-   p.setY(j,y-.142*Math.max(0,2*y)*(1-4*x*x)*(1-4*z*z))
- }
- g.computeVertexNormals()
- return g
-}
+export {cushion} from './seating'
 export function upholstered(make,dye){
  const seam=linen('#8e816b'),cloth=linen(dye),wood=veneer('#65432c'),b=make('b'),pad=make('A')
  for(const s of [-1,1]){
    for(const v of [-1,1])make('c')(wood,s*.88,.084,.331*v,.059,.168,.059)
-   pad(cloth,s*.998,.437,-.006,.151,.48,.834)
+   make('r')(cloth,s*.998,.437,-.006,.151,.48,.834)
    const x=s*.452
    pad(cloth,x,.408,.081,.896,.183,.687,0,.032)
    pad(cloth,x,.662,-.19,.895,.216,.507,0,1.365)
-   // Inset welting stops at the corner radii. Two return pleats
+   // The cushion mesh forms its own welt. Two return pleats
    // turn down the front of the arm instead of floating over the curve.
-   b(seam,x,.405,.424,.49,.004,.006)
-   b(seam,x,.91,-.24,.49,.006,.005)
    for(const v of [-1,1]){
      b(seam,.998*s+v*.035,.437,.41,.004,.259,.004)
      b(wood,s*.88,.084,.331*v,.065,.016,.065)
    }
    b(wood,s*.88,.177,0,.074,.054,.841)
-   pad(linen(s===-1?'#bd835c':'#bcb399'),s*.713,.636,.063,.364,.152,.372,s*.21,1.14,s*.29)
+   make('Z')(linen(s===-1?'#bd835c':'#bcb399'),s*.693,.636,.038,.39,.177,.379,s*.21,1.14,s*.29)
  }
  b(wood,0,.171,0,2.034,.073,.81)
  b(cloth,0,.253,0,2.129,.151,.86)

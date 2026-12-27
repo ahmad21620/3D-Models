@@ -82,7 +82,11 @@ export default function Stage({scene,angle,tilt,orbit,select,change,start,end,ca
  if(e.key==='End')orbit(86,tilt)
  if(e.key.startsWith('Arrow')){e.preventDefault();spin(['ArrowRight','ArrowUp'].includes(e.key)?5:-5)}
  }
- return <div className={aim?"stage aiming":"stage"} ref={box} onPointerMove={move} onPointerUp={e=>done(e,false)} onPointerCancel={e=>done(e,true)} onKeyDown={e=>{if(e.key==='Escape'&&drag.current){e.stopPropagation();done(e,true)}}}>
+ const interactions=preview?{}:{
+  onPointerMove:move,onPointerUp:e=>done(e,false),onPointerCancel:e=>done(e,true),
+  onKeyDown:e=>{if(e.key==='Escape'&&drag.current){e.stopPropagation();done(e,true)}}
+ }
+ return <div className={aim?"stage aiming":"stage"} ref={box} {...interactions}>
  {!preview&&!fallback&&<div className="orbit" style={{bottom:'auto',height:2.1*radius,width:span*1.14,left:(w-span*1.14)/2,top:base-1.973*radius}}>
  <svg viewBox="0 0 1000 380" preserveAspectRatio="none" aria-hidden="true">
  <ellipse cx="500" cy="176" rx="482" ry="181" stroke="currentColor" fill="none" vectorEffect="non-scaling-stroke"/>
@@ -90,8 +94,8 @@ export default function Stage({scene,angle,tilt,orbit,select,change,start,end,ca
  </svg>
  
  </div>}
- <canvas style={{cursor:aim?"crosshair":undefined}} tabIndex={preview?undefined:-1} ref={ref} aria-label={rooms[scene.room][1]+' lighting preview'} onPointerDown={e=>down(e)}/>
- {fallback&&<div className="fallback" style={{backgroundImage:'url(/'+rooms[scene.room][2]+'.webp)'}}>3D preview unavailable. Enable WebGL and reload. Your fixture settings are still available.</div>}
+ <canvas style={{cursor:aim?"crosshair":undefined}} tabIndex={preview?undefined:-1} ref={ref} aria-label={rooms[scene.room][1]+' lighting preview'} onPointerDown={preview?undefined:e=>down(e)}/>
+ {fallback&&<div className="fallback" style={{backgroundImage:'url(/'+rooms[scene.room][2]+'.webp)'}}>3D preview unavailable. Enable WebGL and reload.</div>}
  {!preview&&<>
  <svg className="dimensions" aria-hidden="true" width="100%" height="100%">
  {angle>24&&angle<64&&corners.slice(0,2).map(([x,y],i)=>{
