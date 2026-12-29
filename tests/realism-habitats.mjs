@@ -39,7 +39,13 @@ try{
      const {pic,...info}=await page.evaluate(([p,f])=>window.forest(p,f),[pose,full])
      assert.equal(info.state.samples,4)
      assert.match(info.state.gpu,/HD Graphics 630/)
-     assert.ok(info.plants.every(p=>p.draw>=p.full&&p.full>0))
+     assert.ok(info.plants.some(p=>p.visibleFull>0))
+     for(const p of info.plants){
+       // Non-tree plant batches are always submitted as a complete prefix.
+       const retained=p.visibleFull??p.full
+       assert.ok(p.full>0&&retained>=0&&retained<=p.full)
+       assert.ok(p.draw>=retained&&p.draw<=p.limit&&p.limit<=p.count)
+     }
      const img=Buffer.from(pic,'base64')
      await writeFile(out+'/'+name+(full?'-full':'')+'.png',img)
      pairs.push({raw:await sharp(img).removeAlpha().raw().toBuffer(),info})

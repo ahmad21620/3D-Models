@@ -1,3 +1,4 @@
+import {plantVisibility} from './plantVisibility'
 import * as T from 'three'
 import {cutout,wind,uniforms} from './foliage'
 
@@ -76,11 +77,15 @@ export function plantShape(kind){
 }
 
 function material(env,stems,card){
+ const shadow=env.canopyShadow
+ const sun=shadow?{canopyVP:{value:shadow.matrix},
+   canopyDepth:{get value(){return shadow.map.depthTexture}}}:{}
  const mat=new T.ShaderMaterial({
    side:T.DoubleSide,alphaToCoverage:card,
    defines:card?{CARD:1}:{},
-   uniforms:{...uniforms(env),blades:{value:stems}},
+   uniforms:{...uniforms(env),...sun,blades:{value:stems}},
    vertexShader:wind+`
+    ${shadow?'uniform mat4 canopyVP; uniform highp sampler2DShadow canopyDepth;':''}
     attribute vec4 record,plant,samplePoint;
     attribute vec4 rootAndSin;
     attribute float species;
@@ -115,9 +120,18 @@ function material(env,stems,card){
       access*=.73+.33*smoothstep(.0,.62,samplePoint.y);
       float back=max(0.,dot(normalize(p-cameraPosition),leafSun));
       float tip=smoothstep(.02,.84,samplePoint.y);
+      float direct=1.-.33*plant.z;
+      ${shadow?`
+      // Evaluate the clump at its stationary root. Individual blades
+      // retain their own backlight and tip response as they sway.
+      vec3 rest=vec3(record.x,.46*record.z,record.y)+.11*leafSun;
+      vec3 sunCoord=(canopyVP*vec4(rest,1.)).xyz;
+      direct*=.16+.84*textureLod(canopyDepth,sunCoord,0.);
+      `:''}
       vec3 light=mix(leafEarth,leafSky,.58+.36*tip)
-        +leafBeam*(.11+.63*max(0.,leafSun.y+side*.8)+.46*back*back*tip)*(1.-.33*plant.z);
-      colour=base*samplePoint.w*light*access;
+        +leafBeam*(.11+.63*max(0.,leafSun.y+side*.8)+.46*back*back*tip)*direct;
+      vec3 tone=mix(vec3(.78,.84,.83),vec3(1.09,.98,.91),tip);
+      colour=base*tone*samplePoint.w*light*access;
       leaf=species;
       #ifdef CARD
         coord=vec2((plant.w+samplePoint.x)*.25,1.-samplePoint.y);
@@ -146,9 +160,10 @@ function material(env,stems,card){
       #else
         if(leaf>=2.){
           float t=abs(coord.x-.5);
-          float rib=abs(fract(coord.y*8.-t*3.)-.5);
-          float vein=1.-smoothstep(.005,.04,t);
-          float veins=1.-smoothstep(.02,.09,rib);
+          float phase=coord.y*8.-t*3.;
+          float rib=abs(fract(phase)-.5);
+          float vein=(1.-smoothstep(.005,.04,t))*(1.-smoothstep(.03,.16,fwidth(coord.x)));
+          float veins=(1.-smoothstep(.02,.09,rib))*(1.-smoothstep(.1,.55,fwidth(phase)));
           c.rgb*=.78+.38*vein+.11*veins+.29*t;
         }
       #endif
@@ -179,7 +194,7 @@ export function grow(root,env,{cells,stems}){
    g.setAttribute('position',shape.position)
    g.setAttribute('samplePoint',shape.uvFlex)
    g.setAttribute('species',shape.species)
-   const data=new T.InstancedInterleavedBuffer(records,12)
+   const data=new T.InstancedInterleavedBuffer(records.slice(),12).setUsage(T.DynamicDrawUsage)
    g.setAttribute('record',new T.InterleavedBufferAttribute(data,4,0))
    g.setAttribute('plant',new T.InterleavedBufferAttribute(data,4,4))
    g.setAttribute('rootAndSin',new T.InterleavedBufferAttribute(data,4,8))
@@ -191,6 +206,8 @@ export function grow(root,env,{cells,stems}){
    if(id===4)cutout(mesh,env)
    mesh.userData.vegetation=true
    mesh.userData.kind=id
+   const select=plantVisibility(bounds,records,data)
+   mesh.userData.selectPlants=frustum=>{g.instanceCount=select(frustum)}
    mesh.userData.skipMirror=true
    mesh.name='sward'
    root.add(mesh)

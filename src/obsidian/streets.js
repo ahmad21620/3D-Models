@@ -86,6 +86,10 @@ export function streets(root){
      m.setMatrixAt(j,transform.matrix)
    })
    m.name=name
+   m.userData.siteRun=8
+   // The aggregate pattern travels with each stone after view culling.
+   const IDs=rows.length<=65536?Uint16Array:Float32Array
+   g.setAttribute('segmentID',new T.InstancedBufferAttribute(IDs.from(rows,(_,i)=>i),1))
    m.receiveShadow=true
    root.add(m)
  }
@@ -118,10 +122,10 @@ export function hardscape(mat,kerb,env){
  mat.customProgramCacheKey=()=>kerb?'cast-kerb':'flagstone'
  mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,env)
-   s.vertexShader='varying vec3 siteP; varying vec3 segment;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   s.vertexShader='attribute float segmentID; varying vec3 siteP; varying vec3 segment;\n'+s.vertexShader.replace('#include <project_vertex>',`
      #include <project_vertex>
      siteP=(instanceMatrix*vec4(transformed,1.)).xyz;
-     segment=vec3(position.x,position.z,fract(float(gl_InstanceID)*.33843));`)
+     segment=vec3(position.x,position.z,fract(segmentID*.33843));`)
    s.fragmentShader='varying vec3 siteP; varying vec3 segment; uniform sampler2D castStone,paver,grain,cover; uniform float rain;\n'+s.fragmentShader.replace('#include <color_fragment>',`
      #include <color_fragment>
      vec3 axis=abs(inverseTransformDirection(normalize(vNormal),viewMatrix));

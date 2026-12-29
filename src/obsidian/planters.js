@@ -12,6 +12,7 @@ export function planters(root,plots,env){
  const m=new T.MeshStandardMaterial({roughness:.43})
  const mesh=new T.InstancedMesh(g,m,plots.length)
  mesh.name='Rolled brass planters'
+ mesh.userData.siteRun=1
  mesh.castShadow=mesh.receiveShadow=true
  const t=new T.Matrix4()
  plots.forEach(([x,z,r],i)=>{

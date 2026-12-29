@@ -127,6 +127,9 @@ const vertex=varying+`
  uniform float plainFinish;
  #endif
 `
+// Leaf age follows the stem even when a batch is compacted or restored.
+const leafAge='fract(dot(instanceMatrix[3].xyz,vec3(3.47,7.63,2.77)))'
+
 // Project in metres before rasterization. A piece keeps the same texture
 // frame and brushing direction when rotated or dragged.
 const project=`
@@ -177,6 +180,9 @@ const project=`
  if(surfaceID==9.)uvSurface=uv;
  finishUV=vec4(uvSurface,flip,top?1.:0.);
  rugHalf=dims.xz*.5;
+ #ifdef USE_INSTANCING
+   if(surfaceID==9.)finishUV.w=${leafAge};
+ #endif
  if(surfaceID==2.&&top)finishUV.xy=plane*repeatScale;
 `
 const fragment=varying+`
@@ -250,11 +256,21 @@ const color=`
  }else if(kind==9.){
     vec2 p=finishUV.xy;
     float rib=abs(p.x-.5);
-    float mid=1.-smoothstep(.004,.016+fwidth(p.x),rib);
-    float vein=(p.y-rib*.47)*74.;
-    float fade=1.-smoothstep(.2,2.,fwidth(vein));
-    diffuseColor.rgb*=.62+.51*p.y+.11*sin(vein)*fade+.57*mid;
-    finishRough=.46+.12*p.y;
+    // Taper the midrib and conserve its coverage as the leaf recedes.
+    // The lateral veins arc toward the tip and dissolve below a pixel.
+    float width=mix(.022,.005,p.y);
+    float pixel=max(.0001,fwidth(p.x));
+    float mid=clamp(.5+(width-rib)/pixel,0.,1.)*min(1.,2.*width/pixel);
+    float vein=(p.y-rib*(.29+.38*rib))*68.+5.*p.y*p.y;
+    float fade=1.-smoothstep(.6,3.,fwidth(vein));
+    float relief=sin(vein)*fade;
+    float edge=smoothstep(.33,.51,rib)*smoothstep(.1,.77,p.y);
+    diffuseColor.rgb*=vec3(.92,1.,1.)*(.54+.62*p.y+.09*relief)
+      +vec3(.72,.49,.21)*mid+vec3(.29,.13,.025)*edge;
+    float age=finishUV.w;
+    diffuseColor.rgb*=mix(vec3(.77,.90,.96),vec3(1.31,1.09,.79),age);
+    slope.x=.042*relief*sign(p.x-.5)*fade;
+    finishRough=.38+.14*p.y+.06*relief+.09*mid+.08*age;
  }
 `
 const bump=`
@@ -293,18 +309,9 @@ const sheen=`
 `
 
 
-// One local, linear packed scan per batch. These pieces are never mixed
-// with other primitives, so no additional material groups are needed.
-function cafeScan(name,material){
- if(typeof document==='undefined')return {value:null}
- const tex=new T.TextureLoader().load('/finishes/cafe-'+name+'.jpg',()=>{
-   window.dispatchEvent(new Event('vesper:finish-ready'))
- })
- tex.wrapS=tex.wrapT=T.RepeatWrapping
- tex.anisotropy=4
- material.addEventListener('dispose',()=>tex.dispose())
- return {value:tex}
-}
+// The shared architecture array already holds the three café scans at
+// their native resolution and with the same UV orientation and filtering.
+const cafeLayer={oak:3,walnut:4,marble:5}
 const scanned=`
  #include <color_fragment>
  float kind=surfaceID;
@@ -312,7 +319,7 @@ const scanned=`
  float finishRough=.36;
  vec2 slope=vec2(0.);
  if(kind==1.||kind==6.){
-   vec3 scan=texture2D(cafeScan,finishUV.xy).rgb-.502;
+   vec3 scan=texture(relief,vec3(finishUV.xy,SCAN_LAYER)).rgb-.502;
    diffuseColor.rgb*=1.+SCAN_CONTRAST*scan.r;
    slope=SCAN_NORMAL*scan.gb;
    finishRough=clamp(SCAN_ROUGH-.33*scan.r,.22,.52);
@@ -332,7 +339,7 @@ const barShade=`
 function scanShader(name){
  const [contrast,slope,rough]=name==='marble'?['1.07','.13','.31']:
    name==='oak'?['1.94','.2','.36']:['1.85','.22','.304']
- return scanned.replace('SCAN_CONTRAST',contrast).replace('SCAN_NORMAL',slope).replace('SCAN_ROUGH',rough)
+ return scanned.replace('SCAN_LAYER',cafeLayer[name]+'.').replace('SCAN_CONTRAST',contrast).replace('SCAN_NORMAL',slope).replace('SCAN_ROUGH',rough)
 }
 
 
@@ -460,7 +467,6 @@ export function texture(root){
    const carGlass=m.userData.windscreen
    const zone=root.userData.finishRoom
    const fitted=zone&&!blades&&!scan&&!bistro&&!casework
-   const pixels=scan&&cafeScan(scan,m)
    const fixed=m.userData.finishID
    const staticKind=fixed===0||fixed===6?fixed:null
    m.customProgramCacheKey=()=> 'obsidian-surfaces-v8-'+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
@@ -470,7 +476,6 @@ export function texture(root){
      s.uniforms.finishBase=base
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}
-     if(scan)s.uniforms.cafeScan=pixels
      if(fitted){
        const oak=zone.type==='office'&&!/Directors|Quiet/.test(zone.name)||zone.type==='gallery'||zone.type==='cafe'
        s.uniforms.woodLayer={value:oak?3:4}
@@ -479,8 +484,8 @@ export function texture(root){
      const mapping=blades?`
        #include <project_vertex>
        surfaceID=9.;
-       finishUV=vec4(uv,1.,0.);
-       grainAxis=vec3(0.);
+       finishUV=vec4(uv,1.,${leafAge});
+       grainAxis=normalize(mat3(modelViewMatrix)*instanceMatrix[0].xyz);
        rugHalf=vec2(0.);
      `:scan?project+(
        scan==='walnut'?`
@@ -501,7 +506,7 @@ export function texture(root){
          finishUV.xy=p.xz*.25;
        `):project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
-     s.fragmentShader=(fitted?'uniform float woodLayer,stoneLayer;\n':'')+(scan?'uniform sampler2D cafeScan;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
+     s.fragmentShader=(fitted?'uniform float woodLayer,stoneLayer;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
        scan?scanShader(scan)+(bistro==='B'?barShade:''):bistro==='L'?
        '#include <color_fragment>\nconst float kind=4.,finishMetal=1.;float finishRough=.115;vec2 slope=vec2(0.);':
        casework?joineryColor:fitted?staticKind===null?roomColor:

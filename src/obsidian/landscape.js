@@ -1,8 +1,10 @@
 import * as T from 'three'
 import {streetMaps,hardscape} from './streets'
-import {datum,districtToFloorGLSL,floorHeight,floorPosition} from './site'
+import {datum,districtToFloorGLSL,floorBounds} from './site'
 import {behindSlab} from './slabVisibility'
 import {meadowMaterial,retainGround} from './turf'
+import {lawn} from './lawn'
+import {rainStop,tilt} from './rainShelter'
 import {grow} from './sward'
 import {foliageLight,uniforms} from './foliage'
 import {reflections} from './water'
@@ -154,24 +156,35 @@ function asphalt(env,mirror){
 
 function rainfall(scene,env){
   const geom=new T.BufferGeometry(),lines=[]
+  let seed=84613
+  const random=()=> (seed=seed*16807%2147483647)/2147483647
   for(let i=0;i<2200;i++){
-    const x=Math.random()*105-52.5,y=Math.random()*17,z=Math.random()*74-37
+    const x=random()*105-52.5,z=random()*74-37,y=rainStop(x,z)
     lines.push(x,y,z,x,y,z)
   }
   geom.setAttribute('position',new T.Float32BufferAttribute(lines,3))
+  // The attribute records the impact height, not the animated position.
+  geom.boundingSphere=new T.Sphere(new T.Vector3(1.6,8.8,0),67)
   const mat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:env,
     vertexShader:`
       uniform float time;
+      varying float mist;
       void main(){
         vec3 p=position;
-        p.y=mod(p.y-time*14.,17.)+.68*float(gl_VertexID%2);
-        p.x+=p.y*.19;
+        float size=fract(float(gl_VertexID/2)*.618034);
+        float phase=fract(dot(p.xz,vec2(.543,.371)));
+        float y=mod(phase*17.-time*(10.+4.*size),17.);
+        float tail=float(gl_VertexID%2);
+        p.y=max(p.y,y+(.16+.27*size)*tail);
+        p.x+=p.y*${tilt};
+        mist=(.17+.18*size)*(1.-.74*tail)*smoothstep(.5,2.4,distance(cameraPosition,p));
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:`
       uniform float rain;
-      void main(){gl_FragColor=vec4(.8,.87,.94,.33*rain);}`
+      varying float mist;
+      void main(){gl_FragColor=vec4(.8,.87,.94,mist*rain);}`
   })
   const rain=new T.LineSegments(geom,mat)
   rain.userData.skipMirror=true
@@ -398,8 +411,15 @@ export function landscape(surface,root,env){
   const bay=[[-54,-3,-48,38],[-48,25,-16,38]].map(([x,z,u,v])=>
     new T.Box3(new T.Vector3(x,-.745,z),new T.Vector3(u,-.735,v)))
   const pool=new T.Box3(new T.Vector3(29,.6,2.5),new T.Vector3(45,.61,5.5))
-  function seesLake(camera){
-    if(!bay.some(b=>frustum.intersectsBox(b)))return false
+  const sheets=new Map([...bay,pool].map(b=>[b,floorBounds(b)]))
+  // Even a visible patch of water needs its complete reflected scene.
+  // Skip the pass only if the physical sheet itself is behind a slab.
+  function visibleSheet(box,target){
+    return frustum.intersectsBox(box)&&(!target?.walkEye||
+      !behindSlab(sheets.get(box),0,target.walkEye,target.level))
+  }
+  function seesLake(camera,target){
+    if(!bay.some(b=>visibleSheet(b,target)))return false
     const {x,y,z}=camera.position
     if(!camera.isPerspectiveCamera||y<=0||Math.abs(x)>54||Math.abs(z)>38)return true
     // At ground level, bound all eye rays to the far edges of the lake.
@@ -409,8 +429,8 @@ export function landscape(surface,root,env){
     const maxZ=(.735*z+y*38)/(y+.735)
     return minX<=-47.98||(minX<=-15.98&&maxZ>=24.98)
   }
-  function seesPool(camera){
-    if(!frustum.intersectsBox(pool))return false
+  function seesPool(camera,target){
+    if(!visibleSheet(pool,target))return false
     if(!camera.isPerspectiveCamera)return true
     // Highest possible sightline over the bronze liner at the nearer
     // edge, starting at the opposite waterline. Test both axes and
@@ -420,10 +440,10 @@ export function landscape(surface,root,env){
     const over=Math.max(dx/15.96,dz/2.96,0)
     return Math.max(dx,dz)<.18||(y-.604)/(1+over)>.116
   }
-  function waterMask(camera,rain){
+  function waterMask(camera,rain,target){
     let mask=rain>0?4:0
-    if(camera.position.y>-.74&&seesLake(camera))mask|=1
-    if(camera.position.y>.604&&seesPool(camera))mask|=2
+    if(camera.position.y>-.74&&seesLake(camera,target))mask|=1
+    if(camera.position.y>.604&&seesPool(camera,target))mask|=2
     return mask
   }
   const rain=rainfall(scene,env)
@@ -433,18 +453,14 @@ export function landscape(surface,root,env){
   env.sunTint={value:new T.Color(0xffdfa3)}
   const releaseFacade=facade(root,env)
   const mirror=reflections(scene,cam,renderer,env)
-  let beds=[]
+  let beds=[],nearGrass
   const releaseGround=retainGround(root,env,(root,env,data)=>{
     beds=grow(root,env,data)
+    nearGrass=lawn(root,env,data)
     // Bounds already contain the maximum wind excursion. Convert them
     // once to the absolute building coordinate system for the slab test.
     for(const bed of beds){
-      const b=bed.geometry.boundingBox.clone()
-      for(const p of [b.min,b.max]){
-        const [x,z]=floorPosition(p.x,p.z)
-        p.set(x,floorHeight(p.y),z)
-      }
-      bed.userData.floorBounds=b
+      bed.userData.floorBounds=floorBounds(bed.geometry.boundingBox)
     }
   })
   const roads=asphalt(env,mirror)
@@ -456,6 +472,7 @@ export function landscape(surface,root,env){
       m.renderOrder=m.name==='asphalt'?1:2
       m.castShadow=false
     }
+    if(m.parent?.userData.site>0&&m.isInstancedMesh)m.userData.siteBatch=true
     if(m.parent===root && m.name!=='canopy'&&m.name!=='sprays'){
       if(m.isInstancedMesh)m.userData.siteBatch=true
       else m.userData.skipMirror=true
@@ -502,7 +519,7 @@ export function landscape(surface,root,env){
     const capture=dirty||angle!==lastAngle||lastSize!==size
     lastAngle=angle;lastSize=size
     lastCamera=camera
-    return {ratio,beforeRender(reset){
+    return {ratio,beforeRender(gather){
       camera.updateMatrixWorld()
       // Perspective density is measured in drawing-buffer pixels. A complete
       // cell suffix can be skipped only when every affected card has shrunk
@@ -514,16 +531,20 @@ export function landscape(surface,root,env){
         const {center,radius}=m.boundingSphere
         const v=camera.matrixWorldInverse.elements
         const near=-(v[2]*center.x+v[6]*center.y+v[10]*center.z+v[14])-radius
-        m.count=!renderer.shadowMap.needsUpdate&&near>size*focal/9?full:count
+        m.userData.crown.limit=m.count=!renderer.shadowMap.needsUpdate&&near>size*focal/9?full:count
       }
       if(capture||wasCropped||target?.scissorTest||!pose.equals(camera.matrixWorld)||!projection.equals(camera.projectionMatrix)){
         vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
         if(target?.scissorTest)cropProjection(vp,target)
         frustum.setFromProjectionMatrix(vp)
         const eye=target?.walkEye
-        for(const bed of beds)bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)&&
-          (!eye||!behindSlab(bed.userData.floorBounds,0,eye,target.level))
-        mirror.capture(camera,waterMask(camera,r),reset)
+        for(const bed of beds){
+          bed.visible=frustum.intersectsBox(bed.geometry.boundingBox)&&
+            (!eye||!behindSlab(bed.userData.floorBounds,0,eye,target.level))
+          if(bed.visible)bed.userData.selectPlants(frustum)
+        }
+        mirror.capture(camera,waterMask(camera,r,target),gather)
+        nearGrass?.(camera,frustum)
         wasCropped=!!target?.scissorTest
         pose.copy(camera.matrixWorld)
         projection.copy(camera.projectionMatrix)

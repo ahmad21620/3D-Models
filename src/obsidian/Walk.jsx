@@ -189,9 +189,9 @@ export function hallway(i,scene,book,time,archive=false,weather=0,sharedShell){
    }
    // The garage drive is also reparented for the street preview. Keep its
    // instances intact when leaving the garage.
+   g.userData.walls=depth.userData.walls
    if(i)g.userData.floorBatches=spatialBatches(g,false,true)
    g.userData.prime=finishDepth(g,depth)
-   g.userData.walls=depth.userData.walls
    g.add(depth)
  }
  g.add(shell)
@@ -340,6 +340,10 @@ export function Walk({path,go,studio}){
  const nextTask=()=>globalThis.scheduler?.yield?.()??new Promise(resolve=>setTimeout(resolve,0))
  async function prepareWalk(){
    light(45,new V(32,0,20))
+   // Back-face casters already supply a thickness bias. Keep the
+   // receiver close enough to retain shadows under chair frames.
+   sun.shadow.normalBias=.012
+   sun.shadow.bias=-.000047
    const h=illuminate(renderer,sun,sky,studio.time,0,path.weather||0)
    scene.fog.color.set(h.haze)
    scene.fog.near=h.near
@@ -475,7 +479,7 @@ export function Walk({path,go,studio}){
  }
  // Door-only culling cannot bound the second sightline into the cafe.
  visibleRooms(world,pos,frustum,q,sideView?null:enclosed,seesHall,renderer.shadowMap.needsUpdate,camera.position.y)
- world.userData.floorBatches?.(vp,renderer.shadowMap.needsUpdate)
+ world.userData.floorBatches?.(vp,renderer.shadowMap.needsUpdate,shaft?null:camera.position)
  if(current)world.userData.prime(!pos.outside)
  if(shell.visible)gather(remoteVP,renderer.shadowMap.needsUpdate,camera.position,current,hiddenExit)
  const basement=levelsInUse.get(0).world

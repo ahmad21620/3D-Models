@@ -7,6 +7,7 @@
     "build": "vite build --outDir dist-obsidian",
     "start": "vite preview --outDir dist-obsidian --host 127.0.0.1 --port 4174 --strictPort",
     "test": "node tests/realism-viewer.mjs",
+    "benchmark:walk": "node tests/realism-performance.mjs --integrated",
     "test:editor": "node tests/suite.mjs"
   },
   "dependencies": {

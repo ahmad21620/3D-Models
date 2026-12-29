@@ -10,7 +10,17 @@ const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
 try{
  const results=[]
  for(const time of process.argv.includes('--still')?[1]:[1,2]){
-   const {page,errors}=await loadWalk(b,time,undefined,p=>{
+   const {page,errors}=await loadWalk(b,time,undefined,async p=>{
+     // Always recompute for this test, even when reusing an identical
+     // camera for the uncropped reference and a subsequent static check.
+     await p.route(/\/src\/obsidian\/landscape\.js(?:\?.*)?$/,async route=>{
+       const response=await route.fetch(),src=await response.text()
+       const body=src.replace('if(capture||wasCropped','if(beds.length||capture||wasCropped')
+         .replace('if(bed.visible)bed.userData.selectPlants(frustum)',
+           'if(window.fullField)bed.visible=true; if(bed.visible)bed.userData.selectPlants(window.fullField?null:frustum)')
+       assert.ok(body.includes('window.fullField')&&body.includes('if(beds.length||capture'))
+       await route.fulfill({response,body})
+     })
      p.on('console',m=>{if(['warning','error'].includes(m.type()))console.log(m.text().slice(-800))})
    },{script:`
    window.testField=({pose,seconds=0,moving=false})=>{
@@ -19,7 +29,7 @@ try{
      const shapes=[],batches=[]
      district.scene.traverse(m=>{
        if(m.name!=='sward')return
-       stats[m.userData.kind]+=m.geometry.instanceCount
+       stats[m.userData.kind]+=m.geometry.attributes.record.count
        shapes.push(m.geometry.uuid)
        batches.push(m)
      })
@@ -27,15 +37,17 @@ try{
      for(const m of batches){
        const g=m.geometry
        for(const a of [g.index,...Object.values(g.attributes)])buffers.add(a.data||a)
-       if(g.instanceCount!==g.attributes.record.count)throw Error('Missing plant records')
+       if(g.instanceCount>g.attributes.record.count)throw Error('Invalid plant count')
      }
      const png=renderer.domElement.toDataURL()
      const old=batches.map(m=>m.visible)
      const drawn=batches.reduce((n,m)=>n+(m.visible?m.geometry.instanceCount:0),0)
-     for(const m of batches){m.visible=true;m.frustumCulled=false}
+     window.fullField=true
+     for(const m of batches)m.frustumCulled=false
      window.shotCamera({pose,seconds,moving})
-     if(!batches.every(m=>m.visible))throw Error('Incomplete uncull')
+     if(!batches.every(m=>m.visible&&m.geometry.instanceCount===m.geometry.attributes.record.count))throw Error('Incomplete uncull')
      if(png!==renderer.domElement.toDataURL())throw Error('Different pixels with culling disabled at '+JSON.stringify(pose))
+     window.fullField=false
      batches.forEach((m,i)=>{m.visible=old[i];m.frustumCulled=true})
      return {status,stats,drawn,buffers:buffers.size,trees:district.trees,shapes,png:png.split(',')[1]}
    }`})

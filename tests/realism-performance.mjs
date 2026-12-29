@@ -2,23 +2,38 @@
 // New Chrome profile, no weather, native resolution, no user data.
 // --access measures the east ramp and the two-way roof stair at both sizes.
 // Use --quick to exercise routes and instrumentation before a long run.
-// Add --1080p to measure only the 1920x1080 buffer at either duration.
+// --integrated checks 30 presented FPS on six routes. Match VESPER_GPU
+// to the actual adapter. Use --768p or --1080p for a single buffer size.
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {access,mkdir,writeFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {chromium} from 'playwright'
+import {frameBudget,checkDevice} from '../.agents/skills/photoreal-browser-world/scripts/frame-budget.mjs'
 import {loadWalk,shots} from './realism-camera.mjs'
 
 // --garage isolates the street ramp and a round trip via both stairs.
+const integrated=process.argv.includes('--integrated')
+const expectedGPU=process.argv.find(s=>s.startsWith('--gpu='))?.slice(6).trim()||
+  process.env.VESPER_GPU?.trim()||'HD Graphics 630'
+const budgets=[]
 const garageRun=process.argv.includes('--garage')
 const buildingRun=process.argv.includes('--building')
 const cafeRun=process.argv.includes('--cafe')
 const accessRun=process.argv.includes('--access')
 const quick=process.argv.includes('--quick')
 const fullHD=process.argv.includes('--1080p')
+const primary=process.argv.includes('--768p')
+assert.ok(!(primary&&fullHD),'Choose one resolution per run or omit both flags')
 const quickWidth=fullHD?1920:1366
-const output=process.argv.find(s=>s.startsWith('--output='))?.slice(9)
+const sizes=fullHD?[[1920,1080]]:quick||primary?[[1366,768]]:[[1366,768],[1920,1080]]
+const selected=integrated?['arrival','office','cafe','roof','ramp','pier']:
+  garageRun?['ramp','garageStairs']:
+  buildingRun?['office','cafe','ramp','roof']:
+  cafeRun?['cafe']:
+  accessRun?['ramp','roof','arrival','office']:null
+const output=process.argv.find(s=>s.startsWith('--output='))?.slice(9)||
+  (integrated?'evidence/realism/device-'+Date.now():null)
 assert.ok(output,'Specify --output=... (use a new folder for each set)')
 const save=(name,data)=>writeFile(join(output,name+'.json'),JSON.stringify(data))
 const power=()=>process.platform!=='win32'?'unknown':execFileSync('powershell.exe',['-NoProfile','-Command',
@@ -79,7 +94,7 @@ const routes={
     [34.4,8.55,9.6,-8.84,-.31,'landing down'],[37.5,8.55,19.65,-9.42,-.19,'lower'],
     [39.5,8.55,19.65,-4*Math.PI,.14,'core']
   ]},
-  pier:{level:1,outside:true,points:[0,1,2,3,4].map(t=>[t,shots.pier.x,shots.pier.z+t*.55,shots.pier.a+t*.12,-.17,'pier'])}
+  pier:{level:1,outside:true,y:shots.pier.y,points:[0,1,2,3,4].map(t=>[t,shots.pier.x,shots.pier.z+t*.55,shots.pier.a+t*.12,-.17,'pier'])}
 }
 
 // This function is injected only into the local Walk module by Playwright.
@@ -229,7 +244,7 @@ function benchmark(){
         const {calls,triangles}=renderer.info.render
         Object.assign(row,{calls,triangles,...renderer.info.memory})
         if(gl.drawingBufferWidth!==before.buffer[0]||gl.drawingBufferHeight!==before.buffer[1])throw Error('Resolution changed')
-        if(document.hidden)throw Error('Benchmark window hidden')
+        if(document.hidden||!document.hasFocus())throw Error('Benchmark window lost focus')
         rows.push(row)
         poll()
         if(t===repeat*seconds)break
@@ -287,12 +302,23 @@ async function trace(page,params){
 
 assert.ok(!await access(output).then(()=>true,()=>false),'Use a new folder to preserve earlier runs')
 await mkdir(output,{recursive:true})
-const metadata={power:power(),quick,fullHD,quickWidth,routes,started:new Date()}
-const browser=await chromium.launch({channel:'chrome',headless:false,args:['--enable-gpu','--window-size=1420,880'],timeout:90000})
+const metadata={power:power(),quick,fullHD,quickWidth,sizes,routes,integrated,expectedGPU,started:new Date()}
+let server
+const executablePath=process.env.VESPER_CHROMIUM
+const browser=await chromium.launch({...(executablePath?{executablePath}:{channel:'chrome'}),headless:false,args:['--enable-gpu','--window-size=1420,880'],timeout:90000})
 try{
+  // One command on the physical machine. Respect an existing explicit
+  // development URL, otherwise keep the server on an ephemeral local port.
+  if(integrated&&!process.env.VESPER_URL){
+    const {createServer}=await import('vite')
+    server=await createServer({server:{host:'127.0.0.1',port:0,hmr:false,open:false}})
+    await server.listen()
+    process.env.VESPER_URL=server.resolvedUrls.local[0]
+  }
+  console.log('Measurements directory',output)
   metadata.chrome=browser.version()
   await save('config',metadata)
-  for(const [width,height] of quick||fullHD?[[quickWidth,quickWidth===1920?1080:768]]:[[1366,768],[1920,1080]]){
+  for(const [width,height] of sizes){
     const viewport={width,height}
     const {page,errors,loadMs}=await loadWalk(browser,1,viewport,undefined,{
       script:';('+benchmark.toString()+')();',
@@ -319,15 +345,10 @@ try{
       const {before,after,rows,trace:tr}=run
       console.log(width,name,Math.round(run.duration),rows.length,tr&&[tr.present.length,tr.draw.length,tr.dropped.length],
         'msaa',before.samples,'queries discarded',run.discarded,'rebuilds',rows.filter(r=>r.rebuild).length,'passes',Object.keys(Object.assign({},...rows.map(r=>r.gpu))))
-      assert.deepEqual(errors,[])
+      checkDevice(run,expectedGPU)
       for(const check of [before,after]){
-        assert.match(check.gpu,/HD Graphics 630/)
         assert.ok(check.maple&&check.chairs,'Detailed maple or chair missing. Rejecting fallback performance.')
         assert.deepEqual(check.viewport,[width,height])
-        assert.deepEqual(check.buffer,check.viewport)
-        assert.equal(check.samples,4)
-        assert.equal(check.error,0)
-        assert.equal(check.visible,'visible')
       }
       assert.ok(rows.every(r=>r.calls>0&&r.triangles>0))
       if(id==='cafe')assert.ok(rows.some(r=>r.side==='1-0')&&rows.some(r=>r.side!=='1-0'))
@@ -343,21 +364,14 @@ try{
       if(id==='arrival')assert.ok(rows.some(r=>r.side!=='outside'))
       return run
     }
-    if(accessRun||cafeRun||buildingRun||garageRun){
-      for(const id of garageRun?['ramp','garageStairs']:buildingRun?['office','cafe','ramp','roof']:cafeRun?['cafe']:['ramp','roof','arrival','office']){
+    if(selected){
+      for(const id of selected){
+        if(integrated&&!quick)await record(id+'-warmup',id,{seconds:Math.min(12,routes[id].points.at(-1)[0])})
         if(process.argv.includes('--profile'))await record('profile-'+id,id,{mode:'query',seconds:10,splitGround:true})
         const r=await record(id+'-1',id,{seconds:quick?9:routes[id].points.at(-1)[0]})
-        const frames=[...new Set(r.trace.present)]
-        const gaps=frames.slice(1).map((v,j)=>v-frames[j]).sort((a,b)=>a-b)
-        // Count actual presentations, including late frames and stalls.
-        let min=Infinity,when=0
-        for(let t=0;t+1000<=r.trace.duration;t+=100){
-          const fps=frames.filter(x=>x>=t&&x<t+1000).length
-          if(fps<min){min=fps;when=t}
-        }
-        console.log(id,'minimum sampled 1s',min,'at',when,'ms')
-        console.log(id,'presented FPS',Math.round(frames.length*1e4/r.trace.duration)/10,
-          'p95 ms',gaps[Math.floor(gaps.length*.95)],'worst ms',gaps.at(-1))
+        const budget={width,height,id,gpu:r.before.gpu,...frameBudget(r.trace)}
+        budgets.push(budget)
+        console.log(budget)
       }
       await page.close()
       continue
@@ -388,5 +402,11 @@ try{
     if(!quick&&width===1366)await record('soak','office',{seconds:37.5,repeat:8})
     await page.close()
   }
-  await save('complete',{...metadata,powerEnd:power(),finished:new Date()})
-}finally{await browser.close()}
+  await save('complete',{...metadata,budgets,powerEnd:power(),finished:new Date()})
+  if(integrated&&!quick){
+    const misses=budgets.filter(b=>!b.meetsTarget)
+    assert.deepEqual(misses,[],'Missed the presentation budget. See complete.json for all routes.')
+  }
+}finally{
+  await Promise.all([browser.close(),server?.close()])
+}

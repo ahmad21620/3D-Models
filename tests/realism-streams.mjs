@@ -2,6 +2,7 @@ import * as T from 'three'
 import {behindSlab} from '../src/obsidian/slabVisibility.js'
 import {cores,ramp,roofHeight} from '../src/obsidian/access.js'
 import {rise} from '../src/obsidian/plans.js'
+import {districtPosition,scale} from '../src/obsidian/site.js'
 import assert from 'node:assert/strict'
 import {spatialBatches} from '../src/obsidian/spatialBatches.js'
 
@@ -104,3 +105,129 @@ for(const indoor of [false,true]){
   for(let i=0;i<n;i++)assert.equal(mesh.geometry.attributes.finishIndex.getX(i),16*i+ids[i])
 }
 console.log('Indoor and rooftop finishes retain their original grain after compaction')
+
+// Both uncoloured streams participate in the main view and the water
+// passes. Adjacent runs must retain the original stone phase, including
+// after a mirror reveals a disjoint set and the camera returns.
+{
+  const district=new T.Group()
+  const paving=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),64)
+  const branches=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),64)
+  paving.name='kerb'
+  paving.geometry.setAttribute('segmentID',new T.InstancedBufferAttribute(Float32Array.from({length:64},(_,i)=>i),1))
+  branches.userData.vegetation=true
+  for(const mesh of [paving,branches]){
+    mesh.userData.siteBatch=true
+    mesh.userData.siteRun=8
+    for(let i=0;i<64;i++)mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(i,0,0))
+    district.add(mesh)
+  }
+  district.updateMatrixWorld(true)
+  const gather=spatialBatches(district,true)
+  const view=x=>gather(projection.makeOrthographic(x-1,x+1,1,-1,-1,1))
+  view(4)
+  const buffer=paving.instanceMatrix,version=buffer.version
+  view(52)
+  view(4)
+  assert.equal(paving.instanceMatrix,buffer)
+  assert.equal(buffer.version,version,'Return to main view should not trigger another upload')
+  for(const x of [4,52,19,100,60,4,null]){
+    gather(projection.makeOrthographic(x-1,x+1,1,-1,-1,1),x===null)
+    const n=x===null?64:x===100?0:8
+    assert.equal(paving.count,n)
+    assert.equal(branches.count,n)
+    for(let i=0;i<n;i++){
+      const id=Math.floor(x/8)*8+i
+      assert.equal(paving.geometry.attributes.segmentID.getX(i),id)
+      for(const mesh of [paving,branches]){
+        assert.equal(mesh.instanceColor,null)
+        assert.equal(mesh.instanceMatrix.array[16*i+12],id)
+      }
+    }
+  }
+  gather(projection.makeOrthographic(7.6,7.8,1,-1,-1,1))
+  assert.equal(paving.count,8)
+  assert.equal(branches.count,16,'Wind can move either side into view')
+}
+console.log('Uncoloured branches, wind margins and paving ids passed')
+
+// A transformed district group has its own local instance coordinates.
+// Only the view through the building should apply the floor test. The
+// mirror looks up at the same group without a separating slab.
+{
+  const district=new T.Group(),house=new T.Group()
+  district.add(house)
+  house.position.set(...districtPosition(22,0,23,1))
+  house.scale.setScalar(scale)
+  house.rotation.y=.35
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),1)
+  mesh.userData.siteBatch=true
+  mesh.userData.siteRun=1
+  house.add(mesh)
+  const gather=spatialBatches(district,true)
+  const vp=new T.Matrix4().makeOrthographic(-40,40,40,-40,-40,40)
+  gather(vp,false,eye,6)
+  assert.equal(mesh.count,0)
+  gather(vp)
+  assert.equal(mesh.count,1)
+  gather(vp,false,eye,6)
+  assert.equal(mesh.count,0)
+  gather(null,true)
+  assert.equal(mesh.count,1)
+}
+console.log('District transforms, slab occlusion and independent mirror visibility passed')
+
+// Constant tints never need to rotate. Source IDs must stay representable
+// on either side of the largest batch addressable with a 16-bit attribute.
+for(const n of [4096,4097]){
+  const r=new T.Group()
+  const o=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),n)
+  const ids=new Uint8Array(n).fill(9)
+  o.geometry.setAttribute('finishIndex',new T.InstancedBufferAttribute(ids,1))
+  const tint=new T.Color(.14,.28,.19)
+  for(let i=0;i<n;i++){
+    o.setMatrixAt(i,new T.Matrix4().makeTranslation(i,0,0))
+    o.setColorAt(i,tint)
+  }
+  r.add(o)
+  r.updateMatrixWorld(true)
+  const fixed=o.instanceColor
+  const filter=spatialBatches(r,false,true)
+  for(const x of [3,0,n-1]){
+    filter(projection.makeOrthographic(x-.45,x+.45,1,-1,-1,1))
+    assert.equal(o.instanceColor,fixed)
+    assert.equal(fixed.version,0)
+    const attr=o.geometry.attributes.finishIndex
+    assert.equal(attr.array.BYTES_PER_ELEMENT,n===4096?2:4)
+    if(x===n-1)assert.equal(attr.getX(o.count-1),x*16+9)
+  }
+}
+console.log('Shared solid tints and exact finish indices at the 16-bit boundary passed')
+
+// Looking up through the trees from across the road, two samples on the
+// thin projecting slab can expose low furniture. Exercise the transition
+// back to the ordinary floor test as the viewer approaches the building.
+{
+  const floor=new T.Group()
+  floor.userData.slabBase=rise[3]
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(.7,1,.68),new T.MeshStandardMaterial(),60)
+  for(let i=0;i<60;i++){
+    mesh.setMatrixAt(i,new T.Matrix4().makeTranslation(55.48,i<20?.54:.94,5.47))
+    mesh.setColorAt(i,new T.Color(.45,.32,.15))
+  }
+  floor.add(mesh)
+  const gather=spatialBatches(floor)
+  const vp=new T.Matrix4().makeOrthographic(0,69,4,-1,-50,0)
+  const near=new T.Vector3(55.48,1.1,22)
+  const orchard=new T.Vector3(60.12,1.09,81.88)
+  assert(behindSlab(extent(55.48,5.47),rise[3],orchard,1))
+  gather(vp,false,orchard,1)
+  assert.equal(mesh.count,20)
+  gather(vp,false,near,1)
+  assert.equal(mesh.count,0)
+  gather(vp,false,orchard,1)
+  assert.equal(mesh.count,20)
+  gather(null,true)
+  assert.equal(mesh.count,60)
+}
+console.log('Shallow sight lines from the orchard and return to the kerb passed')

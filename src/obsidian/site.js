@@ -12,6 +12,15 @@ export const metres=n=>n/scale
 export const villagePosition=(x,z)=>[site[0]+(x-origin[0])*scale,site[1]+(z-origin[1])*scale]
 export const floorPosition=(X,Z)=>[origin[0]+metres(X-site[0]),origin[1]+metres(Z-site[1])]
 export const floorHeight=h=>metres(h-datum)
+// Convert a static district AABB once, before the per-view slab tests.
+export function floorBounds(bounds){
+ const b=bounds.clone()
+ for(const p of [b.min,b.max]){
+   const [x,z]=floorPosition(p.x,p.z)
+   p.set(x,floorHeight(p.y),z)
+ }
+ return b
+}
 export function districtPosition(x,y,z,level=1){
  const [X,Z]=villagePosition(x,z)
  return [X,datum+(rise[level]+y)*scale,Z]

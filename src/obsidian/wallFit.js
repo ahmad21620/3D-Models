@@ -1,3 +1,4 @@
+import {cafeGallery} from './cafeDetails'
 import * as T from 'three'
 import {concrete,linen,powder,steel,veneer} from './finishLibrary'
 
@@ -58,6 +59,7 @@ export function preparePrints(){
 // forum's rear wall, so this face lies on its corridor side.
 export function wallFit(k,root,q,rear){
  if(q.open)return
+ if(q.key==='1-0')return cafeGallery(k,root,prints.get('lake'))
  if(!q.i)basement(k,q,rear)
  const reverse=q.name==='Library'&&q.type==='gallery'
  const lounge=q.name==='Lounge'||q.name==='Driver lounge'

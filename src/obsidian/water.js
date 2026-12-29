@@ -52,14 +52,11 @@ export function reflections(scene,camera,renderer,env){
   plane(lake,32,13,-32,31.5)
   plane(pool,15.96,2.96,37,4)
 
-  function capture(active,mask,reset){
+  function capture(active,mask,gather){
     if(!mask)return
     const old=renderer.getRenderTarget(),pending=renderer.shadowMap.needsUpdate
     const {width,height}=renderer.domElement
     const scale=Math.min(.5,800/width)
-    // Site batches packed for the previous main view cannot be reused
-    // directly. Its reverse view may expose the pier and new branches.
-    reset?.()
     const tower=scene.getObjectByName('reflected-obsidian')
     if(tower)tower.visible=true
     scene.traverse(m=>{
@@ -77,6 +74,9 @@ export function reflections(scene,camera,renderer,env){
         matrix.value.multiplyMatrices(s.mirror.projectionMatrix,s.mirror.matrixWorldInverse)
         active.getWorldDirection(s.view.value).negate()
         target.scissorTest=false
+        // Each mirror needs its own visibility set. Crop only the copy,
+        // keeping the lookup projection and the main camera unchanged.
+        const projection=matrix.value.clone()
         let restore
         if(bounds.length){
           // Use the ordinary mirrored projection to crop the water footprint.
@@ -85,9 +85,10 @@ export function reflections(scene,camera,renderer,env){
           if(!crop(target,vp,...bounds))continue
           const v=target.scissor
           v.set(v.x-12,v.y-12,v.z+24,v.w+24)
-          restore=clip(matrix.value.clone(),target)
+          restore=clip(projection,target)
         }
         try{
+          gather?.(projection)
           renderer.setRenderTarget(target)
           renderer.render(scene,s.mirror)
         }finally{restore?.()}

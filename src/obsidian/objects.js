@@ -1,3 +1,4 @@
+import {service} from './cafeDetails'
 import {library,credenza,copier,galleryPanel} from './furnitureDetails'
 import {vehicle} from './vehicle'
 import {deskKit,fittings} from './workroom'
@@ -32,6 +33,7 @@ export function object(k,o,lod=0,clearTop=false){
  if(!lod&&o.role&&fittings(make,o,clearTop))return
  if(!lod&&o.role==='tailored')return upholstered(make,dye)
  if(!lod&&['cane','cast','sword'].includes(o.role))return conservatory(o,make)
+ if(!lod&&!clearTop&&o.role==='bistro'&&t==='round'&&id?.startsWith('1-0f'))service(o,make)
  if(!lod&&o.role&&publicPiece(o,make,dye))return
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
@@ -265,20 +267,28 @@ export function object(k,o,lod=0,clearTop=false){
    const H=t==='tree'?1.86:1.04
    cy(bark('#594a33'),0,H*.5,0,.052,H,.052)
    const blade=make('l')
-   for(let j=0;j<(lod?6:14);j++){
+   for(let j=0;j<14;j++){
      const a=j*2.399,H0=.73+j*.072
      // Fit the layered sprays inside the edit footprint in every rotation.
        const width=.185+.079*Math.sin(a*.41)**2
      const height=.39+.175*Math.sin(a)**2
      const u=Math.sin(a),v=Math.cos(a)
-     if(lod){bl(leaf('#456238'),u*.119,1.42+j*.105,v*.119,.354,.47,.339);continue}
+     if(lod){
+       const length=t==='tree'?.331:.288,tilt=1.84-j*.098
+       const r=.5*length*Math.sin(tilt)
+       blade(leaf(j%2?'#39533a':'#5f743d'),u*r,H*(.59+j*.031)+.5*length*Math.cos(tilt),v*r,
+         .201,length,.073,a,tilt)
+       continue
+     }
      cy(bark('#594a33'),u*width*.5,H0+height*.5,v*width*.5,.02,Math.hypot(width,height),.02,a,Math.atan2(width,height))
-     for(let i=0;i<16;i++){
-       const phase=i*2.4+a,t=.26+.74*i/15
-       const r=.032+.012*Math.cos(i)
-       blade([leaf('#456238'),leaf('#71843c'),leaf('#364e35'),leaf('#6a8056')][(j+i)%4],
-         u*width*t+Math.sin(phase)*r,H0+height*t+.038,v*width*t+Math.cos(phase)*r,
-         .022+.009*Math.sin(phase)**2,.062+.015*Math.cos(i*.47)**2,.043,phase,1.14+.53*Math.cos(i),.31*Math.sin(i))
+     for(let i=0;i<12;i++){
+       const phase=i*2.4+a,t=.13+.87*i/11
+       const len=.102+.04*Math.cos(i*.47)**2
+       const tilt=.62+.79*t+.44*Math.cos(i)
+       const r=len*.5*Math.sin(tilt)
+       blade([leaf('#456238'),leaf('#758940'),leaf('#324f32'),leaf('#627947')][(j+i)%4],
+         u*width*t+Math.sin(phase)*r,H0+height*t+len*.5*Math.cos(tilt),v*width*t+Math.cos(phase)*r,
+         .042+.028*Math.sin(phase)**2,len,.031,phase,tilt)
      }
    }
  }else{

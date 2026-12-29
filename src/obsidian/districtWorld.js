@@ -23,6 +23,9 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00015
  env.opaqueCanvas=renderer.getContext().getContextAttributes()?.alpha===false
+ // The cached depth field is available before the first colour pass.
+ // Share it with the procedural foliage, including in reflected views.
+ env.canopyShadow=sun.shadow
  const {root}=village(env,!includeTower)
  scene.add(root,sky,sun,sun.target)
  // Walk renders the tower in a separate metre-scale scene. Its exterior
@@ -83,7 +86,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      }
      renderer.shadowMap.needsUpdate=false
      renderer.autoClear=true
-     frame.beforeRender(gather?()=>gather(null,true):null)
+     frame.beforeRender(gather||null)
      renderer.setRenderTarget(target.canvasPass?null:target)
      if(target.canvasPass&&target.scissorTest){
        const ratio=renderer.getPixelRatio()
@@ -94,7 +97,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
      if(gather){
        projection.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse)
        if(!first)restore=clip(projection,target)
-       gather(projection,first)
+       gather(projection,first,target.walkEye,target.level)
      }
      renderer.autoClear=!keepDepth
      renderer.render(scene,view)
@@ -126,7 +129,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    camera.far=eye.far*scale
    camera.updateProjectionMatrix()
    camera.updateMatrixWorld()
-   target.walkEye=level>1?eye.position:null
+   target.walkEye=level>0?eye.position:null
    target.level=level
    try{render(camera,target,true,elapsed)}
    finally{target.walkEye=null}

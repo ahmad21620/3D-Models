@@ -107,8 +107,13 @@ export function surfaceMaterial(layer,env,ripples){
         float travel;
         vec3 bed=bottom(p,ray,bank,travel);
         float wave=texture2D(ripples,(p+travel*ray.xz)*.27+t*.024).r;
-        float focus=1.-smoothstep(.0,.103,abs(wave+fine.x*.28-.65));
-        bed*=1.+beamStrength*.38*focus*focus;
+        // Intersect two families of moving caustic folds. Widen and
+        // diminish the bands as they approach a pixel across.
+        vec2 fold=vec2(wave-.61+.24*fine.x,fine.y+.19*wave-.13);
+        vec2 spread=.071+fwidth(fold);
+        vec2 lines=(1.-smoothstep(vec2(0.),spread,abs(fold)))*(.071/spread);
+        float focus=lines.x+lines.y+lines.x*lines.y;
+        bed*=1.+beamStrength*(.62*focus-.094)*smoothstep(.0,.19,bank);
         vec3 below=mix(scatter,bed,exp(-extinction*(travel-ray.y*travel)))*lightLevel*(1.-cloud*.36);
         vec4 q=mirrorVP*vec4(world,1.);
         // Project the difference between the flat and tilted reflection.
@@ -129,6 +134,13 @@ export function surfaceMaterial(layer,env,ripples){
           float edgeDistance=length(max(offset-vec2(3.5,5.),0.));
           access*=.53+.47*smoothstep(.0,.57,edgeDistance);
         #endif
+        // Finite solar glints on capillary waves. Convolve the lobe
+        // with its pixel footprint and conserve its integrated energy.
+        vec3 miss=direction-sunDir;
+        vec3 dx=dFdx(direction),dy=dFdy(direction);
+        float width=.00058+.25*(dot(dx,dx)+dot(dy,dy));
+        float glint=.00058/width*exp2(-dot(miss,miss)/width);
+        above+=sunTint*(24.*beamStrength*glint*(1.-reflection.a)*(1.-cloud));
         vec3 radiance=mix(below,above,f)*access;
         #ifndef BASIN
           // The local reflection plane terminates in open water on the

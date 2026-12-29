@@ -34,7 +34,8 @@ export function roomFloor(k,q,local=false,selected=false){
   if(right-left<1e-6||front-back<1e-6)return
   const u=(left+right)/2,v=(back+front)/2
   const [x,z]=local?[u,v]:world(q,u,v)
-  k.box(color,x,finishedY/2,z,right-left,finishedY,front-back,local?0:q.a,0,0,null,surface)
+  const panel=local&&right-left>10&&front-back>4&&k.panel?k.panel:k.box
+  panel(color,x,finishedY/2,z,right-left,finishedY,front-back,local?0:q.a,0,0,null,surface)
  }
  if(selected)return piece('!#ff7717',-W,W,rear,D)
  if(q.type==='garage'){
@@ -171,7 +172,7 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
    // Furniture can be culled independently of the portal, walls and ceiling.
    const first=r.children.length
    const furnishings=kit(r,walk)
-   for(const o of items)object(furnishings,o,0,(o.t==='table'||o.t==='coffee')&&lights.some(l=>l.p===5&&l.support===o.id))
+   for(const o of items)object(furnishings,o,0,(o.t==='table'||o.t==='coffee'||o.t==='round')&&lights.some(l=>l.p===5&&l.support===o.id))
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
@@ -188,5 +189,5 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
 
 export const pendants=[{id:'one',p:0,x:0,z:0,y:2.12,b:75,k:2700,a:0,on:true}]
 export function lightsArt(ls,q,items){
- const r=new T.Group(),k=kit(r);for(let l of supportedLights(ls,items))fixture(k,l,q.type==='garage');k.finish();texture(r);return r
+ const r=new T.Group(),k=kit(r,true);for(let l of supportedLights(ls,items))fixture(k,l,q.type==='garage');k.finish();texture(r);return r
 }

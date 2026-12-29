@@ -55,11 +55,14 @@ function distantInterior(interior,points,time,level){
     vec2 halfSize=vec2(.97,.054);
     vec2 strip=clamp((halfSize-p)/aa+.5,0.,1.)-clamp((-halfSize-p)/aa+.5,0.,1.);
     float zone=fract(dot(floor(grid*.5),vec2(.38197,.671))+office.y*.37);
-    float live=mix(.28,1.,smoothstep(.07,.47,zone));
+    float live=mix(.058,1.,smoothstep(.19,.62,zone));
     vec2 d=max(vec2(0.),p-vec2(.91,0.));
     float glow=1./(1.+6.*dot(d,d));
     vec3 lamp=mix(vec3(1.,.61,.33),vec3(1.,.89,.68),zone);
-    outgoingLight=vec3(.118,.122,.133)+office.x*lamp*(.093+live*(.18*glow+3.6*strip.x*strip.y));
+    float edge=min(min(officeUV.x,69.-officeUV.x),min(officeUV.y,(47.-officeUV.y-officeUV.x*.471014)*.9046));
+    float perimeter=1./(1.+.31*edge*edge);
+    vec3 fill=vec3(.018,.021,.027)+vec3(.044,.067,.111)*perimeter;
+    outgoingLight=fill+office.x*lamp*(.019+live*(.041+.15*glow+2.9*strip.x*strip.y));
     #include <opaque_fragment>`)
  }
  // Return a little of the ceiling light to the partition heads and wood.

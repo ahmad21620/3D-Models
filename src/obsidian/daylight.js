@@ -65,6 +65,7 @@ const frag=`
  uniform vec2 bay;
  uniform vec4 cut;
  uniform float activeBeam,hasGlass;
+ uniform int ceilingPlan;
  uniform highp sampler3D solids;
  uniform vec3 fieldOrigin,fieldScale;
  // Intersect the actual sloping facade plane in room space. Its
@@ -197,6 +198,14 @@ const interior=`
  vec3 bounceTint=mix(vec3(1.),vec3(1.09,.92,.78),max(0.,-N.y));
  vec3 irr=(roomFill*coeff.b*(.85+.22*N.y)*topShade+returnLight*bounceTint)*ao+cool*ao*access;
  #ifdef FITTED
+   // The sky-facing side of furnishings picks up a broad cool window
+   // lobe. Deeper in the room, let warm fixture light take over from
+   // the uniform fill. Scale by measured visibility and glazing depth.
+   float skyEdge=hasGlass*(1.-smoothstep(.15,roomSpan.y+.8,depth));
+   float facing=max(-N.z,0.);
+   float softSky=skyEdge*access*(.048+.173*facing+.051*max(N.y,0.));
+   irr*=1.-hasGlass*(.23-.12*skyEdge);
+   irr+=skyRadiance*ao*softSky;
    // Bounce from the luminous ceiling and the warm timber lining.
    float upper=smoothstep(1.86,3.19,localPos.y);
    float lift=.44+.56*max(N.y,0.);
@@ -208,10 +217,47 @@ const interior=`
    float gap=max(.0,min(rim.x,rim.y)-.107);
    float band=1./(1.+19.*fall*fall+22.*gap*gap);
    irr+=vec3(.39,.267,.154)*ao*band*(.94-.48*N.y);
-   irr+=skyRadiance*hasGlass*ao*access*(.073+.052*max(-N.z,0.))*(1.-smoothstep(.2,roomSpan.y+.8,depth));
+   // Floor contact and the ceiling reveal block grazing skylight on
+   // upright surfaces. Use the geometric normal to keep the edge stable.
+   float clearance=min(localPos.y-.039,3.24-localPos.y);
+   float occluded=(1.-abs(geomN.y))*(1.-smoothstep(0.,.26,clearance));
+   // Adjacent room faces remove incident solid angle near a corner.
+   // Exclude the receiver and the glazing from the two side tests.
+   vec2 jamb=max(vec2(0.),vec2(rim.x,roomSpan.y*.5-localPos.z)-.075);
+   vec2 sideAO=(1.-abs(geomN.xz))/(1.+54.*jamb*jamb);
+   irr*=(1.-.33*occluded)*(1.-.23*sideAO.x)*(1.-.21*sideAO.y);
  #endif
 `
 const lighting=`
+ // Reduce the diffuse pedestal deep in the room. Keep skylight cool,
+ // and keep direct sun and the lamps separate from indirect exposure.
+ #ifdef WALK_LIGHT
+   float skyView=hasGlass*(1.-smoothstep(.0,roomSpan.y+.3,depth));
+   float windowFacing=max(.0,dot(N,vec3(0.,.42,-.9)));
+   float diffuseLift=.46+.22*skyView+.19*skyView*windowFacing;
+   irr*=mix(vec3(.91,.97,1.08),vec3(.83,.96,1.15),skyView)*diffuseLift;
+   irr*=mix(.48+.52*ao,1.,outsideWall);
+ #endif
+ #ifdef WALK_LIGHT
+ if(ceilingPlan==1){
+   // Pendant rails over both seating groups. Integrate the four
+   // return channels in the hanging frames as long area lights.
+   vec2 under=vec2(localPos.x-(localPos.x>0.?3.8:-4.117),abs(localPos.z)-1.76);
+   float horizontal=max(0.,abs(under.x)-2.55);
+   vec3 path=vec3(-sign(under.x)*horizontal,2.55-localPos.y,-sign(localPos.z)*under.y);
+   float dist=dot(path,path);
+   float railFacing=max(.0,dot(N,path))*inversesqrt(.025+dist);
+   float area=(.29+railFacing)/(1.+.41*dist);
+   irr+=ao*(vec3(.91,.692,.48)*area+vec3(.084,.127,.177)*(.63+.45*N.y));
+ }else if(ceilingPlan==2){
+   vec2 panel=abs(vec2(abs(localPos.x)-4.6,localPos.z-.9));
+   float distanceBelow=max(.13,3.033-localPos.y);
+   float rim=max(panel.x-3.18,panel.y-2.15);
+   float fill=(1.-smoothstep(-.32,1.58,rim))/(1.+distanceBelow*distanceBelow*.24);
+   irr+=ao*vec3(.76,.70,.57)*fill*(.52+.48*N.y);
+ }
+ #endif
+ float directWeight=0.;
  if(activeBeam>.5&&depth>=0.){
    vec2 hit=localPos.xy+throughGlass.xy*depth;
    float u=hit.x+roomSpan.x*.5;
@@ -219,14 +265,30 @@ const lighting=`
    float rail=abs(hit.y-${glazing.transom})-cut.y;
    float side=min(u,roomSpan.x-u)-.134;
    float sill=min(hit.y-cut.z,cut.w-hit.y);
-   float aa=.005+.005*depth;
-   float light=smoothstep(-aa,aa,min(min(gap,rail),min(side,sill)));
-   float blocker=textureLod(solids,roomUV+.15*offsetN+fieldScale*localSun*.72,1.).r;
-   irr+=beamRadiance*(1.-blocker)*light*max(0.,dot(localSun,N));
+   // The solar disc subtends about 0.53 degrees. Its penumbra
+   // stretches along the projected light direction at grazing angles.
+   float radius=.00465*depth*length(throughGlass);
+   vec2 blur=.004+radius*sqrt(1.+throughGlass.xy*throughGlass.xy);
+   vec2 penumbra=smoothstep(-blur,blur,min(vec2(gap,rail),vec2(side,sill)));
+   float light=penumbra.x*penumbra.y;
+   float cosine=max(0.,dot(localSun,N));
+   if(light*cosine>0.){
+     // The projected facade gives crisp, distance-dependent penumbrae.
+     // The floor's cached sun depth adds the actual furniture silhouettes.
+     #if defined(WALK_LIGHT) && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+       const int i=0;
+       DirectionalLightShadow shadow=directionalLightShadows[0];
+       float visible=getShadow( directionalShadowMap[ i ], shadow.shadowMapSize, shadow.shadowIntensity, shadow.shadowBias, shadow.shadowRadius, vDirectionalShadowCoord[0] );
+     #else
+       float visible=1.-textureLod(solids,roomUV+.15*offsetN+fieldScale*localSun*.72,1.).r;
+     #endif
+     directWeight=visible*light*cosine;
+     irr+=beamRadiance*directWeight;
+   }
  }
  // Indirect light from the actual fixture plan returns to ceilings and
  // wall heads. Each picture light shares its mounting point with wallFit.
- irr+=texture2D(lampBounce,floorUV).rgb*(.61-.36*N.y)*ao;
+ irr+=texture2D(lampBounce,floorUV).rgb*(.48-.32*N.y)*ao;
  if(pictureRail.z!=0.){
    float d=(localPos.z-pictureRail.y)*pictureRail.z;
    if(d>0.&&d<.61){
@@ -242,7 +304,7 @@ const lighting=`
  #ifndef MOVEABLE
    // Reflected strip light above the reveal, plus cool return off stone.
    float high=exp(-abs(3.13-localPos.y)*2.65);
-   vec3 hallLight=roomFill*1.21+vec3(.135,.119,.10)+
+   vec3 hallLight=roomFill*.69+vec3(.075,.067,.062)+
      vec3(.34,.226,.13)*high+.086*skyRadiance;
    irr=mix(irr,hallLight,outsideWall);
  #endif
@@ -260,6 +322,10 @@ const lighting=`
  vec3 R=reflect(-V,normal)*mat3(viewMatrix);
  R.xz=roomTurn*R.xz;
  vec3 highlights=vec3(0.);
+ #ifdef WALK_LIGHT
+   bool stone=kind==6.&&localPos.y<.045&&N.y>.91;
+   if(stone)finishRough=max(.16,finishRough-.072);
+ #endif
  float alpha=finishRough*finishRough;
  #ifdef CAFE
    alpha=max(.042,alpha);
@@ -275,6 +341,10 @@ const lighting=`
    // Only the part of the emitter visible from the surface contributes
    // to the direct highlight, including under table edge overhangs.
    flux*=mix(ao,1.,.16)*(1.-outsideWall);
+   #ifdef WALK_LIGHT
+     // The diffuse shade rolls off around the pool below the pendant.
+     flux*=.64+.58*cone*cone*L.y*L.y;
+   #endif
    #ifdef BAKED_FLOOR
      irr+=flux*.47;
    #else
@@ -320,7 +390,43 @@ const lighting=`
    spec=mix(spec,mix(indirect,pane,windowShape),polished);
  }
  #endif
+ #ifdef WALK_LIGHT
+   if(stone){
+     // A honed finish retains the grazing image of the far wall.
+     // Filter the lamp image by its actual solid angle at the receiver.
+     spec*=1.57;
+     spec+=highlights*.62;
+     if(ceilingPlan!=0&&R.y>.04){
+       // Intersect the reflected ray with the actual light rails.
+       // Broaden the nearest finite segment by the projected roughness
+       // footprint. The two orthogonal layouts share one distance test.
+       bool garden=ceilingPlan==1;
+       float travel=((garden?2.558:3.033)-localPos.y)/R.y;
+       vec2 point=localPos.xz+R.xz*travel;
+       vec2 panel=abs(vec2(abs(point.x)-4.6,point.y-.9));
+       float dx=min(abs(panel.x-.72),abs(panel.x-2.32));
+       vec2 gap=garden?
+          vec2(abs(abs(point.y)-1.76),max(0.,abs(point.x-(point.x>0.?3.8:-4.117))-2.585)):
+          vec2(dx,max(.0,abs(panel.y-.96)-.728));
+       float radius=.038+travel*alpha*.47;
+       float weight=radius/(radius*radius+dot(gap,gap));
+       // Nearby furniture blocks the reflected lobe at ground level.
+       float barrier=textureLod(solids,roomUV+R*fieldScale*.49,1.).r;
+       spec+=vec3(.944,.721,.462)*weight*max(0.,1.-1.61*barrier);
+     }
+   }else
+ #endif
  spec+=.119*(1.-alpha)*highlights;
+ #ifdef WALK_LIGHT
+   if(directWeight>0.&&polished>0.){
+     // GGX sunlight on hardwood and burnished stone, with the same
+     // visibility and roughness as the diffuse beam.
+     float a2=max(.014,alpha*alpha);
+     float sunHalf=1.-max(0.,dot(localSun,R));
+     float width=a2+.48*sunHalf;
+     spec+=beamRadiance*(.29*directWeight*polished*a2/(width*width));
+   }
+ #endif
  // A rough coat scatters grazing energy out of the mirror direction.
  float mirrorWeight=1.-.85*finishRough;
  #ifdef BAKED_FLOOR
@@ -333,6 +439,16 @@ const lighting=`
    outgoingLight+=beamRadiance*windowAir(localPos,depth);
    if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;
  }
+ #ifdef WALK_LIGHT
+ if(kind==9.){
+   // Diffuse transmission through thin tissue. A soft wax reflection
+   // traces the curled edge even on leaves facing away from the room.
+   vec3 canopy=vec3(.21,.245,.295)+.164*skyRadiance;
+   float scatter=.12+.34*abs(N.y)+.23*f;
+   outgoingLight+=diffuseColor.rgb*canopy*vec3(1.38,1.21,.69)*scatter;
+   outgoingLight+=canopy*(.003+.042*f*f)*smoothstep(.19,.62,R.y);
+ }
+ #endif
  if(kind==2.||kind==3.){
    // Broad fibre sheen takes on the illuminant at oblique angles.
    vec3 fibre=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.58);
@@ -355,7 +471,7 @@ function uniforms(q,time,walking,lights,weather,old){
    tint.push(a?v().set(...a.rgb.clone().multiplyScalar(a.intensity/290),a.hi):v())
  }
  const glow=new T.Color(h.sky).multiplyScalar(h.diffuse)
- const beam=h.sunlight.clone().multiplyScalar(h.direct*.51)
+ const beam=h.sunlight.clone().multiplyScalar(h.direct*(walking&&!weather?1.14:.51))
  const roomFill=new T.Color(.126,.116,.107).add(glow.clone().multiplyScalar(q.i===0?0:q.open?.254:.132))
  // Strip lighting reflected by the concrete soffit of the below-grade rooms.
  if(q.i>0&&walking&&q.key!=='1-0'){
@@ -364,7 +480,9 @@ function uniforms(q,time,walking,lights,weather,old){
    roomFill.add(work?new T.Color(.146,.151,.152):publicHall?new T.Color(.272,.216,.164):new T.Color(.172,.137,.097))
  }
  if(q.i===0&&walking)roomFill.add(new T.Color(.438,.478,.525))
- const values={roomOrigin:origin,
+ // 1 is the pair of planted frames, 2 the rafts in liftCeiling.
+ const ceilingPlan=walking?(q.type==='garden'?1:q.key==='1-13'?2:0):0
+ const values={roomOrigin:origin,ceilingPlan,
    cut:new T.Vector4(glazing.post/2+.102*Math.abs(step.x),.028+.073*step.y,
      glazing.sill+.024+.096*step.y,glazing.head-.145*step.y),roomTurn:new T.Matrix2(cs,-sn,sn,cs),
    chartOrigin:new T.Vector2(...start(index[q.key])),roomSpan:new T.Vector2(q.w,q.d),
@@ -397,7 +515,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  const cafe=q.key==='1-0',furnished=root.userData.furnished
  const fitted=root.userData.fitted
  const probes=fitted&&fittedUniforms(q,u,time)
- const mode=probes?'#define FITTED\n#define ROOM_CAPTURE\n':fitted?'#define FITTED\n':''
+ const mode=(walking&&q.i>0?'#define WALK_LIGHT\n':'')+(probes?'#define FITTED\n#define ROOM_CAPTURE\n':fitted?'#define FITTED\n':'')
  // Time and fixtures are fixed for the lifetime of a Walk world.
  // Let the driver remove the solar volume and window projection when
  // there is no direct beam. The common pair of pendant lamps also has

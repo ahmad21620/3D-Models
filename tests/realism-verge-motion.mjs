@@ -15,7 +15,8 @@ try{
    let n=0
    district.scene.traverse(m=>{if(m.name==='sward'){
      ids.push(m.uuid)
-     n+=m.geometry.instanceCount
+     if(m.geometry.instanceCount>m.geometry.attributes.record.count)throw Error('Invalid plant count')
+     n+=m.geometry.attributes.record.count
    }})
    return {state,ids,n,jpg:renderer.domElement.toDataURL('image/jpeg',.965).split(',')[1]}
  }`})

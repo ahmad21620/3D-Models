@@ -22,6 +22,15 @@ export function stemGeometry(paths){
      v.crossVectors(tangent,u).normalize()
      u.crossVectors(v,tangent).normalize()
      const start=pos.length/3
+     // Close thin ends on the attachment point. A full ring here
+     // wastes vertices and leaves a visible hole below the leaf fan.
+     if(!next&&radii[j]<=.008){
+       pos.push(p.x,p.y,p.z)
+       uv.push(.5*wraps+phase%1,arc/.51+Math.sin(phase))
+       color.push(.88,.88,.88)
+       for(let i=start-sides-1;i<start-1;i++)tri.push(i,i+1,start)
+       continue
+     }
      seams.push(start,start+sides)
      const flare=Math.max(0,1-arc/(radii[0]*2.75))
      for(let i=0;i<=sides;i++){
@@ -53,6 +62,17 @@ export function stemGeometry(paths){
    n.setXYZ(a,u.x,u.y,u.z)
    n.setXYZ(b,u.x,u.y,u.z)
  }
+ // These channels have bounded range. Keep positions and the long
+ // continuous bark UVs in full precision, including near the camera.
+ const normal=new T.Int16BufferAttribute(n.count*3,3,true)
+ const shade=new T.Uint8BufferAttribute(n.count*3,3,true)
+ const c=g.attributes.color
+ for(let i=0;i<n.count;i++){
+   normal.setXYZ(i,n.getX(i),n.getY(i),n.getZ(i))
+   shade.setXYZ(i,Math.min(1,c.getX(i)),Math.min(1,c.getY(i)),Math.min(1,c.getZ(i)))
+ }
+ g.setAttribute('normal',normal)
+ g.setAttribute('color',shade)
  g.computeBoundingSphere()
  g.boundingSphere.radius+=.78
  return g
@@ -67,6 +87,7 @@ export function stems(root,env,material){
    swayWood(material,env)
    for(const cell of plantCells(paths,({points:[p]})=>[p.x,p.z])){
      const mesh=new T.Mesh(stemGeometry(cell),material)
+     mesh.userData.branchRuns=true
      mesh.castShadow=mesh.receiveShadow=mesh.userData.vegetation=true
      group.add(mesh)
    }

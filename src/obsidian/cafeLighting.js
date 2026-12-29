@@ -56,6 +56,19 @@ export const cafeBounce=`
  grid+=upper*vec3(.08,.09,.105);
  vec3 backlight=skyRadiance*(.058+.054*max(0.,N.z))*(.72+upper*.19);
  irr+=(grid+spill+backlight)*mix(.25,1.,ao);
+ #ifdef WALK_LIGHT
+   // The three picture lights on the west wall are fixed to the frame.
+   float wallGap=localPos.x+3.831;
+   if(wallGap>=0.&&wallGap<.48&&N.x>0.){
+     float along=localPos.z+.05;
+     float height=2.584-localPos.y;
+     float center=1.27*clamp(floor(along/1.27+.5),-1.,1.);
+     float d=max(.0,abs(along-center)-.264);
+     float falloff=smoothstep(-.04,.17,height)/(1.+2.8*height*height+24.*d*d);
+     irr+=vec3(1.,.73,.46)*(.93*falloff+.27/(1.+18.*abs(2.828-localPos.y)))*
+       (1.-smoothstep(.17,.48,wallGap))*N.x;
+   }
+ #endif
 `
 export const cafeSpec=`
  // Offset the reflected ray to the wall it actually intersects. The
@@ -84,6 +97,11 @@ export const cafeInterior=`
  float broad=textureLod(solids,roomUV+.397*offsetN,2.).r;
  float ao=1./(1.+2.6*corner+2.35*broad);
  float outsideWall=smoothstep(2.94,3.06,localPos.z)*max(0.,N.z);
+ #ifdef MOVEABLE
+   if(kind==1.&&abs(localPos.y-.789)<.004&&N.y>.72){
+     ao*=1.-texture2D(desktopShade,roomUV.xz).r;
+   }
+ #endif
  #ifdef MOVEABLE
    float layer=clamp((localPos.y-.27)*.8,0.,1.999);
    vec3 coeff=mix(probe(6.+floor(layer),floorUV),probe(7.+floor(layer),floorUV),fract(layer));

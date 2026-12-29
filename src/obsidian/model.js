@@ -1,7 +1,8 @@
+import {cup} from './cafeDetails'
 import {conferenceShape,isVessel} from './conference'
 import {chairBatch} from './models'
 import {workstationScreen,glassware} from './instruments'
-import {leafBlade} from './leafBlade'
+import {leafBlade,splitLeaf} from './leafBlade'
 import {ramp,beds,lounges,plantRoom,stairVoids} from './access'
 import {apron,origin,site as towerSite,datum,scale as villageScale,villagePosition} from './site'
 import {portico} from './portico'
@@ -57,6 +58,11 @@ export function kit(root,walk=false){
  // folded leaves and fittings share immutable vertex and index buffers.
  if(!geo[kind]&&kind>='A'&&kind<='Z')geo[kind]=primitive(kind,()=>conferenceShape(kind))
  if(key[0]==='h')geo.h=geo[key]
+ // Bound projected triangle spans when the eye passes over an edge
+ // of a wide floor panel. Keep one continuous set of metric UVs.
+ if(kind==='v')geo.v??=primitive(kind,()=>new T.BoxGeometry(1,1,1,4,1,4))
+ if(kind==='e')geo.e??=primitive(kind,cup)
+ if(kind==='j')geo.j??=primitive(kind,splitLeaf)
  if(kind==='l')geo.l??=primitive(kind,leafBlade)
  if(kind==='m')geo.m??=primitive(kind,()=>new T.PlaneGeometry())
  if(kind==='g')geo.g??=primitive(kind,()=>new T.CylinderGeometry(.5,.46,1,20,1,true))
@@ -84,8 +90,9 @@ export function kit(root,walk=false){
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
  if(kind==='Y'){Object.assign(mat,{transparent:true,opacity:.32,depthWrite:false});mat.userData.windscreen=true}
  if(key[0]==='h')geo.h=geo[key]
- if(key[0]==='l')mat.side=T.DoubleSide
- if(key==='s!')geo.s=new T.SphereGeometry(.5,walk?28:40,walk?16:22);const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
+ if(kind==='l'||kind==='j')mat.side=T.DoubleSide
+ if(key==='s!')geo.s=primitive('s!',()=>new T.SphereGeometry(.5,walk?28:40,walk?16:22))
+ const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
  if(kind==='E'||kind==='N')mat.defines={...mat.defines,WRAPPED_SEAT:1}
  if(kind==='q')mesh.userData.grid=true
  if(kind==='J'||kind==='O'||kind==='L')mesh.userData.bistro=kind
@@ -104,7 +111,7 @@ export function kit(root,walk=false){
    geo[key]=g
    put(key,color,x,y,z,1,1,1)
  }
- return {put,box,grid:(...v)=>put('q',...v),ball,cyl,finish,rnd,relief,chair:chairs.chair}
+ return {put,box,panel:walk?(...v)=>put('v',...v):box,grid:(...v)=>put('q',...v),ball,cyl,finish,rnd,relief,chair:chairs.chair}
 }
 // The two stair openings have aligned corners. A triangulator can bridge
 // them with one long edge on one side and three edges on the other. Those

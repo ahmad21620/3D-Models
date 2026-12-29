@@ -1,5 +1,6 @@
 import {cutout,sprayMaterial} from './foliage'
 import * as T from 'three'
+import {modelParts} from './models'
 
 // Generate a branch silhouette once. The same cutout is shared by the tree crowns.
 export function sprite(grass,rand,family){
@@ -82,11 +83,17 @@ export function sprite(grass,rand,family){
     const length=15+rand()*20
     const endX=u+Math.sin(a)*length,endY=v-Math.cos(a)*length
     stem(u,v,endX,endY,.94)
+    // Keep the seed stream while leaving air between neighbouring fans.
+    const sparse=(k+3*j)%5===0
     for(let i=0;i<5;i++){
      const t=(i+1)/5
      const X=u+(endX-u)*t,Y=v+(endY-v)*t
      if(X<21||X>235||Y<21||Y>233)continue
-     leaf(X,Y,a+(i%2?-.72:.72)+rand()*.45,7+rand()*8,2.4+rand()*2.8,palette[Math.floor(rand()*palette.length)])
+     const turn=a+(i%2?-.72:.72)+rand()*.45
+     const length=7+rand()*8,width=2.4+rand()*2.8,tint=palette[Math.floor(rand()*palette.length)]
+     if(sparse&&i!==3)continue
+     const taper=1.07-.27*t*t
+     leaf(X,Y,turn,length*taper,width*taper,tint)
     }
    }
   }
@@ -148,7 +155,100 @@ export function plantCells(rows,position){
  return cells.values()
 }
 
-export function leafyEdges(root,parts,env){
+// Local +Y follows the twig. The midrib begins at its socket and rises
+// above the curled edges. The atlas and procedural sprites have different
+// stem origins, so both have a vertex exactly at the attachment.
+export function twigShape(scan){
+ const root=scan?.02:.109375
+ const coords=[[.5,root],[.98,.32],[.99,.79],[.79,1],[.21,1],[.01,.79],[.02,.32],[.5,.57]]
+ const vertices=[],faces=[]
+ for(const [i,[x,y]] of coords.entries()){
+   const u=x-.5,v=(y-root)/(1-root)
+   const z=.152*Math.sin(v*Math.PI)-u*u*(.79-.38*v)+u*(.43*v-.19)-.095*v*v*v
+   vertices.push(u+.056*v*v,v,z)
+   if(i<7)faces.push(i,(i+1)%7,7)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(coords.flat(),2))
+ g.setIndex(faces)
+ g.computeVertexNormals()
+ return g
+}
+
+// Derive the quadrant from the rest pose. Both the shadow pass and the
+// colour pass must use the exact same silhouette, including after a turn.
+function atlasUV(s){
+ s.vertexShader=s.vertexShader.replace('#include <uv_vertex>',`
+   #include <uv_vertex>
+   vec2 tile=step(vec2(.5),fract(vec2(dot(instanceMatrix[1].xyz,vec3(3.21,5.47,2.83)),
+                                      dot(instanceMatrix[0].xyz,vec3(4.09,2.27,5.93)))));
+   vMapUv=.5*(tile+vec2(.01,.99)+vec2(.98,-.98)*uv);
+ `)
+}
+
+function crownBatches(root,shoots,env){
+ const atlas=modelParts('field-maple')?.find(p=>p.material.name==='maple-shoot')?.material.map
+ // All deciduous trees share the same four shoot textures and one
+ // material. Willow and olive have distinct narrow-leaved silhouettes.
+ const rows=new Map()
+ for(const s of shoots){
+   const key=atlas&&s.family!=='olive'&&s.family!=='willow'?'broadleaf':s.family
+   if(!rows.has(key))rows.set(key,[])
+   rows.get(key).push(s)
+ }
+ const right=new T.Vector3(),face=new T.Vector3(),basis=new T.Matrix4(),scale=new T.Vector3()
+ for(const [family,items] of rows){
+   let seed=547
+   const scan=family==='broadleaf'
+   const map=scan?atlas:sprite(false,()=> (seed=seed*16807%2147483647)/2147483647,family)
+   const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true})
+   sprayMaterial(mat,env,false,scan)
+   let depth
+   if(scan){
+     const shade=mat.onBeforeCompile
+     mat.onBeforeCompile=s=>{shade(s);atlasUV(s)}
+     depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map,alphaTest:.39,side:T.DoubleSide})
+     depth.onBeforeCompile=atlasUV
+     mat.addEventListener('dispose',()=>depth.dispose())
+   }
+   for(const cell of plantCells(items,s=>[s.p.x,s.p.z])){
+     const g=twigShape(scan),count=cell.length
+     const crown=new T.InstancedBufferAttribute(new Float32Array(count*4),4)
+     const thin=new T.InstancedBufferAttribute(new Uint8Array(count),1)
+     g.setAttribute('crown',crown)
+     g.setAttribute('thinning',thin)
+     const mesh=new T.InstancedMesh(g,mat,count)
+     mesh.name='sprays'
+     if(depth)mesh.customDepthMaterial=depth
+     cutout(mesh,env)
+     mesh.castShadow=true
+     let full=0,size=0
+     cell.sort((a,b)=>a.thin-b.thin)
+     for(const [i,s] of cell.entries()){
+       const {p,dir,width,length,roll,tint,sky,normal}=s
+       right.set(dir.z,0,-dir.x).normalize().applyAxisAngle(dir,roll)
+       face.crossVectors(right,dir)
+       basis.makeBasis(right,dir,face).scale(scale.set(width,length,width)).setPosition(p)
+       mesh.setMatrixAt(i,basis)
+       const dye=scan?new T.Color(.71,.71,.83).lerp(tint.clone().multiplyScalar(4.36),.56):tint
+       mesh.setColorAt(i,dye)
+       crown.setXYZW(i,normal.x,normal.y,normal.z,sky)
+       thin.setX(i,+s.thin)
+       if(!s.thin)full++
+       size=Math.max(size,width,length)
+     }
+     mesh.computeBoundingSphere()
+     mesh.boundingSphere.radius+=.23+size*.22
+     mesh.userData.branchRuns=true
+     mesh.userData.crown={family,full,count,size,limit:count,visibleFull:full}
+     env.crowns.push(mesh)
+     root.add(mesh)
+   }
+ }
+}
+
+export function leafyEdges(root,parts,env,shoots){
  if(typeof document==='undefined')return
  let seed=547
  const rnd=()=> (seed=seed*16807%2147483647)/2147483647
@@ -158,8 +258,6 @@ export function leafyEdges(root,parts,env){
   const plantRandom=()=> (state=state*16807%2147483647)/2147483647
   const mat=new T.MeshBasicMaterial({map:sprite(grass,plantRandom,family),side:T.DoubleSide,alphaTest:.39,alphaToCoverage:true})
   sprayMaterial(mat,env,grass)
-  // Bend the twig through shallow folds, so an oblique view never
-  // collapses every leaf on a stem to a single edge.
   const geometry=grass?new T.PlaneGeometry(1,1):foldedBranch(mat.map)
   for(const cell of plantCells(instances,([x,,z])=>[x,z])){
   const count=cell.filter(r=>!r[6]).length
@@ -178,7 +276,6 @@ export function leafyEdges(root,parts,env){
    matrix.position.set(x,y,z)
    matrix.rotation.set(grass?rnd()*.32-.16:rnd()*1.87-.93,rnd()*6.28,grass?rnd()*.46-.23:rnd()*1.5-.75)
    if(omit)return
-   if(family==='willow')matrix.rotation.set(Math.PI+rnd()*.66-.33,rnd()*6.28,rnd()*.47-.235)
    if(!remove)full++
    if(crown)thin.setX(i,remove)
    matrix.scale.set(w,h,grass?1:w)
@@ -199,6 +296,7 @@ export function leafyEdges(root,parts,env){
   }
  }
  env.crowns=[]
+ crownBatches(root,shoots,env)
  const families=new Map(),verge=[]
  for(const [m,color,omit,family='grove'] of parts){
   if(omit)continue
@@ -210,7 +308,9 @@ export function leafyEdges(root,parts,env){
    const a=i*2.4+p.x
    const y=(i+.5)/count-.5
    const radius=Math.sqrt(.25-y*y)*(.47+rnd()*.37)
-   const scale=.72+rnd()*.24
+   // Vary the reach of individual branches independently of their
+   // position in the crown. The intervening sky breaks up the silhouette.
+   const scale=.58+rnd()*.36
    branches.push([p.x+Math.cos(a)*size.x*radius,p.y+size.y*y*.91,p.z+Math.sin(a)*size.z*radius,size.x*scale,size.y*scale,color,omit,
      [Math.cos(a)*radius*2,y*2,Math.sin(a)*radius*2,.72+y*.45+radius*.53],+(i%3===1)])
   }

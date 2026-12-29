@@ -12,7 +12,7 @@ export const settings={
 // Freeze world coordinates so a future furniture change cannot move a shot.
 const half=Math.PI/2
 const outside=(x,z,a,pitch,y=0)=>({i:1,outside:true,x,z,a,pitch,y})
-const site=(x,z,a,pitch,ground)=>outside(34+(x-3)/.51,18+(z+10)/.51,a,pitch,(ground-.27)/.51)
+const site=(x,z,a,pitch,ground=0)=>outside(34+(x-3)/.51,18+(z+10)/.51,a,pitch,(ground-.27)/.51)
 const room=(key,x,z,a,pitch)=>({key,i:Number(key.split('-')[0]),outside:false,x,z,a,pitch,y:0})
 export const shots={
   street:site(22.7,-7.654,Math.PI+.04,.29,.1),
@@ -28,6 +28,33 @@ export const shots={
   mullions:room('6-16',31.005928053443004,31.191458249895952,4.71,-.25),
   pier:site(-34.85,25.8,Math.PI+.32,-.17,-.065),
   pool:site(30.42,6.6,-.94,-.21,.22)
+}
+
+// Keep the original route and counts comparable. Add the district
+// viewpoints explicitly in tests that cover the wider landscape.
+export const districtShots={
+  grove:site(16.32,22.58,.431,-.16),
+  cafe:{i:1,x:4.48,z:1.52,y:0,a:1.69,pitch:-.21,outside:false},
+  slope:site(24.31,2,Math.PI,-.29,.1),
+  front:{i:1,x:61,z:41,a:.51,pitch:.445,outside:true,y:-.33},
+  near:{...shots.street,a:3.72,pitch:-.4},
+  road:site(22,-18,Math.PI,.04,.1),
+  lakeside:site(-34,24,Math.PI,-.12)
+}
+
+// Compare complete crowns and low forks from the kerb, then look back
+// after walking past the detailed maple. Keep the general study separate.
+const avenue=(x,z,a,p=.26)=>site(x,z,a,p,.1)
+const maple=z=>avenue(22.7,z,Math.atan2(-2.16,z+3.15),Math.atan2(2.07,Math.hypot(2.16,z+3.15)))
+export const treeShots={
+  avenue:avenue(22.5,-21.5,-2.95,.28),street:shots.street,
+  boughs:avenue(22.2,-14.5,-2.62,.65),trunk:avenue(23.62,-11.8,-2.28,.45),
+  approach:maple(-13),passing:maple(-3.15),nearMaple:maple(-6),back:maple(2.3),
+  across:avenue(21.3,9,-2.76,.39),grove:districtShots.grove,
+  orchard:site(16.32,22.58,.44,.28),north:avenue(8,-27,1.3,.28),
+  olive:site(11.45,-8.93,1.08,.32,.27),
+  upper:{i:5,x:59.50795,z:18.45137,y:0,a:-2.165,pitch:-.66,outside:false},
+  studio:shots.studio,road:districtShots.road,front:districtShots.front,pier:shots.pier
 }
 
 export function approach(fps=12){
@@ -102,9 +129,11 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   },time)
   const base=process.env.VESPER_URL||'http://127.0.0.1:4174/'
   const before=performance.now()
-  await page.goto(base+'?view=walk&outside=1&weather=0&paused=1',{waitUntil:'domcontentloaded',timeout:60000})
+  await page.goto(base+'?view=walk&outside=1&weather='+(instrument?.weather??0)+'&paused=1',{waitUntil:'domcontentloaded',timeout:60000})
   assert.deepEqual(errors,[])
-  await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout:120000})
+  const timeout=Number(process.env.VESPER_READY_MS??120000)
+  assert.ok(Number.isSafeInteger(timeout)&&timeout>0,'Invalid VESPER_READY_MS')
+  await page.waitForFunction(()=>window.shotCamera!==undefined,null,{timeout})
   // Do not wait on unrelated Vite connections. Load the Walk textures
   // and give their finish-ready events time to redraw the paused view.
   await page.evaluate(async()=>{await document.fonts.ready;

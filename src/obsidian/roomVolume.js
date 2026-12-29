@@ -5,6 +5,8 @@ import {rearLimit} from './enclosure'
 // feet. Only allocate the thin secondary receiver when the room has a
 // work surface. Blur grows with caster separation above the worktop.
 function desktop(q,origin,depth){
+ const cafe=q.key==='1-0'
+ const top=cafe?.789:.799
  const w=Math.min(896,Math.ceil(q.w*61)),d=Math.min(640,Math.ceil(depth*61))
  const sx=w/q.w,sz=d/depth
  let bytes
@@ -14,8 +16,8 @@ function desktop(q,origin,depth){
  const center=new T.Vector3(),clip=new T.Box3()
  function stamp(geometry,pose,width,span){
    clip.copy(geometry.boundingBox).applyMatrix4(pose)
-   const gap=clip.min.y-.799
-   if(gap<-.004||gap>.28||clip.max.y<.803||width*span>.52||width*span<.0017)return
+   const gap=clip.min.y-top
+   if(gap<-.004||gap>.28||clip.max.y<top+.004||width*span>.52||width*span<.0017)return
    if(!bytes){
      bytes=new Uint8Array(w*d)
      mask.dispose()
@@ -25,10 +27,10 @@ function desktop(q,origin,depth){
    if(dir<.00001)return
    const c=m[0]/dir,s=m[2]/dir
    clip.getCenter(center)
-   const blur=.024+gap*.75
+   const blur=(cafe?.013:.024)+gap*.75
    const x0=Math.max(0,Math.floor((clip.min.x-origin.x-blur*2)*sx)),x1=Math.min(w,Math.ceil((clip.max.x-origin.x+blur*2)*sx))
    const z0=Math.max(0,Math.floor((clip.min.z-origin.z-blur*2)*sz)),z1=Math.min(d,Math.ceil((clip.max.z-origin.z+blur*2)*sz))
-   const alpha=(geometry.type==='CylinderGeometry'?118:147)/(1+14*Math.max(gap,0))
+   const alpha=(cafe?192:geometry.type==='CylinderGeometry'?118:147)/(1+14*Math.max(gap,0))
    for(let z=z0;z<z1;z++)for(let x=x0;x<x1;x++){
      const a=origin.x+(x+.5)/sx-center.x,b=origin.z+(z+.5)/sz-center.z
      const X=Math.max(0,Math.abs(a*c+b*s)-width*.5)
@@ -67,7 +69,7 @@ export function roomVolume(q){
    const size=g.boundingBox.getSize(half)
    const u=Math.hypot(m[0],m[1],m[2]),v=Math.hypot(m[4],m[5],m[6]),t=Math.hypot(m[8],m[9],m[10])
    const width=u*size.x,height=v*size.y,span=t*size.z
-   if(mesh.userData.ids?.[i]&&m[13]>=.79&&m[13]<1.4)desk.stamp(g,matrix,width,span)
+   if(mesh.userData.ids?.[i]&&m[13]>=(q.key==='1-0'?.788:.79)&&m[13]<1.4)desk.stamp(g,matrix,width,span)
    // The existing horizon chart includes floor and ceiling. Thin rods
    // and tubes would inflate to the voxel pitch, so omit them here.
    if(width*span+height*(width+span)<.062||width*height*span<.00075)return

@@ -52,6 +52,27 @@ const shared=`
  uniform vec3 leafSun,leafBeam,leafSky,leafEarth;
 `
 
+// Keep the photographed bark fissures. Desaturate the yellow lichen
+// and darken the foot where soil and the root flare shade one another.
+function bark(s){
+ const link='varying float stemLight;\n'
+ s.vertexShader=link+s.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   #ifdef USE_INSTANCING
+     vec3 rootP=(instanceMatrix*vec4(position,1.)).xyz;
+   #else
+     vec3 rootP=(modelMatrix*vec4(position,1.)).xyz;
+   #endif
+   stemLight=.48+.52*smoothstep(-.02,.37,rootP.y);
+ `)
+ s.fragmentShader=link+s.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float barkY=dot(diffuseColor.rgb,vec3(.23,.66,.11));
+   vec3 greyWood=barkY*vec3(1.06,.987,.922);
+   diffuseColor.rgb=mix(diffuseColor.rgb,greyWood,.62)*stemLight*(.59+.58*barkY);
+ `)
+}
+
 // The canvas is shared with transparent plan previews. Alpha-to-coverage
 // selects the MSAA samples, but must not punch a second hole in each
 // covered sample when Chrome composites the canvas onto the page. Keep
@@ -113,7 +134,7 @@ export function mapleMaterial(mat,env){
      // Uniform scale and arbitrary rotation. Use transpose to go back to local axes.
      transformed+=offset*mat3(modelMatrix)/dot(modelMatrix[0].xyz,modelMatrix[0].xyz);
    `)
-   if(wood)return
+   if(wood){bark(s);return}
    if(shoot)coverage(s,true)
    // The six captured optical depths already integrate self-shadow
    // along the sun vector. Resolve this and the sky term in the vertex
@@ -154,7 +175,7 @@ export function mapleMaterial(mat,env){
      float power=clamp(2./max(.012,roughnessFactor*roughnessFactor)-2.,2.,128.);
      vec3 H=normalize(V+ray);
      float spec=.005*(power+2.)*pow(max(0.,dot(N,H)),power);
-     vec3 tissue=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.23,.66,.11))),.195);
+     vec3 tissue=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.23,.66,.11))),.295);
      vec3 outgoingLight=tissue*canopyLight+leafBeam*sunPath*
        (tissue*(nl+transmitted)+spec*nl);
    `+s.fragmentShader.slice(end)
@@ -163,30 +184,55 @@ export function mapleMaterial(mat,env){
 
 // Small distant sprays and ground clumps use per-vertex irradiance so
 // their overlapping transparent texels do not each run a lighting pass.
-export function sprayMaterial(mat,env,grass){
- mat.customProgramCacheKey=()=>grass?'reed':'sprig'
+export function sprayMaterial(mat,env,grass,scan=false){
+ const shadow=!grass&&env.canopyShadow
+ mat.customProgramCacheKey=()=>(grass?'reed':shadow?'sprig-shadow':'sprig')+(scan?'-scan':'')
  mat.onBeforeCompile=s=>{
    Object.assign(s.uniforms,uniforms(env))
    coverage(s,false,grass)
+   if(scan)s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
+     #include <color_fragment>
+     float summer=dot(diffuseColor.rgb,vec3(.23,.66,.11));
+     diffuseColor.rgb=mix(diffuseColor.rgb,summer*vec3(1.,.985,.92),.365)*vec3(.92,.793,.899);
+   `)
+   if(shadow){
+     s.uniforms.canopyVP={value:shadow.matrix}
+     s.uniforms.canopyDepth={get value(){return shadow.map.depthTexture}}
+     s.vertexShader='uniform mat4 canopyVP; uniform highp sampler2DShadow canopyDepth;\n'+s.vertexShader
+   }
    s.vertexShader=wind+shared+(grass?'':'attribute vec4 crown; attribute float thinning; uniform float crownFocal;\n')+s.vertexShader.replace('#include <project_vertex>',`
+     vec2 lamina=uv;
      vec3 p=(instanceMatrix*vec4(transformed,1.)).xyz;
      ${grass?`
-     vec3 n=normalize(vec3(instanceMatrix[2].x,.87+uv.y,instanceMatrix[2].z));
-     float access=.22+.78*uv.y;
-     p+=gust(p,uv.y,1.);
+     vec3 n=normalize(vec3(instanceMatrix[2].x,.87+lamina.y,instanceMatrix[2].z));
+     float access=.22+.78*lamina.y;
+     p+=gust(p,lamina.y,1.);
      `:`
      // Shrink selected inner sprays and compensate on the retained shell.
      // Each tuft always keeps its lower, centre and outer silhouette.
      vec3 origin=instanceMatrix[3].xyz;
+     // Flushes of new growth share colour along neighbouring branch tips.
+     // Use the rest pose so neither wind nor stream compaction changes it.
+     float flush=.5+.5*sin(dot(origin,vec3(2.16,1.31,-1.69)));
+     float young=smoothstep(.22,.96,crown.w)*lamina.y;
+     vColor.rgb*=mix(vec3(.74,.87,1.12),vec3(1.16,1.01,.88),flush)
+                 *mix(vec3(.85,.94,1.07),vec3(1.33,1.2,.92),young);
+     ${shadow?`
+     // Sample the rest pose so gusts cannot swim across a static shadow.
+     // Bias toward the sun by roughly one texel to exclude the receiving
+     // spray. A diffuse green return survives in the lower canopy.
+     vec3 sunCoord=(canopyVP*vec4(p+.14*leafSun,1.)).xyz;
+     float sunAccess=mix(.18,1.,textureLod(canopyDepth,sunCoord,0.));
+     `:''}
      float depth=-(modelViewMatrix*vec4(origin,1.)).z;
      float pixels=crownFocal*max(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz))/max(depth,.05);
      float keep=smoothstep(9.,42.,pixels);
      float scale=thinning>.5?keep:1.+.153*(1.-keep);
      p=mix(origin,p,scale);
-     vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(uv.x-.5)*.81;
-     vec3 n=normalize(radial+vec3(.0,(uv.y-.32)*.85,.0));
-     float access=clamp(crown.w*(.34+.72*uv.y),.08,1.08);
-     p+=gust(p,smoothstep(.11,1.,uv.y),0.);
+     vec3 radial=crown.xyz+normalize(instanceMatrix[0].xyz)*(lamina.x-.5)*.81;
+     vec3 n=normalize(radial+vec3(.0,(lamina.y-.32)*.85,.0));
+     float access=clamp(crown.w*(.57+.56*lamina.y),.08,1.08);
+     p+=gust(p,smoothstep(.11,1.,lamina.y),0.);
      `}
      vec3 viewDir=normalize(cameraPosition-p);
      vec3 face=normalize(instanceMatrix[2].xyz);
@@ -197,14 +243,15 @@ export function sprayMaterial(mat,env,grass){
      float through=(.08+back*back*(.78+.54*rim))*(.26+.74*abs(dot(face,leafSun)));
      vec3 fill=mix(leafEarth,leafSky,.71+.29*n.y);
      float exposed=smoothstep(.18,.93,access);
-     float openness=mix(.61,1.,exposed);
+     float openness=mix(.4,1.13,exposed);
+     ${shadow?'openness*=sunAccess;':''}
      vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
      // The underside picks up skylight scattered by neighbouring leaves.
      // A stronger, yellow-green transmission lobe follows backlighting.
-     float thinTip=smoothstep(.35,.98,uv.y);
+     float thinTip=smoothstep(.35,.98,lamina.y);
      vec3 scattered=leafSky*vec3(.128,.152,.106)*(1.-exposed);
      vec3 transmitted=through*vec3(1.45,1.28,.68)*(.83+.51*thinTip);
-     vColor.rgb*=fill*daylight*(.58+.73*access)+scattered+leafBeam*access*openness*(wrap+transmitted);
+     vColor.rgb*=fill*daylight*(.54+.86*access)+scattered+leafBeam*access*openness*(wrap+transmitted);
      // Suspend a neutral diffuse component in the thin leaves. Vegetation
      // retains its luminance in shade without pushing green into cyan.
      float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));
@@ -231,9 +278,10 @@ export function swayWood(mat,env){
        vNormalMapUv=vMapUv;
      `)
      s.uniforms.leafSky=uniforms(env).leafSky
+     bark(s)
      s.fragmentShader='uniform vec3 leafSky;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
        // Diffuse sky return inside the canopy retains the sampled ridges.
-       outgoingLight+=diffuseColor.rgb*leafSky*vec3(.62,.54,.48);
+       outgoingLight+=diffuseColor.rgb*leafSky*vec3(.37,.35,.34);
        #include <opaque_fragment>
      `)
    }

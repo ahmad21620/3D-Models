@@ -65,9 +65,9 @@ function groundData([rgb,nr,mask,sprite,strip,occlusion]){
    if(!cells.has(key))cells.set(key,{id,records:[],bounds:new T.Box3()})
    const batch=cells.get(key)
    // Include the longest rotated blade, curl and full gust displacement.
-   const {min,max}=batch.bounds,span=1.05*size+.03
+   const {min,max}=batch.bounds,span=1.06*size+.04
    min.set(Math.min(min.x,x-span),-.03,Math.min(min.z,z-span))
-   max.set(Math.max(max.x,x+span),Math.max(max.y,size*1.65+.01),Math.max(max.z,z+span))
+   max.set(Math.max(max.x,x+span),Math.max(max.y,size*1.66+.012),Math.max(max.z,z+span))
    const p=(Math.min(mask.h-1,Math.floor(v*mask.h))*mask.w+Math.min(mask.w-1,Math.floor(u*mask.w)))*4
    const dirt=mask.bytes[p]/255,litter=mask.bytes[p+1]/255*(1-dirt),shade=mask.bytes[p+2]/255
    const a=pix(x,z,2*scale,0),b=pix(.8*x+.6*z,.8*z-.6*x,2*scale,1),c=pix(z,-x,2*scale,2)
@@ -81,7 +81,7 @@ function groundData([rgb,nr,mask,sprite,strip,occlusion]){
    batch.records.push(Math.sin(angle))
  }
  for(const batch of cells.values())batch.records=new Float32Array(batch.records)
- ready={stems,cells}
+ ready={stems,cells,mask}
  window.dispatchEvent(new Event('vesper:finish-ready'))
  return true
 }
@@ -136,20 +136,25 @@ export function meadowMaterial(env){
     vec3 b=vec3(mat2(.8,-.6,.6,.8)*p/1.02,1.);
     vec3 c=vec3(p.y,-p.x,2.);
     c.xy/=1.02;
-    vec3 lawn=texture(sward,a).rgb*vec3(.79,.663,1.12);
+    vec3 lawn=texture(sward,a).rgb*vec3(.65,.598,1.04);
+    // Sheltered patches retain a cooler green. Break the transition
+    // into dry straw at blade scale using the scan and the fine noise
+    // channel already sampled for the edge of the soil.
+    float dry=smoothstep(.43,.81,dot(scatter,vec3(.39,.36,.25))-.18*canopy+.14*channel.r);
+    lawn*=mix(vec3(.71,.91,.89),vec3(1.34,.96,.78),dry);
     vec3 loam=texture(sward,b).rgb*1.91;
     vec3 debris=texture(sward,c).rgb*.79;
     vec3 surface=lawn*(1.-soil-duff)+loam*soil+debris*duff;
     vec3 small=mix(texture(relief,a).rgb,texture(relief,b).rgb,soil);
     float shadow=(1.-.21*channel.b)*(1.-.32*canopy)*(.28+.72*ao);
-    diffuseColor.rgb=surface*shadow*(.69+.45*scatter.r+.21*scatter.g);
+    diffuseColor.rgb=surface*shadow*(.48+.62*scatter.r+.33*scatter.g);
    `).replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
     roughnessFactor=.64+.34*small.b;
    `).replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
     vec2 bump=small.rg-.5;
-    normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,-bump.y)*.86);`).replace('#include <opaque_fragment>',`
+    normal=normalize(normal+mat3(viewMatrix)*vec3(bump.x,0.,-bump.y)*1.44);`).replace('#include <opaque_fragment>',`
     outgoingLight+=diffuseColor.rgb*vec3(1.34,.77,.31)*groundLight.g*(1.-smoothstep(.15,.64,lightLevel));
     #include <opaque_fragment>`)
  }

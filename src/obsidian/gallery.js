@@ -1,3 +1,4 @@
+import {leaf} from './finishLibrary'
 import {ink,gold,tones} from './objects'
 
 // A suspended planting frame leaves the floor and the editable seating free.
@@ -17,13 +18,18 @@ export function gardenFrame(k,q){
        if((i*3+Math.round(x+z))%7===1||x>0&&z>0&&i>19)continue
          const u=x+(i-16.5)*.148
        const side=i%2?1:-1
-       const length=.122+.247*(.5+.5*Math.sin(i*1.41+z))
+       // Trail deeper over the planting beds. Even the longest shoots
+       // finish above the headroom of the aisle.
+       const length=.177+.394*(.5+.5*Math.sin(i*1.41+z))
        b('#456238',u,2.7-length*.5,z+side*.189,.007,length,.007)
        for(let j=0;j<7;j++){
          const a=i*1.618+j*2.4
-         const X=u+Math.sin(a)*.045
-         k.put('l',['#456238','#71843c','#364e35','#6a8056'][(j+i)%4],
-           X,2.71-length*j/7,z+side*.21+.032*Math.cos(a),.088,.164,.038,a,2.17-j*.064)
+         const tilt=1.81+.57*Math.sin(a)
+         const span=.203+.082*Math.cos(i*1.3+j)
+         const r=.5*span*Math.sin(tilt)
+         const X=u+Math.sin(a)*r
+         k.put('l',leaf(['#517535','#809e40','#315b2d','#759051'][(j+i)%4]),
+           X,2.7-length*j/6+.5*span*Math.cos(tilt),z+side*.189+r*Math.cos(a),.143,span,.06,a,tilt)
        }
      }
    }

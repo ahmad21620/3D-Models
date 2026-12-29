@@ -4,14 +4,14 @@ import {mkdir,writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const out=process.argv[2]
 await mkdir(out,{recursive:true})
-const b=await chromium.launch({channel:'chrome',args:['--enable-gpu']})
+const b=await chromium.launch(process.env.VESPER_CHROMIUM?{executablePath:process.env.VESPER_CHROMIUM}:{channel:'chrome',args:['--enable-gpu']})
 try{
  const {page,errors}=await loadWalk(b,1,undefined,async p=>{
    await p.route(/\/src\/obsidian\/landscape\.js(?:\?.*)?$/,async r=>{
      const response=await r.fetch(),src=await response.text()
      const body=src.replace(/if\s*\(capture\s*\|\|/,'if(window.fullWater||capture||')
-       .replace(/mirror\.capture\(camera,\s*waterMask\(camera,\s*r\),\s*reset\)/,
-         'window.water=window.fullWater?3:waterMask(camera,r);mirror.capture(camera,window.water,reset)')
+       .replace(/mirror\.capture\(camera,\s*waterMask\(camera,\s*r,\s*target\),\s*gather\)/,
+         'window.water=window.fullWater?3:waterMask(camera,r,target);mirror.capture(camera,window.water,gather)')
      assert.ok(body.includes('window.water=window.fullWater'))
      await r.fulfill({response,body})
    })

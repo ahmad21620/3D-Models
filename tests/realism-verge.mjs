@@ -36,6 +36,12 @@ for(let j=0;j<packed.length;j+=8){
    const height=p[i+1]*(.73+.59*(packed[j+7]&127)/127+.34*p[i]-.13*p[i+2])
    const X=x+(p[i]*c-p[i+2]*u+(id===0?.094*height*height:0))*size,Z=z+(p[i]*u+p[i+2]*c)*size
    const flex=s[k+2]
+   // Analytic displacement maxima from gust(): 1.31 swing, 1.38
+   // flutter and 1.782 flex. Check the actual shipped blade layout.
+   const reach=1.06*size+.04,bend=flex*Math.min(1,size*5)
+   const Y=(id===0?height:p[i+1])*size
+   assert.ok(Math.abs(X-x)+.031*bend<reach&&Math.abs(Z-z)+.025*bend<reach)
+   assert.ok(Y-.0063*bend>-.03&&Y+.0063*bend<1.66*size+.012)
    const d=clearance(X,Z)-.027*flex
    min=Math.min(min,d)
    if(p[i+1]<=0){low++;assert.equal(flex,0)}
