@@ -1,7 +1,9 @@
+import {roadside,moorings} from './promenade'
+import {foothills} from './foothills'
 import {apertureCull,spatialBatches} from './spatialBatches'
 import {air} from './air'
 import {approachShadow} from './approachShadow'
-import {attachDepth,hardwareSun} from './hardwareSun'
+import {attachDepth,hardwareSun,primeShadow} from './hardwareSun'
 import * as T from 'three'
 import {illuminate} from './solar'
 import {village,tower} from './model'
@@ -38,6 +40,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    reflected.visible=false
    scene.add(reflected)
  }
+ env.valley=!includeTower
  const world=landscape({renderer,scene,cam:camera,sky,sun},root,env)
  const light=illuminate(renderer,sun,sky,time,0,weather)
  env.sunDir.value.copy(light.dir)
@@ -49,6 +52,11 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
  env.preset=light
  scene.fog=new T.Fog(light.haze,light.near*scale,light.far*scale)
  if(!includeTower)curtainWall(scene,env,districtPosition,scale)
+ const obstacles=includeTower?root.userData.trees:[...root.userData.trees,...roadside(root)]
+ if(!includeTower){
+   foothills(scene,env)
+   moorings(scene)
+ }
  const skyMesh=horizon(scene,env)
  skyMesh.visible=true
  if(onReady)window.addEventListener('vesper:finish-ready',onReady)
@@ -69,20 +77,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    try{
      if(first){
        local?.bake()
-       // A reflected draw can be the first consumer of directDepth.
-       // Populate it before any material samples the comparison texture.
-       // The light sees all casters, the scratch camera sees no district.
-       const away=new T.PerspectiveCamera(30,1,.1,1)
-       away.position.set(0,300,0)
-       const scratch=new T.WebGLRenderTarget(1,1)
-       try{
-         renderer.setRenderTarget(scratch)
-         renderer.shadowMap.needsUpdate=true
-         renderer.render(scene,away)
-       }finally{
-         renderer.setRenderTarget(old)
-         scratch.dispose()
-       }
+       primeShadow(renderer,scene)
      }
      renderer.shadowMap.needsUpdate=false
      renderer.autoClear=true
@@ -134,7 +129,7 @@ export function makeDistrict(renderer,time=2,onReady,weather=0,includeTower=fals
    try{render(camera,target,true,elapsed)}
    finally{target.walkEye=null}
  }
- return {scene,camera,render,behind,prime,trees:root.userData.trees,dispose(){
+ return {scene,camera,render,behind,prime,trees:obstacles,dispose(){
    if(onReady)window.removeEventListener('vesper:finish-ready',onReady)
    local?.dispose()
    world.dispose()

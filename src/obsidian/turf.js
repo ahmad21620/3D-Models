@@ -123,7 +123,7 @@ export function meadowMaterial(env){
     vec2 p=siteGround.xz;
     vec2 district=p/vec2(108.,76.)+.5;
     vec3 channel=texture2D(habitat,district).rgb;
-    vec2 groundLight=texture2D(cover,district).rg;
+    vec3 groundLight=texture2D(cover,district).rgb;
     float canopy=groundLight.r;
     vec3 scatter=texture2D(grain,p*.057).rgb;
     // Use the measured root footprint to reveal broken pockets of
@@ -144,7 +144,7 @@ export function meadowMaterial(env){
     lawn*=mix(vec3(.71,.91,.89),vec3(1.34,.96,.78),dry);
     vec3 loam=texture(sward,b).rgb*1.91;
     vec3 debris=texture(sward,c).rgb*.79;
-    vec3 surface=lawn*(1.-soil-duff)+loam*soil+debris*duff;
+    vec3 surface=(lawn*(1.-soil-duff)+loam*soil+debris*duff)*(1.-.59*groundLight.b);
     vec3 small=mix(texture(relief,a).rgb,texture(relief,b).rgb,soil);
     float shadow=(1.-.21*channel.b)*(1.-.32*canopy)*(.28+.72*ao);
     diffuseColor.rgb=surface*shadow*(.48+.62*scatter.r+.33*scatter.g);

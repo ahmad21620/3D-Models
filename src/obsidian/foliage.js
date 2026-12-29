@@ -7,7 +7,7 @@ export function uniforms(env){
  if(!districts.has(env))districts.set(env,{
    leafSun:{value:new T.Vector3()},leafBeam:{value:new T.Color()},
    leafSky:{value:new T.Color()},leafEarth:{value:new T.Color()},
-   crownFocal:{value:0},leafMSAA:{value:false},windClock:env.time
+   plantEye:{value:null},crownFocal:{value:0},leafMSAA:{value:false},windClock:env.time
  })
  return districts.get(env)
 }
@@ -242,20 +242,24 @@ export function sprayMaterial(mat,env,grass,scan=false){
      float rim=1.-abs(dot(viewDir,face));
      float through=(.08+back*back*(.78+.54*rim))*(.26+.74*abs(dot(face,leafSun)));
      vec3 fill=mix(leafEarth,leafSky,.71+.29*n.y);
-     float exposed=smoothstep(.18,.93,access);
-     float openness=mix(.4,1.13,exposed);
+     float exposed=smoothstep(.164,.89,access);
+     float openness=mix(.36,1.29,exposed);
      ${shadow?'openness*=sunAccess;':''}
      vec3 daylight=mix(vec3(.81,.91,1.05),vec3(1.04,1.,.87),exposed);
      // The underside picks up skylight scattered by neighbouring leaves.
      // A stronger, yellow-green transmission lobe follows backlighting.
      float thinTip=smoothstep(.35,.98,lamina.y);
      vec3 scattered=leafSky*vec3(.128,.152,.106)*(1.-exposed);
-     vec3 transmitted=through*vec3(1.45,1.28,.68)*(.83+.51*thinTip);
+     vec3 transmitted=through*vec3(1.54,1.47,.74)*(.94+.77*thinTip);
      vColor.rgb*=fill*daylight*(.54+.86*access)+scattered+leafBeam*access*openness*(wrap+transmitted);
      // Suspend a neutral diffuse component in the thin leaves. Vegetation
      // retains its luminance in shade without pushing green into cyan.
      float luma=dot(vColor.rgb,vec3(.2126,.7152,.0722));
-     vColor.rgb=mix(vColor.rgb,vec3(1.,.972,.886)*luma,.39);
+     vColor.rgb=mix(vColor.rgb,vec3(1.,.996,.906)*luma,.355);
+     // A distant spray sees a longer, brighter column of air towards
+     // the key. Compute per vertex to keep overlapped cutouts cheap.
+     float column=smoothstep(3.,67.,length(cameraPosition-p));
+     vColor.rgb+=leafBeam*column*(.045+.157*pow(back,9.));
      vec4 mvPosition=modelViewMatrix*vec4(p,1.);
      gl_Position=projectionMatrix*mvPosition;
    `)

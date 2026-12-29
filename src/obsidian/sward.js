@@ -1,4 +1,5 @@
-import {plantVisibility} from './plantVisibility'
+import {perennialBed,plantShade} from './perennials'
+import {plantVisibility,plantPixels} from './plantVisibility'
 import * as T from 'three'
 import {cutout,wind,uniforms} from './foliage'
 
@@ -76,27 +77,37 @@ export function plantShape(kind){
  return {positions,samples,faces}
 }
 
-function material(env,stems,card){
+function material(env,stems,card,perennial=false){
  const shadow=env.canopyShadow
  const sun=shadow?{canopyVP:{value:shadow.matrix},
    canopyDepth:{get value(){return shadow.map.depthTexture}}}:{}
  const mat=new T.ShaderMaterial({
    side:T.DoubleSide,alphaToCoverage:card,
-   defines:card?{CARD:1}:{},
+   defines:perennial?{CARD:1,HERBS:1}:card?{CARD:1}:{},
    uniforms:{...uniforms(env),...sun,blades:{value:stems}},
    vertexShader:wind+`
     ${shadow?'uniform mat4 canopyVP; uniform highp sampler2DShadow canopyDepth;':''}
     attribute vec4 record,plant,samplePoint;
     attribute vec4 rootAndSin;
     attribute float species;
+    uniform float crownFocal;
+    const float minimumPixels[5]=float[5](${plantPixels.map(n=>n.toFixed(3)).join(',')});
     uniform vec3 leafSun,leafBeam,leafSky,leafEarth;
     varying vec2 coord;
     flat varying float leaf;
     varying vec3 colour;
     void main(){
+      vec3 anchor=vec3(record.x,0.,record.y);
+      float pixels=crownFocal*record.z/max(.001,length(cameraPosition-anchor));
+      float cutoff=minimumPixels[int(species)];
+      float area=smoothstep(cutoff,cutoff*1.82,pixels);
       float c=record.w,s=rootAndSin.w;
       vec2 offset=mat2(c,s,-s,c)*position.xz;
       float y=position.y;
+      #ifdef HERBS
+        offset*=.742;
+        y*=1.17;
+      #endif
       if(species==0.){
         y*=.73+.59*plant.x+dot(position.xz,vec2(.34,-.13));
         offset.x+=.094*y*y;
@@ -104,6 +115,9 @@ function material(env,stems,card){
       vec3 p=vec3(record.x,0.,record.y)+vec3(offset.x,y,offset.y)*record.z;
       float flex=samplePoint.z;
       if(flex>0.)p+=gust(p,flex,1.)*min(1.,record.z*5.);
+      // Fade to the matching textured ground before individual stems
+      // alias. The gust and the leaf fold contract with the plant.
+      p=mix(anchor,p,area);
       vec3 blade=mix(vec3(.052,.086,.029),vec3(.158,.194,.058),plant.x);
       if(species==2.)blade=mix(vec3(.027,.059,.013),vec3(.084,.153,.045),plant.x);
       if(plant.y>.5||species==1.)blade=vec3(.28,.183,.068)*(.66+plant.x*.7);
@@ -131,7 +145,13 @@ function material(env,stems,card){
       vec3 light=mix(leafEarth,leafSky,.58+.36*tip)
         +leafBeam*(.11+.63*max(0.,leafSun.y+side*.8)+.46*back*back*tip)*direct;
       vec3 tone=mix(vec3(.78,.84,.83),vec3(1.09,.98,.91),tip);
-      colour=base*tone*samplePoint.w*light*access;
+      #ifdef HERBS
+        // Unlike the monochrome grass atlas these leaves and flowers
+        // supply their own albedo. Occlusion increases down the stem.
+        colour=light*access*(.23+1.03*tip)*(.81+.42*plant.x);
+      #else
+        colour=base*tone*samplePoint.w*light*access;
+      #endif
       leaf=species;
       #ifdef CARD
         coord=vec2((plant.w+samplePoint.x)*.25,1.-samplePoint.y);
@@ -155,7 +175,11 @@ function material(env,stems,card){
           c.a=clamp((a-.12)*1.58,0.,1.);
           if(c.a<.08)discard;
         }else if(a<.37)discard;
-        c.rgb*=bladesSample.rgb*2.08;
+        #ifdef HERBS
+          c.rgb*=bladesSample.rgb;
+        #else
+          c.rgb*=bladesSample.rgb*2.08;
+        #endif
         c.a*=smoothstep(.0,.175,1.-coord.y);
       #else
         if(leaf>=2.){
@@ -189,7 +213,18 @@ export function grow(root,env,{cells,stems}){
    }
  })
  const beds=[]
- for(const {records,id,bounds} of cells.values()){
+ const groups=Array.from(cells.values())
+ if(env.valley){
+   const border=perennialBed()
+   plantShade(env.cover.value,border.records)
+   groups.push(border)
+   const texture=new T.TextureLoader().load('/finishes/perennials.webp',()=>window.dispatchEvent(new Event('vesper:finish-ready')))
+   texture.colorSpace=T.SRGBColorSpace
+   texture.flipY=false
+   border.material=material(env,texture,true,true)
+   border.material.addEventListener('dispose',()=>texture.dispose())
+ }
+ for(const {records,id,bounds,material:custom} of groups){
    const shape=shapes[id],g=new T.InstancedBufferGeometry()
    g.setAttribute('position',shape.position)
    g.setAttribute('samplePoint',shape.uvFlex)
@@ -202,12 +237,15 @@ export function grow(root,env,{cells,stems}){
    g.instanceCount=data.count
    g.boundingBox=bounds
    g.boundingSphere=g.boundingBox.getBoundingSphere(new T.Sphere())
-   const mesh=new T.Mesh(g,id===4?card:solid)
+   const mesh=new T.Mesh(g,custom||(id===4?card:solid))
    if(id===4)cutout(mesh,env)
    mesh.userData.vegetation=true
    mesh.userData.kind=id
    const select=plantVisibility(bounds,records,data)
-   mesh.userData.selectPlants=frustum=>{g.instanceCount=select(frustum)}
+   const lens=uniforms(env)
+   mesh.userData.selectPlants=frustum=>{
+     g.instanceCount=select(frustum,lens.plantEye.value,lens.crownFocal.value/plantPixels[id])
+   }
    mesh.userData.skipMirror=true
    mesh.name='sward'
    root.add(mesh)

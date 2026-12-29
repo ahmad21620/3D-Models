@@ -42,6 +42,12 @@ try{
   const viewport=trees?{width:1152,height:648}:{width:896,height:504}
   const {page,errors}=await loadWalk(browser,preset,viewport,async page=>{
     page.on('console',m=>{if(m.type()==='error')console.error(m.text().slice(-1600))})
+    await page.route(/\/src\/obsidian\/valleyVisibility\.js(?:\?.*)?$/,async route=>{
+      const response=await route.fetch(),source=await response.text()
+      const body=source.replace("of streams)select(frustum)", "of streams)select(window.fullSite?null:frustum)")
+      assert.notEqual(body,source)
+      await route.fulfill({response,body})
+    })
     await page.route(/\/src\/obsidian\/spatialBatches\.js(?:\?.*)?$/,async route=>{
       const response=await route.fetch(),source=await response.text()
       const body=source.replace(/return function update\([^{]+\{/,s=>s+'if(window.fullSite)all=true;')

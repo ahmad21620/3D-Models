@@ -29,7 +29,7 @@ export function rippleMap(){
 
 export function surfaceMaterial(layer,env,ripples){
   return new T.ShaderMaterial({
-    defines:layer.name==='pool'?{BASIN:1}:{},
+    defines:layer.name==='pool'?{BASIN:1}:env.valley?{VALLEY:1}:{},
     uniforms:{...env,vista:env.horizon,ripples:{value:ripples},reflectTex:layer.reflect,mirrorVP:layer.matrix,parallelEye:layer.view},
     vertexShader:`
       varying vec3 world;
@@ -76,7 +76,16 @@ export function surfaceMaterial(layer,env,ripples){
         const float strength=1.;
         float edge(vec2 p){
           // Distance to the two banks of the L-shaped inlet.
-          return min(min(-16.-p.x,p.y+3.),length(max(vec2(-48.-p.x,p.y-25.),vec2(0.))));
+          float inside=length(max(vec2(-48.-p.x,p.y-25.),vec2(0.)));
+          #ifdef VALLEY
+            // Beyond the headlands the finite ends of the banks replace
+            // the two infinite half planes of the smaller survey sheet.
+            float east=length(max(vec2(-16.-p.x,p.y-38.),vec2(0.)));
+            float north=length(max(vec2(-54.-p.x,p.y+3.),vec2(0.)));
+            return min(min(east,north),inside);
+          #else
+            return min(min(-16.-p.x,p.y+3.),inside);
+          #endif
         }
         vec3 bottom(vec2 p,vec3 ray,float bank,out float travel){
           float depth=.052+min(2.4,bank*.54)*(.75+.34*texture2D(grain,p*.043).r);
@@ -95,6 +104,15 @@ export function surfaceMaterial(layer,env,ripples){
         float t=time*(.34+.66*strength);
         vec2 swell=vec2(.031,.017)*sin(dot(p,vec2(2.9,1.6))-t*2.7)
                   +vec2(-.009,.022)*sin(dot(p,vec2(-2.2,5.4))-t*3.5);
+        #ifdef VALLEY
+          // From the aerial map the capillary ripples no longer cover a
+          // pixel. Filter them into a broad, non-periodic wind field.
+          if(cameraPosition.y>60.){
+            vec2 gust=texture2D(grain,p*.008+t*.001).rg-.5;
+            vec2 waves=vec2(dot(p,vec2(.31,.95)),dot(p,vec2(-.95,.31)));
+            swell=.041*gust+.026*(texture2D(grain,waves*vec2(.043,.008)+t*.017).gb-.5);
+          }
+        #endif
         vec2 fine=texture2D(ripples,p*.43-t*vec2(.062,.021)).rg
                  +texture2D(ripples,p.yx*.76+t*vec2(.039,.032)).gr-1.;
         // The moving front shares its direction, speed and epoch with
@@ -128,6 +146,13 @@ export function surfaceMaterial(layer,env,ripples){
         vec4 reflection=texture2D(reflectTex,uv);
         vec3 above=reflection.rgb+skyRadiance(direction)*(1.-reflection.a);
         float f=.02006+.97994*pow(1.-clamp(dot(n,eye),0.,1.),5.);
+        #ifdef VALLEY
+          if(cameraPosition.y>60.){
+            float eddy=texture2D(grain,p*.0035).g;
+            below*=vec3(.86,1.72,1.59)*(.67+.59*eddy);
+            f=.041+.51*f;
+          }
+        #endif
         float access=.68+.32*smoothstep(.0,.31,bank);
         #ifndef BASIN
           vec2 offset=abs(p-vec2(-32.5,26.98));
@@ -145,7 +170,11 @@ export function surfaceMaterial(layer,env,ripples){
         #ifndef BASIN
           // The local reflection plane terminates in open water on the
           // north and west sides. Match the distant lake before this cut.
-          float rim=min(p.x+54.,38.-p.y);
+          #ifdef VALLEY
+            float rim=min(p.x+178.,158.-p.y);
+          #else
+            float rim=min(p.x+54.,38.-p.y);
+          #endif
           if(rim<4.)radiance=mix(skyRadiance(-eye),radiance,smoothstep(.0,4.,rim));
         #endif
         gl_FragColor=vec4(radiance,1.);

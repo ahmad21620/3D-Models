@@ -51,3 +51,21 @@ export function hardwareSun(group,sun){
    }
  })
 }
+
+export function primeShadow(renderer,scene){
+ const old=renderer.getRenderTarget()
+ // A reflected draw can be the first consumer of directDepth.
+ // Populate it before any material samples the comparison texture.
+ // The light sees all casters, the scratch camera sees no district.
+ const away=new T.PerspectiveCamera(30,1,.1,1)
+ away.position.set(0,300,0)
+ const scratch=new T.WebGLRenderTarget(1,1)
+ try{
+   renderer.setRenderTarget(scratch)
+   renderer.shadowMap.needsUpdate=true
+   renderer.render(scene,away)
+ }finally{
+   renderer.setRenderTarget(old)
+   scratch.dispose()
+ }
+}

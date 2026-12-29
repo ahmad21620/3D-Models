@@ -11,8 +11,8 @@ const grade=`
    vec3 biasGrade=mix(vec3(-.052,-.014,.063),vec3(.039,.011,-.051),min(1.,keyGrade*1.52));
    // Gentle toe for graphite, and cooler skylight in indirect shadows.
    vec3 grainCurve=rgbGrade*(1.-rgbGrade);
-   vec3 response=rgbGrade+grainCurve*(biasGrade*.52+.15*(rgbGrade-.36));
-   gl_FragColor.rgb=.004+.994*mix(response,vec3(keyGrade),.136);
+   vec3 response=rgbGrade+grainCurve*(biasGrade*.77+.296*(rgbGrade-.34));
+   gl_FragColor.rgb=.002+.997*mix(response,vec3(keyGrade),.098);
  #endif
 `
 
@@ -27,7 +27,12 @@ const heightFog=`
      float pathFog=max(0.,length(vViewPosition)-fogNear);
      float haze=smoothstep(fogNear,fogFar,vFogDepth);
      haze+=(1.-haze)*(1.-exp2(-pathFog*min(1.2,density*integral)*mistDensity));
-     gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze);
+     // Mie scattering near the light is strongly directional. Keep the
+     // forward term independent of surface normals and local bounce.
+     float mu=max(0.,dot(normalize(-vViewPosition),mat3(viewMatrix)*airSource));
+     float lobe=1./max(.045,1.055-mu);
+     vec3 shaft=airTint*lobe*min(.13,pathFog*.0037)*min(1.2,density*integral);
+     gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,haze)+shaft;
    }
  #endif
 `
@@ -50,7 +55,9 @@ export function optics(root,h){
      prior.call(this,s,r)
      if(fog){
        s.uniforms.mistDensity={value:1.04/(scale*h.far)}
-       s.fragmentShader='uniform float mistDensity;\n'+s.fragmentShader.replace('#include <fog_fragment>',heightFog)
+       s.uniforms.airSource={value:h.dir}
+       s.uniforms.airTint={value:h.sunlight.clone().multiplyScalar(h.direct*(h.dir.y<.4?.034:.02))}
+       s.fragmentShader='uniform vec3 airTint,airSource; uniform float mistDensity;\n'+s.fragmentShader.replace('#include <fog_fragment>',heightFog)
      }
      s.fragmentShader=s.fragmentShader.replace('#include <tonemapping_fragment>',grade)
    }

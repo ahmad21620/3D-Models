@@ -168,19 +168,19 @@ export function slab(root,pts,y,height,color,holes=[]){
  m.position.y=y;m.castShadow=m.receiveShadow=true;root.add(m);return m
 }
 
-export function envelope(i,focus=false,model=false){
+export function envelope(i,focus=false,model=false,garden){
  const r=new T.Group(),{box,rnd,finish}=kit(r)
  const pts=model?footprint:outline(i)
  const stripe=focus?'#ff741b':i===0?'#b8aa96':'#ddd6c9'
  slab(r,pts,0,.42,stripe)
  slab(r,pts,.42,3.15,i===0?'#887a68':'#3e4a4b')
- if(i===6||!model)slab(r,pts,3.57,.14,'#efe7d9')
+ const cap=(i===6||!model)&&slab(r,pts,3.57,.14,'#efe7d9')
  for(let j=0;j<4;j++){
  const [x,z]=pts[j],[u,v]=pts[(j+1)%4],len=Math.hypot(u-x,v-z),a=Math.atan2(z-v,u-x),count=Math.round(len/2.5), w=len/count
  for(let k=0;k<count;k++){
  const t=(k+.5)/count,X=x+(u-x)*t,Z=z+(v-z)*t
  const panel=(c,y,h,d,b=0,W=w)=>box(c,X-Math.sin(a)*d/2+Math.cos(a)*b,y,Z-Math.cos(a)*d/2-Math.sin(a)*b,W,h,d,a)
- panel(i===0?'#8f8577':(rnd()+i*.347)%1<.24?'!#ffce87':['#34434a','#607376','#566466','#384649','#738587'][k%5],2,2.7,.14)
+ panel(i===0?'#8f8577':(rnd()+i*.347)%1<(model?.24:.067)?(model?'!#ffce87':'!#e1bc89'):['#34434a','#607376','#566466','#384649','#738587'][k%5],2,2.7,.14)
  panel('#282923',2,3.15,.84,w/2,.16)
  panel('#967354',2,3.12,.86,w/2,.065)
  panel('#282e30',2.92,.1,.26)
@@ -199,7 +199,8 @@ export function envelope(i,focus=false,model=false){
    for(const a of [-1,1])for(const s of [-1,1])box('#343937',x+a*3.8,5.19,z+s*2.6,.15,2.96,.15)
    for(let j=-9;j<=9;j++)box('#a6744b',x+j*.41,6.86,z,.23,.22,5.82)
  }
- beds.forEach(([x,z,w,d],i)=>{
+ if(garden)garden(r,cap)
+ else beds.forEach(([x,z,w,d],i)=>{
    box('#ac9c87',x,4.04,z,w,.66,d)
    box('#717a48',x,4.55,z,w-.19,.43,d-.19)
    const u=x+w*(i%2?.23:-.23)
@@ -209,10 +210,10 @@ export function envelope(i,focus=false,model=false){
  }
  finish();r.userData.level=i;return r
 }
-export function tower(inVillage=false){
+export function tower(inVillage=false,garden){
  const base=new T.Group()
  for(let i=inVillage?1:0;i<7;i++){
-   const f=envelope(i,false,!inVillage)
+   const f=envelope(i,false,!inVillage,garden)
    f.position.set(-origin[0],inVillage?rise[i]:(i-1)*3.71,-origin[1])
    if(inVillage&&i<6)f.scale.y=(rise[i+1]-rise[i])/3.71
    base.add(f)
@@ -223,7 +224,7 @@ export function tower(inVillage=false){
   const [x,z]=footprint[i],[u,v]=footprint[(i+1)%footprint.length]
   roof.box('#746e63',(x+u)/2,4.17,(z+v)/2,Math.hypot(u-x,v-z),.94,.37,Math.atan2(z-v,u-x))
  }
- for(let x=2;x<(inVillage?64:68);x+=2){
+ if(!garden)for(let x=2;x<(inVillage?64:68);x+=2){
   const depth=inVillage?(x>42?(64-x)*27/22:47-x*20/42):46-x*33/69
   roof.box('#a69c89',x,3.722,depth/2,.055,.028,depth)
  }
@@ -323,7 +324,7 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
    around(pave,start,apron.east,z-14,z+14)
    if(omitTower)return
  }
- const site=i?new T.Group():tower(true);sites.push(site);r.add(site);site.userData.site=i
+ const site=i?new T.Group():tower(true,env.surveyRoof);sites.push(site);r.add(site);site.userData.site=i
  site.position.set(x,i?.26:datum,z)
  if(!i){
  portico(site,kit,8,4.6)
@@ -355,7 +356,7 @@ export function village(env={time:{value:0},rain:{value:0}},omitTower=false){
 // Editor export needs a retained drawing buffer. Walk always redraws
 // synchronously and can return each completed buffer to the compositor.
 const spares=[null,null]
-export function setup(slot,walk=false){
+export function setup(slot,walk=false,aerial=false){
  const index=Number(walk)
  let renderer=spares[index]
  if(!renderer){
@@ -390,11 +391,16 @@ export function setup(slot,walk=false){
  sun.position.set(-w,1.8*w,w).add(c);sun.target.position.copy(c)
  }
  light(72)
- const cam=new T.OrthographicCamera(-1,1,1,-1,.1,1200)
+ const cam=aerial?new T.PerspectiveCamera(26,1,1,580):new T.OrthographicCamera(-1,1,1,-1,.1,1200)
  function frame(span,ang,tilt,at=new V(),off=0,options){
  const W=canvas.clientWidth,H=canvas.clientHeight,h=span*H/W
  const dpr=options?.ratio??Math.min(window.devicePixelRatio,1.7);if(renderer.getPixelRatio()!==dpr)renderer.setPixelRatio(dpr);if(canvas.width!==Math.floor(W*dpr)||canvas.height!==Math.floor(H*dpr))renderer.setSize(W,H,false)
- Object.assign(cam,{left:-span*(.5+off),right:span*(.5-off),top:h/2,bottom:-h/2})
+ // The map uses a long lens. Keep the centre span and the actual
+ // picking camera in lockstep as the viewport changes.
+ if(aerial){
+   cam.aspect=W/H
+   cam.fov=T.MathUtils.radToDeg(2*Math.atan(h/520))
+ }else Object.assign(cam,{left:-span*(.5+off),right:span*(.5-off),top:h/2,bottom:-h/2})
  cam.position.set(Math.sin(ang)*Math.cos(tilt),Math.sin(tilt),Math.cos(ang)*Math.cos(tilt)).multiplyScalar(260).add(at)
  cam.lookAt(at);cam.updateProjectionMatrix();cam.updateMatrixWorld()
  options?.beforeRender?.()

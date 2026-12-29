@@ -129,3 +129,18 @@
  .atlas.plan .areaKey{height:93px;top:31%;left:50%;width:48%;grid-template-columns:1fr}
  .atlas.plan .viewport{width:50%;top:28%;height:51%}
 }
+
+/* The map extends to the viewport edges. Hold a quiet area behind
+   the title and controls without interrupting orbit or building picks. */
+.atlas.village:not(.plain){background:#171f20}
+.atlas.village:not(.plain) .viewport:before{display:none}
+.atlas.village:not(.plain) :is(header,.villages,.bottom){z-index:2}
+.atlas.village:not(.plain) :is(header,.lead,.bottom span){color:#fffdf6;text-shadow:0 2px 9px #111a}
+.atlas.village:not(.plain) header span{border-color:#ffffff8c}
+.atlas.village .walkVillage svg,.atlas.village .villages svg{margin-left:10px;vertical-align:-1px}
+.atlas.village:not(.plain):not(.closeup) .viewport:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 42% 63% at 0 8%,#0b1417cd,transparent),linear-gradient(#0b101142,transparent 28%,transparent 77%,#091213bd)}
+.atlas.village:not(.plain) .location:after{background:#fffaf0;box-shadow:0 2px 6px #000b}
+@media(max-aspect-ratio:9/10){
+ .atlas.village:not(.closeup) .viewport{height:min(100%,114vw);top:50%;transform:translateY(-50%)}
+ .atlas.village:not(.plain):not(.closeup) .viewport:after{background:linear-gradient(#171f20,transparent 23%,transparent 73%,#171f20)}
+}

@@ -1,3 +1,7 @@
+import {surveyGarden} from './roof'
+import {foothills} from './foothills'
+import {roadside,moorings} from './promenade'
+import {attachDepth,hardwareSun} from './hardwareSun'
 import {outlook} from './outlook'
 import React,{useEffect,useLayoutEffect,useState,useRef} from 'react'
 import * as T from 'three'
@@ -25,6 +29,9 @@ export function ray(e,cam,box=e.currentTarget.getBoundingClientRect()){
 export function ground(e,cam,y=0){
  return ray(e,cam).ray.intersectPlane(new T.Plane(new V(0,1,0),-y),new V())
 }
+function Arrow(){
+ return <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M2 14 14 2M4 2h10v10"/></svg>
+}
 export function Atlas({path,go,book,leave}){
  const {page,level}=path,v=page==='village',t=page==='tower',list=plans[level]
  const [fallback,fail]=useState(false),[active,mark]=useState(-1)
@@ -38,20 +45,41 @@ export function Atlas({path,go,book,leave}){
  useLayoutEffect(()=>{
  const el=canvas.current
  let surface
- try{surface=setup(el)}catch{fail(true);return}
+ try{surface=setup(el,false,v)}catch{fail(true);return}
  const {scene,cam,frame,renderer}=surface
  let drag,raf,angle=Number(history.state?.angle??(v?.4:t?.55:0)),start=performance.now(),progress=t&&!reduced()?0:1,sel=level,previous=new Map(),layers=[],root,positions=[],dead=false
  const labels=box.current.querySelectorAll('.location')
  const env={time:{value:0},cloud:{value:0},rain:{value:0}}
- if(v){const place=village(env);root=place.root;layers=place.sites}
+ if(v){
+   env.valley=true
+   env.surveyRoof=(floor,deck)=>surveyGarden(floor,deck,env.time)
+   env.canopyShadow=surface.sun.shadow
+   attachDepth(surface.sun.shadow)
+   const place=village(env)
+   root=place.root;layers=place.sites
+   renderer.toneMapping=T.NeutralToneMapping
+   renderer.toneMappingExposure=1.19
+ }
  else if(t){root=tower();layers=[...root.children]}
  else{root=levelArt(level,false,book);root.position.set(level===1||level===2?-21:-34,0,-23)}
  scene.add(root)
  const releaseFacade=t?facade(root,env):null
  const world=v?landscape(surface,root,env):null
+ if(v){
+   roadside(root)
+   foothills(scene,env)
+   moorings(scene)
+   hardwareSun(root,surface.sun)
+ }
  const street=v?outlook(surface,world,env):null
  let overviewAngle=angle
- const redraw=()=>paint()
+ // Several finishes can complete within a single frame. Their
+ // callbacks share the next redraw, including in reduced-motion mode.
+ const redraw=()=>{
+   if(!v){paint();return}
+   cancelAnimationFrame(raf)
+   raf=requestAnimationFrame(paint)
+ }
  window.addEventListener('vesper:finish-ready',redraw)
  let stopped=reduced(),mode=0,fromCloud=0,fromRain=0,changed=-1000,last=0,loop
  const preference=matchMedia('(prefers-reduced-motion: reduce)')
@@ -113,9 +141,9 @@ export function Atlas({path,go,book,leave}){
    street.draw(angle,W,H,dt)
    return
  }
- const span=v?Math.max(small?143:158,(small?126:86)*ratio):t?Math.max(small?119:145,(small?145:103)*ratio):Math.max(small?76:103,(small?55:64)*ratio)
+ const span=v?Math.max(small?139:146,(small?103:82)*ratio):t?Math.max(small?119:145,(small?145:103)*ratio):Math.max(small?76:103,(small?55:64)*ratio)
  const partial=level===1||level===2
- frame(span,angle,v?.53:t?.29:1.43,new V(0,t?2:0,0),!t&&!v&&!small?(partial?.06:.036):0,world?.prepare(angle,W,H,dt))
+ frame(span,angle,v?T.MathUtils.lerp(.628,.926,T.MathUtils.smoothstep(H/W,.62,1.14)):t?.29:1.43,new V(0,t?2:0,0),!t&&!v&&!small?(partial?.06:.036):0,world?.prepare(angle,W,H,dt))
  if(dt>0&&!drag?.orbit)return
  if(drag)drag.orbit=false
  if(v||!t){
@@ -200,7 +228,7 @@ export function Atlas({path,go,book,leave}){
  useLayoutEffect(()=>state.current?.select(level),[level])
  return <div ref={box} className={'atlas '+page+(station?' closeup keyed':'')+(fallback?' plain':'')}>
  <header><b className="logo">VESPER</b><span>Lighting Studio</span></header>
- {v&&!fallback&&<button className="walkVillage" onClick={()=>go({page:'walk',level:1,outside:1,weather,paused:+paused})}>Walk village <span aria-hidden="true">↗</span></button>}
+ {v&&!fallback&&<button className="walkVillage" onClick={()=>go({page:'walk',level:1,outside:1,weather,paused:+paused})}>Walk village <Arrow/></button>}
  <div className="viewport" role="img" aria-keyshortcuts={station?"ArrowLeft ArrowRight ArrowUp ArrowDown":v||t?"ArrowLeft ArrowRight":undefined} ref={canvas} aria-label={v?'Village model':t?'Obsidian floor model':'Floor plan'} tabIndex={v||t?0:-1} onKeyDown={e=>{
    if(station&&['ArrowUp','ArrowDown'].includes(e.key)){
      e.preventDefault();state.current?.pitch(e.key==='ArrowUp'?.09:-.09)
@@ -213,7 +241,7 @@ export function Atlas({path,go,book,leave}){
  <h1>{v?'Choose a building':t?'Obsidian':levels[level]}</h1>
  {!v&&<p>{t?'Choose a floor':'Choose an area'}</p>}
  {fallback&&<p>3D unavailable · Use the list</p>}</div>
- {v?<div className="villages">{names.map((n,i)=><div className="location" key={n}><button className={(active<0?i===0:active===i)?'lit':''} onClick={()=>open(i)}>{n}<span>↗</span></button></div>)}</div>
+ {v?<div className="villages">{names.map((n,i)=><div className="location" key={n}><button className={(active<0?i===0:active===i)?'lit':''} onClick={()=>open(i)}>{n}<Arrow/></button></div>)}</div>
  :t?<div className="levelList">{levels.map((n,i)=><button key={i} aria-pressed={i===level} className={i===level?'lit':i===active?'hovered':''} onClick={()=>pick(i)}>{n}</button>).reverse()}</div>
  :<div className="markers">{list.map((q,i)=><button className={'location'+(active===i?' lit':'')} key={i} aria-label={(i+1)+' · '+q.name} title={q.name} onClick={()=>enter(i)}>{i+1}<span>{q.name} ↗</span></button>)}</div>}
  {page==='plan'&&<div className="areaKey">{list.map((q,i)=><button key={i} onClick={()=>enter(i)}><small>{i+1}</small>{q.name}</button>)}</div>}

@@ -3,6 +3,13 @@ import {surfaceMaterial,rippleMap} from './waterSurface'
 import {portalScissor} from './portalScissor'
 import {apertureCull} from './spatialBatches'
 
+// Inside the survey the L-shaped inlet is the only exposed water.
+// Beyond the headlands it opens into the valley. Keep the two sets
+// separate to cull reflections of the local streets independently.
+export const inlet=[[-54,-3,-48,38],[-48,25,-16,38]]
+export const lakeExtension=[[-178,-23,-54,158],[-54,38,31,158]]
+export const distantMirror=8
+
 // Reflect both the view and its basis about y=height. A second flip in
 // view space keeps the camera right handed, including a rolled camera.
 // Replace row 3 by the water plane in clip space. The opposite far corner
@@ -48,8 +55,8 @@ export function reflections(scene,camera,renderer,env){
     layer.bounds.push(new T.Box3().setFromObject(m))
     scene.add(m)
   }
-  plane(lake,6,41,-51,17.5)
-  plane(lake,32,13,-32,31.5)
+  for(const [x,z,u,v] of env.valley?[...inlet,...lakeExtension]:inlet)
+    plane(lake,u-x,v-z,(x+u)/2,(z+v)/2)
   plane(pool,15.96,2.96,37,4)
 
   function capture(active,mask,gather){
@@ -70,6 +77,8 @@ export function reflections(scene,camera,renderer,env){
         const s=sheets[j],{matrix,target,level,bounds}=s
         if(s.mirror.type!==active.type)s.mirror=active.clone()
         if(!reflectedView(active,s.mirror,level))continue
+        const distant=s===lake&&(mask&distantMirror)
+        if(distant)s.mirror.layers.set(1)
         target.setSize(Math.max(1,Math.round(width*scale)),Math.max(1,Math.round(height*scale)))
         matrix.value.multiplyMatrices(s.mirror.projectionMatrix,s.mirror.matrixWorldInverse)
         active.getWorldDirection(s.view.value).negate()
@@ -85,10 +94,10 @@ export function reflections(scene,camera,renderer,env){
           if(!crop(target,vp,...bounds))continue
           const v=target.scissor
           v.set(v.x-12,v.y-12,v.z+24,v.w+24)
-          restore=clip(projection,target)
+          if(!distant)restore=clip(projection,target)
         }
         try{
-          gather?.(projection)
+          if(!distant)gather?.(projection)
           renderer.setRenderTarget(target)
           renderer.render(scene,s.mirror)
         }finally{restore?.()}

@@ -316,3 +316,28 @@ node tests/realism-cafe-layout.mjs
 node tests/realism-cafe.mjs evidence/realism/cafe/views 1 2 3 mobile
 node tests/realism-performance.mjs --cafe --profile --1080p --output=evidence/realism/cafe/native
 ```
+
+## Lakeside village map and Walk
+
+The map, its four street viewpoints and Walk share the surrounding terrain, planting and lake. The terrain is scenery beyond the surveyed streets. The six road extensions preserve the existing road alignments at the boundary. The playable area stays within the survey.
+
+Two original texture generators use seeded geometry and Sharp. They require no downloads. Run them from the repository root when changing the silhouettes or planting.
+
+```sh
+node design/obsidian/assets/woodland.mjs
+node design/obsidian/assets/underplanting.mjs
+node tests/realism-valley.mjs
+```
+
+The woodland atlas holds sixteen crowns. Red stores occluded brightness, green and blue encode the projected normal, and alpha stores coverage. The perennials atlas supplies the flower and grass silhouettes. Both textures store shader data and should be sampled in linear space. Keep the terrain grid, water planes and road exits aligned when changing the survey boundary. Each camera, including the cropped reflection, selects its own visible terrain and trees. The far lake can reflect the hillside and moorings alone when the near inlet is out of view.
+
+To check the map, run a production preview on port 4174 after building. Run the Walk comparisons against a Vite development server on port 5180 so the test can toggle visibility filters. Set `VESPER_CHROMIUM` to an installed Chromium executable when Chrome is unavailable. Use fresh output directories for each run.
+
+```sh
+node tests/realism-map.mjs evidence/map
+VESPER_URL=http://127.0.0.1:5180/ VESPER_TIME=1 node tests/realism-site-batches.mjs evidence/valley-day
+VESPER_URL=http://127.0.0.1:5180/ VESPER_TIME=2 node tests/realism-site-batches.mjs evidence/valley-sunset
+node tests/realism-lighting-pair.mjs evidence/valley-day evidence/valley-sunset
+```
+
+The paired checks compare every RGB channel with and without visibility filtering at the same camera and animation time. They also verify that geometry submissions decrease. Measure presented frames separately on each target adapter using `tests/realism-performance.mjs --integrated` with `VESPER_GPU` set to the adapter name.

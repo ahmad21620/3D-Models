@@ -1,3 +1,4 @@
+import {primeShadow} from './hardwareSun'
 import * as T from 'three'
 import {streetMaps,hardscape} from './streets'
 import {datum,districtToFloorGLSL,floorBounds} from './site'
@@ -7,7 +8,7 @@ import {lawn} from './lawn'
 import {rainStop,tilt} from './rainShelter'
 import {grow} from './sward'
 import {foliageLight,uniforms} from './foliage'
-import {reflections} from './water'
+import {reflections,inlet,lakeExtension,distantMirror} from './water'
 import {cropProjection} from './spatialBatches'
 import {siteGlass} from './siteGlass'
 
@@ -408,10 +409,11 @@ export function landscape(surface,root,env){
   // Only the two exposed shoreline strips and the pool need a dry-weather
   // reflection. In rain the streets also use the mirror across the district.
   const frustum=new T.Frustum(),vp=new T.Matrix4()
-  const bay=[[-54,-3,-48,38],[-48,25,-16,38]].map(([x,z,u,v])=>
+  const lakeBoxes=spans=>spans.map(([x,z,u,v])=>
     new T.Box3(new T.Vector3(x,-.745,z),new T.Vector3(u,-.735,v)))
+  const bay=lakeBoxes(inlet),outer=lakeBoxes(env.valley?lakeExtension:[])
   const pool=new T.Box3(new T.Vector3(29,.6,2.5),new T.Vector3(45,.61,5.5))
-  const sheets=new Map([...bay,pool].map(b=>[b,floorBounds(b)]))
+  const sheets=new Map([...bay,...outer,pool].map(b=>[b,floorBounds(b)]))
   // Even a visible patch of water needs its complete reflected scene.
   // Skip the pass only if the physical sheet itself is behind a slab.
   function visibleSheet(box,target){
@@ -442,7 +444,13 @@ export function landscape(surface,root,env){
   }
   function waterMask(camera,rain,target){
     let mask=rain>0?4:0
-    if(camera.position.y>-.74&&seesLake(camera,target))mask|=1
+    if(camera.position.y>-.74){
+      if(seesLake(camera,target))mask|=1
+      // The point where the reflected ray crosses the lake lies between
+      // the eye and the object in plan. For two points inside the survey
+      // rectangle this point cannot lie in the extended lake.
+      else if(outer.some(b=>visibleSheet(b,target)))mask|=1|distantMirror
+    }
     if(camera.position.y>.604&&seesPool(camera,target))mask|=2
     return mask
   }
@@ -501,13 +509,13 @@ export function landscape(surface,root,env){
       // Only Atlas animates the weather. Walk configures both scenes
       // from its selected solar preset at construction.
       if(!env.preset){
-        scene.fog.color.set(camera.isPerspectiveCamera?0xf2cab0:0xffdfac).lerp(new T.Color(0x899eac),c)
+        scene.fog.color.set(0xf2cab0).lerp(new T.Color(0x899eac),c)
         env.hazeColor.value.copy(scene.fog.color)
-        scene.fog.near=camera.isPerspectiveCamera?9-6*r:258-43*r
-        scene.fog.far=camera.isPerspectiveCamera?204-68*r:446-51*r
+        scene.fog.near=camera===cam?234-26*r:9-6*r
+        scene.fog.far=camera===cam?443-51*r:204-68*r
         sun.color.copy(warm).lerp(cool,c)
-        sun.intensity=3.04-2.19*c-.38*r
-        sky.intensity=1.34+.31*c-.45*r
+        sun.intensity=3.74-2.89*c-.38*r
+        sky.intensity=1.15+.5*c-.45*r
         env.sunTint.value.copy(sun.color)
         env.beamStrength.value=sun.intensity/3.25
       }
@@ -521,11 +529,13 @@ export function landscape(surface,root,env){
     lastCamera=camera
     return {ratio,beforeRender(gather){
       camera.updateMatrixWorld()
+      if(!env.preset&&env.canopyShadow&&renderer.shadowMap.needsUpdate)primeShadow(renderer,scene)
       // Perspective density is measured in drawing-buffer pixels. A complete
       // cell suffix can be skipped only when every affected card has shrunk
       // to zero. Static shadow maps are always built from full geometry.
       const focal=camera.isPerspectiveCamera&&!env.crowns?.[0]?.userData.forceFull?h*.5*camera.projectionMatrix.elements[5]:1e6
       uniforms(env).crownFocal.value=focal
+      uniforms(env).plantEye.value=camera.position
       for(const m of env.crowns||[]){
         const {full,count,size}=m.userData.crown
         const {center,radius}=m.boundingSphere

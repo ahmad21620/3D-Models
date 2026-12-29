@@ -167,6 +167,49 @@ function contact(deck){
  for(let j=0;j<position.count;j++)uv.setXY(j,position.getX(j)/64,position.getZ(j)/48)
  deck.material.map=map
 }
+// Aerial scale uses the Walk planting positions, olive material and
+// contact field. Group small shoots into larger sprays and leave the
+// individual grass blades and cushion piping to the close-up terrace.
+export function surveyGarden(floor,deck,clock){
+ contact(deck)
+ const canvas=deck.material.map.image,ctx=canvas.getContext('2d')
+ for(let j=0;j<40;j++)for(let i=0;i<54;i++){
+   const tone=147+Math.floor(18*Math.sin(i*21.37+j*17.82))
+   ctx.fillStyle='rgba('+tone+','+tone+','+(tone-8)+',.48)'
+   ctx.fillRect(i*1.2,j*1.2,1.171,1.171)
+ }
+ const group=new T.Group()
+ group.position.y=3.71
+ floor.add(group)
+ const k=kit(group,true),sprays=oliveSprays(clock)
+ for(const [i,[x,z,w,d]] of beds.entries()){
+   k.box('#aa9f90',x,.34,z,w,.68,d)
+   k.box('#4e4934',x,.69,z,w-.19,.041,d-.19)
+   k.box('#9a673d',x,.43,z-d*.5-.26,w-.21,.11,.52)
+   for(let j=0;j<22;j++){
+     const a=j*2.39
+     sprays.branch(x+(k.rnd()-.5)*(w-.25),.68,z+.34*Math.sin(a),a,.67,.67,.79)
+   }
+   const u=x+w*(i%2?.23:-.23)
+   k.cyl('#725638',u,1.39,z,.14,1.44,.14)
+   for(let j=0;j<39;j++){
+     const a=j*2.4+i,r=.26+k.rnd()*.48
+     sprays.branch(u+r*Math.sin(a),1.83+k.rnd()*.77,z+r*Math.cos(a),a,.58+k.rnd()*1.34,.71+k.rnd()*.53,1.09)
+   }
+ }
+ for(const [x,z] of lounges){
+   k.box('#765434',x,.24,z-1.42,3.47,.37,.904)
+   for(const s of [-1,1]){
+     k.box('#e2d7bf',x+s*.82,.51,z-1.42,1.61,.19,.83)
+     k.box('#365856',x+s*.82,.73,z-1.77,1.61,.45,.17)
+     k.box('#e2d7bf',x+s*1.88,.34,z+.12,.8,.58,1.62)
+   }
+   k.box('#83644a',x,.25,z+.15,1.48,.5,.81)
+ }
+ sprays.finish(group)
+ k.finish()
+}
+
 export function terrace(parent,archive,time){
  const g=new T.Group()
  g.name='Roof terrace'

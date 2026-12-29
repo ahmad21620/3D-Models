@@ -137,7 +137,7 @@ export async function loadWalk(browser,time,viewport=settings.viewport,configure
   // Do not wait on unrelated Vite connections. Load the Walk textures
   // and give their finish-ready events time to redraw the paused view.
   await page.evaluate(async()=>{await document.fonts.ready;
-    await Promise.all(['finishes/montorfano.webp','finishes/deck.jpg','finishes/architecture.jpg','finishes/reflections/streets.webp','stone.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
+    await Promise.all(['finishes/woodland.webp','finishes/perennials.webp','finishes/montorfano.webp','finishes/deck.jpg','finishes/architecture.jpg','finishes/reflections/streets.webp','stone.webp'].map(url=>{const img=new Image();img.src='/'+url;return img.decode()}))
     await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))})
   assert.deepEqual(errors,[])
   return {page,errors,loadMs:Math.round(performance.now()-before)}
