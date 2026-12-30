@@ -1,12 +1,41 @@
 import {plate,sequence} from './editions'
-import {powder,steel,veneer,linen} from './finishLibrary'
+import {powder,steel,veneer,linen,leaf} from './finishLibrary'
 
 const charcoal=powder('#2d3132'),alloy=steel('#8d8a82'),paper='#ddd6c6'
 const covers=['#9e563f','#696956','#c2ad8d','#475d66','#7f6a56','#363e40','#b5b3a5'].map(linen)
 
+// A small cutting in a glazed stoneware pot, with a pair of prints
+// resting on their own stands. Everything moves with the bookcase.
+function shelfTop(make,seed){
+ const b=make('b'),c=make('c'),side=seed%2?1:-1
+ const x=side*.413,y=1.997
+ const glaze=powder(seed%3?'#ac623f':'#9eac9d')
+ c(glaze,x,y+.086,0,.203,.172,.203)
+ c(glaze,x,y+.171,0,.222,.035,.222)
+ c(powder('#594437'),x,y+.19,0,.189,.005,.189)
+ // Half-length vector from each leaf's origin to its centre, matching
+ // the +Y blade mould. Keep every tip inside the 370 mm shelf depth.
+ for(let j=0;j<17;j++){
+   const a=j*2.4+seed,tilt=.25+.084*j
+   const h=.238-.005*j,w=h*.47,d=h*.127
+   const r=.5*h*Math.sin(tilt)
+   const ink=['#63834c','#8c9d55','#557843','#465e39'][j%4]
+   make('l')(leaf(ink),x+r*Math.sin(a),y+.187+.5*h*Math.cos(tilt),r*Math.cos(a),w,h,d,a,tilt)
+ }
+ for(let j=0;j<2;j++){
+   const u=-side*(.401-j*.316),w=.33-.108*j,h=.406-.126*j
+   const z=j?.081:.003
+   b(charcoal,u,y+h*.5,z,w,h,.027)
+   b(paper,u,y+h*.5,z+.014,w-.017,h-.017,.003)
+   make('a')(plate(sequence[(seed+2*j)%sequence.length]),u,y+h*.5+.008,z+.016,w-.063,h-.083,1)
+   b(charcoal,u,y+.008,z-.054,.055,.016,.105)
+ }
+}
+
 // Open carcass. Every upright book and horizontal folio rests on its shelf.
 // Restrict the thin cover details to square-edged stock shared by the batch.
 export function library(make,wood,seed){
+ shelfTop(make,seed)
  const b=make('b')
  b(charcoal,0,.033,0,1.367,.066,.288)
  b(veneer('#5e442f'),0,1.018,-.173,1.45,1.912,.024)
@@ -23,11 +52,7 @@ export function library(make,wood,seed){
      const n=seed+row*13+j*23
      const w=.026+.006*(n%7),h=.201+.015*(n%9),z=.096+.008*(n%6)
      const x=dir*(edge+w*.5)
-     b(covers[n%7],x,base+h/2,z-.104,w,h,.208)
-     if(j%3!==1){
-       b(paper,x,base+h*.71,z+.001,w*.71,.009,.002)
-       b(alloy,x,base+.029,z+.001,w*.91,.003,.002)
-     }
+     make('y')(covers[n%7],x,base+h/2,z-.104,w,h,.208)
      edge+=w+.003
    }
    b(charcoal,dir*(edge+.005),base+.086,.019,.009,.172,.182)

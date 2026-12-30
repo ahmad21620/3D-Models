@@ -1,3 +1,4 @@
+import {binding,curtain,opal} from './salon'
 import {forms} from './furnishings'
 import {printStock} from './editions'
 import {cup} from './cafeDetails'
@@ -64,6 +65,9 @@ export function kit(root,walk=false){
  // Bound projected triangle spans when the eye passes over an edge
  // of a wide floor panel. Keep one continuous set of metric UVs.
  if(kind==='v')geo.v??=primitive(kind,()=>new T.BoxGeometry(1,1,1,4,1,4))
+ if(kind==='y')geo.y??=primitive('y',binding)
+ if(kind==='x')geo.x??=primitive('x',curtain)
+ if(kind==='z')geo.z??=primitive('z',opal)
  if(forms[kind])geo[kind]??=primitive(kind,forms[kind])
  if(kind==='e')geo.e??=primitive(kind,cup)
  if(kind==='j')geo.j??=primitive(kind,splitLeaf)
@@ -93,7 +97,8 @@ export function kit(root,walk=false){
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
    key[0]==='g'||isVessel(kind)?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
- if(kind==='i'||kind==='o'){
+ if(kind==='Z'||kind==='i'||kind==='y')mat.userData.textile=kind
+ if(kind==='i'||kind==='o'||kind==='x'){
    mat.vertexColors=true
    mat.side=T.DoubleSide
  }
@@ -102,6 +107,9 @@ export function kit(root,walk=false){
  if(kind==='l'||kind==='j')mat.side=T.DoubleSide
  if(key==='s!')geo.s=primitive('s!',()=>new T.SphereGeometry(.5,walk?28:40,walk?16:22))
  const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
+ if(kind==='z')mesh.userData.opal=true
+ if(kind==='x')mat.defines={...mat.defines,WINDOW_LINEN:1}
+ if(kind==='Z'||kind==='A')mat.vertexColors=true
  if(kind==='E'||kind==='N')mat.defines={...mat.defines,WRAPPED_SEAT:1}
  if(kind==='a'){
    mat.map=printStock()||null

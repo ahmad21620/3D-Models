@@ -215,8 +215,7 @@ export function designPiece(o,make,lod,dye){
      const count=10+(seed+row+side)%5
      for(let i=0;i<count;i++){
        const h=.208+.031*((row*3+i*7+seed+side)%4),z=.045+.024*Math.sin(i)
-       b(covers[(seed+i*3+row*2+side)%7],x+i*.04,y+h*.5,z,.037,h,.271)
-       b(paper,x+i*.04,y+h*.8,z+.136,.025,.006,.003)
+       make('y')(covers[(seed+i*3+row*2+side)%7],x+i*.04,y+h*.5,z,.037,h,.271)
      }
      volumes(make,x+.688,y,.027,row*2+side+seed,4,.8)
    }

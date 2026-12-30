@@ -1,5 +1,6 @@
+import {pendant} from './salon'
 import {additions,designPiece,drape,objectsOnTop,roundSetting} from './furnishings'
-import {numberFor} from './editions'
+import {numberFor,plate} from './editions'
 import {service} from './cafeDetails'
 import {library,credenza,copier,galleryPanel} from './furnitureDetails'
 import {vehicle} from './vehicle'
@@ -142,12 +143,11 @@ export function object(k,o,lod=0,clearTop=false){
    b(linen(drafting?'#6a726c':'#8c5141'),-.53,h+.003,.12,.246,.006,.32,.08)
    b(white,-.526,h+.011,.12,.232,.01,.308,.08)
    b('#f0ebdd',-.526,h+.0165,.12,.235,.001,.301,.062)
-   if(drafting){
-     for(const x of [-.61,-.548,-.448])b('#647787',x,h+.0174,.102,.002,.0008,.179)
-     for(const z of [.013,.098,.19])b('#647787',-.529,h+.0174,z,.162,.0008,.002)
-     b(gold,-.531,h+.018,.228,.151,.002,.012,.064)
-   }else{
-     for(let row=0;row<5;row++)b('#aca79a',-.536,h+.0174,.045+row*.023,.163-.014*(row%3),.0008,.002,.06)
+   // The drawing lies flat inside the paper margin and shares
+   // the print atlas already used by the studio's wall display.
+   make('a')(plate(drafting?13:numberFor(id)%2?12:15),-.526,h+.0173,.119,.212,.275,1,.062,-PI/2)
+   if(drafting)b(gold,-.531,h+.018,.228,.151,.002,.012,.064)
+   else{
      b(ink,-.529,h+.021,.211,.152,.008,.009,-.114)
      b(gold,-.472,h+.025,.218,.024,.003,.009,-.114)
    }
@@ -362,6 +362,7 @@ export function fixture(k,l,garage=false){
  trim(.153,3.18,.065)
  c(x,Y+.221,z,.049,.048,ink)
  trim(.099,Y+.186,.09)
+ if(p===0)return pendant(k,l,C)
  if(p===2){
    shade(.44,Y+.027,.317,ink)
    c(x,Y+.182,z,.265,.022,gold)
@@ -372,11 +373,9 @@ export function fixture(k,l,garage=false){
    c(x,Y+.113,z,.175,.038,gold)
    c(x,Y+.155,z,.115,.014,ink)
    trim(.17,Y+.124,.092)
-   lens(p?.8:.6,p?.285:.24)
-   if(p){
-     shade(.586,Y+.111,.072,ink)
-     trim(.586,Y+.078,.087)
-   }
+   lens(.8,.285)
+   shade(.586,Y+.111,.072,ink)
+   trim(.586,Y+.078,.087)
  }
  }else if(p===3){c(x-.27,finishedY+.0325,z,.36,.065,ink);c(x-.27,(Y+finishedY)/2,z,.03,Y-finishedY,ink);b(gold,x-.135,Y,z,.28,.034,.033);c(x-.27,finishedY+.072,z,.295,.018,gold)
  c(x-.27,Y,z,.071,.074,ink)

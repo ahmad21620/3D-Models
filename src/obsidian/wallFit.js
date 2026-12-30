@@ -1,4 +1,5 @@
-import {prepareEditions,collection} from './editions'
+import {dressWindow,sconces} from './salon'
+import {prepareEditions,collection,materialStudy} from './editions'
 import {cafeGallery} from './cafeDetails'
 import * as T from 'three'
 import {concrete,linen,powder,steel,veneer} from './finishLibrary'
@@ -59,7 +60,9 @@ export function preparePrints(){
 // Frames are fastened to a real backing. The library doubles as the
 // forum's rear wall, so this face lies on its corridor side.
 export function wallFit(k,root,q,rear,lights){
+ dressWindow(k,q)
  collection(k,q,rear,lights)
+ materialStudy(k,q)
  if(q.open)return
  if(q.key==='1-0')return cafeGallery(k,root,prints.get('lake'))
  if(!q.i)basement(k,q,rear)
@@ -85,6 +88,7 @@ export function wallFit(k,root,q,rear,lights){
  b(edge,0,2.981,.096,span-.08,.018,.061)
  b('!#ffe8c7',0,2.969,.096,span-.18,.008,.021)
  b(trim,0,2.971,.132,span,.032,.011)
+ if(lounge)root.userData.sconces=sconces(k,mid,backing)
  const n=reverse?3:1
  root.userData.pictureRail=new T.Vector4(mid,backing,sign,(n-1)*.5)
  for(let j=0;j<n;j++){

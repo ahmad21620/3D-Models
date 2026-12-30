@@ -58,9 +58,24 @@ async function scans(){
  }))
  return bank
 }
+// The binding and decorative yarn are mutually exclusive. Share their
+// existing fragment sampler, leaving the WebGL 2 texture budget unchanged.
+const cloth={value:null}
+async function loadCloth(){
+ const image=new Image()
+ image.src='/finishes/loom.webp'
+ await image.decode()
+ if(image.naturalWidth!==2048||image.naturalHeight!==1024)return
+ const atlas=new T.Texture(image)
+ atlas.colorSpace=T.SRGBColorSpace
+ atlas.flipY=false
+ atlas.anisotropy=4
+ atlas.needsUpdate=true
+ cloth.value=atlas
+}
 export function prepareSurfaces(){
  if(!pending)pending=Promise.all([decode('albedo'),decode('normal-roughness'),
-   scans().catch(()=>null)]).then(([rgb,nr,arch])=>{
+   scans().catch(()=>null),loadCloth().catch(()=>null)]).then(([rgb,nr,arch])=>{
    if(arch){relief.value.dispose();relief.value=architectural(arch)}
    base.value.dispose();detail.value.dispose()
    base.value=layer(rgb,true);detail.value=layer(nr,false)
@@ -83,7 +98,7 @@ function retain(material){
    // During a level change the next room is built in this very task.
    // Defer retirement so that it reuses the full-resolution GPU allocation.
    if(!--refs)queueMicrotask(()=>{
-     if(!refs){base.value.dispose();detail.value.dispose();relief.value.dispose();stitch.value.dispose()}
+     if(!refs){base.value.dispose();detail.value.dispose();relief.value.dispose();stitch.value.dispose();cloth.value?.dispose()}
    })
  }
  material.addEventListener('dispose',release)
@@ -417,23 +432,17 @@ const roomColor=`
      vec2 rim=rugHalf-abs(p);
      float inset=min(rim.x,rim.y);
      if(woven>.5&&min(rugHalf.x,rugHalf.y)>.9){
-       // Woven border, broken diamonds and crosswise weft. Filter in
-       // metres to keep the fine bands still during a walk across them.
-       float aa=clamp(max(scale.x,scale.y),.002,.058);
-       float wear=clamp(.65+1.6*(grain.r-.63),.19,.96);
-       float edge=1.-smoothstep(.049-aa,.049+aa,abs(inset-.157));
-       float line=1.-smoothstep(.009-aa,.009+aa,abs(inset-.263));
-       vec2 tile=p*vec2(1.32,1.91);
-       vec2 d=abs(fract(tile)-.5);
-       float diamond=abs(d.x+d.y-.5);
-       float stitchWidth=.029+aa*1.6;
-       float motif=1.-smoothstep(.0,stitchWidth,diamond);
-       motif*=smoothstep(.29,.32,inset)*(.029/stitchWidth);
-       vec3 strand=woven<1.5?vec3(.39,.42,.36):vec3(.53,.32,.22);
-       diffuseColor.rgb*=mix(vec3(1.),strand,wear*(edge+line+motif*.59));
-       diffuseColor.rgb*=1.+.09*(fract(p.y*11.7)-.5)*crisp;
-     }
-     if(inset<.021){
+       // The loom tile starts at the outer binding and ends at the
+       // central rosette. Use the unfurled gradients across both folds.
+       vec2 side=vec2(759.,503.)/vec2(2048.,1024.);
+       vec2 origin=vec2(mod(woven-1.,2.)*.375,floor((woven-1.)*.5)*.5);
+       vec2 q=origin+vec2(8.,8.)/vec2(2048.,1024.)+side*rim/rugHalf;
+       vec2 local=side*p/rugHalf;
+       vec3 fibre=textureGrad(stitch,q,dFdx(local),dFdy(local)).rgb;
+       float edge=.71+.29*smoothstep(.002,.021,inset);
+       float fleece=1.+.21*(grain.r-.63)+.11*(fract(p.y*11.7)-.5)*crisp;
+       diffuseColor.rgb=mix(diffuseColor.rgb,fibre*grain*1.53, woven<3.5?.81:.47)*fleece*edge;
+     }else if(inset<.021){
        vec2 edgeUV=vec2(rim.x<rim.y?p.y:p.x,inset)/.021;
        vec3 thread=texture2D(stitch,edgeUV).rgb;
        float amount=1.-smoothstep(.017,.021,inset);
@@ -444,11 +453,41 @@ const roomColor=`
  }
 `
 
+export function rugFor(q){
+ if(q.type==='lounge'){
+   if(q.open)return 3
+   return (q.i+Number(q.key.split('-')[1]))%2?1:2
+ }
+ if(q.type==='foyer')return 3
+ if(q.type==='meeting'||q.type==='gallery')return 4
+ return 0
+}
+
 const applied=new WeakSet()
 export function texture(root){
  root.traverse(o=>{
    const m=o.material
    if(!m||applied.has(m))return
+   if(m.isMeshBasicMaterial&&o.userData.opal){
+     applied.add(m)
+     m.customProgramCacheKey=()=> 'pressed-opal'
+     m.onBeforeCompile=s=>{
+       s.vertexShader='varying vec2 rib;\n'+s.vertexShader.replace('#include <project_vertex>',`
+         #include <project_vertex>
+         rib=vec2(uv.x*56.,position.y);
+       `)
+       s.fragmentShader='varying vec2 rib;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+         #include <color_fragment>
+         float lower=1.-smoothstep(-.47,.31,rib.y);
+         float ripple=cos(6.2831853*rib.x);
+         float visible=1.-smoothstep(.15,.55,fwidth(rib.x));
+         float flute=1.+visible*(.074*ripple-.029*cos(12.56637*rib.x));
+         float rim=smoothstep(.04,.165,abs(rib.y-.045));
+         diffuseColor.rgb*=flute*(.78+.22*rim)*(.55+lower*.82);
+       `)
+     }
+     return
+   }
    if(m.isMeshBasicMaterial&&o.geometry?.type==='SphereGeometry'){
      applied.add(m)
      m.customProgramCacheKey=()=> 'opal-diffuser'
@@ -484,20 +523,21 @@ export function texture(root){
    const carGlass=m.userData.windscreen
    const zone=root.userData.finishRoom
    const fitted=zone&&!blades&&!scan&&!bistro&&!casework
+   const textile=m.userData.textile
+   const rug=fitted&&!o.userData.interiorContents?rugFor(zone):0
    const editions=!!(m.map&&o.geometry.attributes.editionCell)
    const fixed=m.userData.finishID
    const staticKind=fixed===0||fixed===6?fixed:null
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v8-'+(editions?'print-':'')+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v9-'+(textile||'')+(editions?'print-':'')+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
-     s.uniforms.stitch=stitch
+     s.uniforms.stitch=(textile||rug)&&cloth.value?cloth:stitch
      s.uniforms.relief=relief
      s.uniforms.finishBase=base
      s.uniforms.finishDetail=detail
      s.uniforms.plainFinish={value:m.userData.finishID??0}
      if(fitted){
        const oak=zone.type==='office'&&!/Directors|Quiet/.test(zone.name)||zone.type==='gallery'||zone.type==='cafe'
-       const social=['gallery','foyer','lounge'].includes(zone.type)
-       s.uniforms.woven={value:social?(zone.i%2?1:2):0}
+       s.uniforms.woven={value:cloth.value?rug:0}
        s.uniforms.woodLayer={value:oak?3:4}
        s.uniforms.stoneLayer={value:zone.i>0&&zone.type!=='service'?5:2}
      }
@@ -526,6 +566,32 @@ export function texture(root){
          finishUV.xy=p.xz*.25;
        `):project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
+     if(textile==='y'&&cloth.value){
+       // Use the pre-culling ID so a book keeps its title as the camera
+       // moves. The two sides of the binding share its base cover colour.
+       s.vertexShader='varying vec3 jacket;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+         #include <uv_vertex>
+         #ifdef KEEP_GRAIN
+           float book=floor(finishIndex/16.);
+         #else
+           float book=float(gl_InstanceID);
+         #endif
+         float cell=mod(book*7.,32.);
+         vec2 corner=vec2(1536.+32.*mod(cell,16.),640.+192.*floor(cell/16.));
+         jacket.xy=(corner+vec2(1.5,2.)+vec2(29.,188.)*vec2(uv.x,1.-uv.y))/vec2(2048.,1024.);
+         jacket.z=normal.z>.8?1.:normal.y>.8?-1.:0.;
+       `)
+     }else if(textile&&cloth.value){
+       // Use the physical UV of the sewn pattern. Choose the companion
+       // fabric by the original item tint so moving a cushion cannot
+       // change its pattern. The loose pillow's seam runs around Y=0.
+       s.vertexShader='varying vec2 loomUV;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+         #include <uv_vertex>
+         vec2 clothUV=${textile==='i'?'uv':'position.xz+vec2(.5)'};
+         float row=${textile==='i'?'1.':'step(instanceColor.r,instanceColor.b+.26)'};
+         loomUV=vec2(.753,.006+.3125*row)+vec2(.244,.3005)*clothUV;
+       `)
+     }
      if(editions)s.vertexShader='attribute float editionCell;\n'+s.vertexShader.replace('#include <uv_vertex>',`
        #include <uv_vertex>
        vec2 tile=vec2(mod(editionCell,4.),3.-floor(editionCell*.25));
@@ -544,6 +610,20 @@ export function texture(root){
          finishRough=.146;
        `:''))
        .replace('#include <opaque_fragment>',sheen)
+     if(textile==='y'&&cloth.value){
+       s.fragmentShader='varying vec3 jacket;\n'+s.fragmentShader.replace('#include <alphamap_fragment>',`
+          #include <alphamap_fragment>
+          vec3 imprint=texture2D(stitch,jacket.xy).rgb;
+          if(jacket.z>.5)diffuseColor.rgb+=imprint*.81;
+          if(jacket.z<-.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.69,.58,.41),.87);
+       `)
+     }else if(textile&&cloth.value){
+       s.fragmentShader='varying vec2 loomUV;\n'+s.fragmentShader.replace('#include <alphamap_fragment>',`
+          #include <alphamap_fragment>
+          vec3 weave=texture2D(stitch,loomUV).rgb;
+          diffuseColor.rgb=mix(diffuseColor.rgb,weave*(.57+.73*diffuseColor.rgb),${textile==='i'?'.65':'.79'});
+       `)
+     }
    }
  })
 }

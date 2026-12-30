@@ -128,23 +128,39 @@ function deck(wood){
 export const cradle=()=>mergeGeometries([deck(true),wrap(true)])
 export const lining=()=>mergeGeometries([deck(false),wrap(false)])
 
+// The two returns of a seam occlude the thread between them. Bake
+// this narrow shadow into the shared mesh, including the underside.
+function welt(rows,tones){
+ const g=surface(rows,true),color=[]
+ for(const row of rows)for(let i=0;i<row.length;i++){
+   const t=tones[i]
+   color.push(t,t,t)
+ }
+ for(const i of [0,tones.length-1])color.push(tones[i],tones[i],tones[i])
+ g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+ return g
+}
+
 // A sewn knife-edge cushion. The edge has two close ridges around a
 // pinched seam and the face swells inwards from the four soft corners.
 // Normalized dimensions; local Y is the short axis through the filling.
 export function pillow(){
  const rows=[]
- for(let j=0;j<20;j++){
-   const a=Math.PI*j/10
-   const x=signed(Math.sin(a),.58),z=-signed(Math.cos(a),.61)
-   const crease=Math.sin(5*a+.7)*Math.sin(3*a)*.047
+ for(let j=0;j<32;j++){
+   const a=Math.PI*j/16
+   const x=signed(Math.sin(a),.46),z=-signed(Math.cos(a),.48)
+   const corner=(x*z)**4
+   const crease=.041*Math.sin(7*a+.7)*Math.sin(4*a)+.026*Math.cos(13*a)
    const section=[[.36,-.48],[.73,-.37],[.94,-.157],[1,-.027],[.986,0],
      [1,.029],[.954,.16],[.774,.365],[.48,.473],[.22,.5]]
    rows.push(section.map(([r,y],i)=>{
-     const fold=i>0&&i<section.length-1?crease*r:0
-     return [x*r*.5,y+fold+.117*(x*r)**2,z*r*.5]
+     const tuck=i>0&&i<section.length-1?crease*r:0
+     const pinch=1-(.072-.078*corner)*r*r
+     const tip=.078*(x*r)**2+.028*x*z*r
+     return [x*r*.5*pinch,y*(1-.18*corner*r)+tuck+tip,z*r*.5*pinch]
    }))
  }
- return surface(rows,true)
+ return welt(rows,[.72,.76,.68,.94,.33,1.06,.81,.94,1,1])
 }
 
 // Squarer than the loose pillow. A recessed boxing seam follows all four
@@ -153,9 +169,12 @@ export function cushion(){
  const rows=[]
  for(let j=0;j<20;j++){
    const a=j*Math.PI/10,x=signed(Math.sin(a),.34),z=-signed(Math.cos(a),.34)
-   rows.push([[.79,-.49],[.944,-.434],[.99,-.268],[1,.145],[.991,.18],
-     [1,.216],[.981,.342],[.928,.448],[.77,.5],[.36,.452]]
-     .map(([r,y])=>[.5*x*r,y,.5*z*r]))
+   rows.push([[.79,-.49],[.944,-.434],[.99,-.268],[1,.124],[.98,.169],
+     [1,.209],[.981,.342],[.928,.448],[.77,.5],[.36,.452]]
+     .map(([r,y])=>{
+       const pull=.021*Math.sin(a*7)*Math.cos(2*a+.5)
+       return [.5*x*r,y+pull*r**6,.5*z*r]
+     }))
  }
- return surface(rows,true)
+ return welt(rows,[.51,.64,.76,.98,.44,1,.91,.98,1,.96])
 }

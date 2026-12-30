@@ -125,3 +125,43 @@ export function pinUp(k,origin,mid,field,end,sign,seed){
    k.box(brass,x+.005,1.458+.257*j,z,.008,.023,.022)
  }
 }
+
+// An interior finish study, on the return opposite the framed piece.
+// The front of the portal lining is 94 mm from the partition centre.
+export function materialStudy(k,q){
+ if(!q.i||q.open||q.type!=='office'||q.w<6.8)return
+ const seed=q.i*17+Number(q.key.split('-')[1])*7
+ const side=seed%2?1:-1
+ const x=side*(q.w*.25+.5),z=q.d*.5-.094
+ const width=Math.min(2.42,q.w*.5-1.74)
+ const b=(c,u,y,d,w,h,t)=>k.box(c,x-u,y,z-d,w,h,t)
+ const sheet=(id,u,y,w,h,t)=>k.put('a',plate(id),x-u,y,z-t,w,h,1,Math.PI)
+ const brassPin=steel('#c6aa75')
+ b(ebony,0,1.691,.013,width,1.064,.026)
+ b(oak,0,1.691,.028,width-.026,1.044,.009)
+ b(linen(seed%3===0?'#687474':'#aa967c'),0,1.691,.036,width-.058,1.012,.011)
+ // Pinned site study, then loose elevations under two stationery clips.
+ const start=-width*.5+.108
+ b('#e5dfce',start+.336,1.82,.044,.694,.511,.005)
+ sheet(12,start+.336,1.815,.655,.46,.047)
+ b('#e8e4da',start+.474,1.423,.05,.488,.313,.006)
+ sheet(13,start+.474,1.422,.439,.276,.054)
+ for(const u of [start+.085,start+.585])b(brassPin,u,2.074,.052,.045,.024,.013)
+ b(ebony,start+.48,1.573,.057,.063,.029,.012)
+ const linenSamples=['#6c8380','#b05c39','#ddc9ae','#b29175','#51636c']
+ const swatches=[oak,veneer('#7a4935'),brass,ebony,...linenSamples.map(linen)]
+ const span=width-.977,n=Math.floor(span/.21),step=span/n
+ for(let j=0;j<n;j++){
+   const u=width*.5-.091-step*(j+.5)
+   for(let i=0;i<2;i++){
+     const y=1.542+i*.379
+     const c=swatches[(seed+3*j+5*i)%swatches.length]
+     b('#e1d9cc',u,y,.047,step-.021,.341,.011)
+     b(c,u,y+.018,.062,step-.038,.269,.024)
+     b(ebony,u-.018,y-.142,.054,.068,.007,.004)
+     b(brassPin,u,y+.151,.076,.031,.023,.009)
+   }
+ }
+ b(ebony,0,1.181,.072,width+.026,.021,.149)
+ for(let j=0;j<3;j++)b([ebony,brass,oak][j],.262+j*.168,1.199,.109,.131,.015,.013)
+}

@@ -61,7 +61,7 @@ const frag=`
  ${fittedShader}
  uniform sampler2D transferAtlas,lampBounce,desktopShade;
  uniform vec4 pictureRail,shades[2];
- uniform float exhibition;
+ uniform float exhibition,sconces;
  uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
  uniform vec2 bay;
  uniform vec4 cut;
@@ -175,7 +175,8 @@ const interior=`
    #endif
    ao=mix(ao,1.,outsideWall);
    #ifdef MOVEABLE
-     if(kind==1.&&abs(localPos.y-.799)<.009&&geomN.y>.64){
+     if(kind==1.&&geomN.y>.64&&
+       (abs(localPos.y-.799)<.009||abs(localPos.y-.439)<.004||abs(localPos.y-.5645)<.004)){
        ao*=1.-texture2D(desktopShade,roomUV.xz).r;
      }
    #endif
@@ -318,6 +319,13 @@ const lighting=`
    float d=(localPos.z-pictureRail.y)*pictureRail.z;
    if(d>0.&&d<.61){
      float x=localPos.x-pictureRail.x;
+     if(sconces>0.){
+       float edge=abs(x)-sconces;
+       float height=max(abs(localPos.y-1.77)-.244,0.);
+       float width=.174+.45*height;
+       float pool=1./(1.+6.2*height*height+edge*edge/(width*width));
+       irr+=vec3(1.7,1.01,.44)*pool*ao*max(N.z,0.)*(1.-smoothstep(.07,.46,d));
+     }
      float y=2.58-localPos.y;
      x-=2.19*clamp(floor(x/2.19+.5),-pictureRail.w,pictureRail.w);
      float reach=max(0.,abs(x)-.27)/(.44+.61*max(0.,y));
@@ -460,6 +468,11 @@ const lighting=`
  F=mix(F,f0Room,alpha*(1.-finishMetal));
  vec3 outgoingLight=diffuseColor.rgb*irr*(1.-finishMetal)*(1.-mirrorWeight*F)
     +spec*F*mirrorWeight*ao;
+ #ifdef WINDOW_LINEN
+   // Diffuse transmission on the window side, without a transparent
+   // pass or alpha sorting through the facade.
+   outgoingLight+=diffuseColor.rgb*(.18*skyRadiance+.07*beamRadiance*max(0.,-dot(localSun,N)));
+ #endif
  if(activeBeam>.5){
    outgoingLight+=beamRadiance*windowAir(localPos,depth);
    if(kind==9.)outgoingLight+=diffuseColor.rgb*beamRadiance*(.09*max(0.,-dot(localSun,N)))*coeff.r;
@@ -530,6 +543,7 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  const u=uniforms(q,time,walking,lights,weather,previous?.u)
  states.set(root,{u,time,lights,weather})
  if(previous)return
+ u.sconces={value:root.userData.sconces||0}
  u.pictureRail={value:root.userData.pictureRail||new T.Vector4(0,0,0,0)}
  const field=volume||roomVolume(q)
  if(!volume)field.update(root)

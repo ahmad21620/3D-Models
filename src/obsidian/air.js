@@ -167,7 +167,7 @@ export function diffuserGlow(floor){
    const point=new T.Vector3(),matrix=new T.Matrix4(),tint=new T.Color()
    group.updateMatrixWorld(true)
    group.traverse(o=>{
-     if(!o.isInstancedMesh||o.geometry.type!=='SphereGeometry'||!o.material.isMeshBasicMaterial||!o.instanceColor)return
+     if(!o.isInstancedMesh||(!o.userData.opal&&o.geometry.type!=='SphereGeometry')||!o.material.isMeshBasicMaterial||!o.instanceColor)return
      for(let i=0;i<o.count;i++){
        o.getMatrixAt(i,matrix)
        point.setFromMatrixPosition(matrix).applyMatrix4(o.matrixWorld)

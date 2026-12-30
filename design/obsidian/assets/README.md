@@ -366,3 +366,17 @@ VESPER_URL=http://127.0.0.1:5180/ VESPER_TIME=3 WIDTH=1366 HEIGHT=768 node tests
 ```
 
 Each JSON file records the camera, light, buffer, adapter and total submitted triangles and draw calls. Compare two matching runs with `.agents/skills/photoreal-browser-world/scripts/compare-views.mjs`. Verify displayed frame rates on physical integrated hardware using `npm run benchmark:walk` with `VESPER_GPU` set to the adapter name.
+
+### Woven finishes and book bindings
+
+The 2048 × 1024 sRGB sheet in `public/finishes/loom.webp` is original procedural artwork. The script uses a fixed random seed, Resvg, Sharp and the system DejaVu Sans font for the foil lettering. It requires no network requests. Regenerate from the repository root with the project dependencies installed.
+
+```sh
+node design/obsidian/assets/loom.mjs
+node tests/realism-salon.mjs
+node tests/realism-collections.mjs
+```
+
+The left 1536 columns hold four 768 × 512 rug quarters. Each runs from its outside corner toward the centre. The shader uses continuous derivatives across the two mirror axes. The remaining 512 columns hold two 320-pixel-high fabric swatches above two rows of sixteen book spines. The source image has its origin at the top left. The upright bindings preserve their source index through visibility filtering. The sheet shares the existing stitch sampler. If decoding fails, the room keeps the base pile, fabric and book colours.
+
+The salon checks exercise the installed rooms, curtain clearances, book supports, plate and leaf bounds, lamp states and contact shadows after a table moves. The fixed camera route above checks the assembled scene. The reflections are still based on the earlier captures. Test frame timing on a physical integrated GPU before treating the geometry and submission counts as a playback result.
