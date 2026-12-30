@@ -99,13 +99,25 @@ export function roomVolume(q){
      }
    }
  }
+ // Shade positions come from the same absolute transforms as the
+ // visible fittings. Preserve the uniform objects across drag and undo.
+ const shades=[new T.Vector4(),new T.Vector4()]
  function update(...roots){
+   let count=0
+   for(const lamp of shades)lamp.set(0,0,0,0)
    data.fill(0);desk.reset()
    for(const root of roots)for(const mesh of root.children){
+     if(mesh.userData.diffusers){
+       for(let i=0;i<mesh.count&&count<shades.length;i++){
+         mesh.getMatrixAt(i,matrix)
+         const a=matrix.elements
+         shades[count++].set(a[12],a[13]+.5*a[5],a[14],(a[5]/.298)**2)
+       }
+     }
      if(!mesh.isInstancedMesh||(!mesh.material.isMeshStandardMaterial&&!mesh.material.transparent)||mesh.material.side===T.DoubleSide)continue
      for(let i=0;i<mesh.count;i++)stamp(mesh,i)
    }
    field.needsUpdate=true;desk.mask.needsUpdate=true
  }
- return {field,scale,origin,update,desktop:desk.mask,dispose(){field.dispose();desk.mask.dispose()}}
+ return {field,scale,origin,update,shades,desktop:desk.mask,dispose(){field.dispose();desk.mask.dispose()}}
 }

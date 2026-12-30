@@ -176,7 +176,7 @@ const project=`
  float flip=sign(dot(cross(U,V),transformedNormal))*(along?-1.:1.);
  vec2 repeatScale=surfaceID==0.?vec2(.3125):density[clamp(int(surfaceID)-1,0,${depth-1})];
  vec2 uvSurface=(along?plane.yx:plane)*repeatScale+phase*vec2(1.21,.84);
- if(surfaceID==6.)uvSurface=plane*repeatScale;
+ if(surfaceID==6.||surfaceID==2.)uvSurface=plane*repeatScale;
  if(surfaceID==9.)uvSurface=uv;
  finishUV=vec4(uvSurface,flip,top?1.:0.);
  rugHalf=dims.xz*.5;
@@ -416,6 +416,23 @@ const roomColor=`
      diffuseColor.rgb*=1.+.038*(turn-.5)+.072*(streak-.5)*crisp;
      vec2 rim=rugHalf-abs(p);
      float inset=min(rim.x,rim.y);
+     if(woven>.5&&min(rugHalf.x,rugHalf.y)>.9){
+       // Woven border, broken diamonds and crosswise weft. Filter in
+       // metres to keep the fine bands still during a walk across them.
+       float aa=clamp(max(scale.x,scale.y),.002,.058);
+       float wear=clamp(.65+1.6*(grain.r-.63),.19,.96);
+       float edge=1.-smoothstep(.049-aa,.049+aa,abs(inset-.157));
+       float line=1.-smoothstep(.009-aa,.009+aa,abs(inset-.263));
+       vec2 tile=p*vec2(1.32,1.91);
+       vec2 d=abs(fract(tile)-.5);
+       float diamond=abs(d.x+d.y-.5);
+       float stitchWidth=.029+aa*1.6;
+       float motif=1.-smoothstep(.0,stitchWidth,diamond);
+       motif*=smoothstep(.29,.32,inset)*(.029/stitchWidth);
+       vec3 strand=woven<1.5?vec3(.39,.42,.36):vec3(.53,.32,.22);
+       diffuseColor.rgb*=mix(vec3(1.),strand,wear*(edge+line+motif*.59));
+       diffuseColor.rgb*=1.+.09*(fract(p.y*11.7)-.5)*crisp;
+     }
      if(inset<.021){
        vec2 edgeUV=vec2(rim.x<rim.y?p.y:p.x,inset)/.021;
        vec3 thread=texture2D(stitch,edgeUV).rgb;
@@ -467,9 +484,10 @@ export function texture(root){
    const carGlass=m.userData.windscreen
    const zone=root.userData.finishRoom
    const fitted=zone&&!blades&&!scan&&!bistro&&!casework
+   const editions=!!(m.map&&o.geometry.attributes.editionCell)
    const fixed=m.userData.finishID
    const staticKind=fixed===0||fixed===6?fixed:null
-   m.customProgramCacheKey=()=> 'obsidian-surfaces-v8-'+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
+   m.customProgramCacheKey=()=> 'obsidian-surfaces-v8-'+(editions?'print-':'')+(carGlass?'glass-':'')+(fitted?'suite-':'')+(bistro||scan||(casework?'casework':''))+'-'+(staticKind??'multi')+'-'+(blades?'blade':m.userData.finishID!=null?'slot':'batch')
    m.onBeforeCompile=s=>{
      s.uniforms.stitch=stitch
      s.uniforms.relief=relief
@@ -478,6 +496,8 @@ export function texture(root){
      s.uniforms.plainFinish={value:m.userData.finishID??0}
      if(fitted){
        const oak=zone.type==='office'&&!/Directors|Quiet/.test(zone.name)||zone.type==='gallery'||zone.type==='cafe'
+       const social=['gallery','foyer','lounge'].includes(zone.type)
+       s.uniforms.woven={value:social?(zone.i%2?1:2):0}
        s.uniforms.woodLayer={value:oak?3:4}
        s.uniforms.stoneLayer={value:zone.i>0&&zone.type!=='service'?5:2}
      }
@@ -506,7 +526,12 @@ export function texture(root){
          finishUV.xy=p.xz*.25;
        `):project
      s.vertexShader=vertex+s.vertexShader.replace('#include <project_vertex>',mapping)
-     s.fragmentShader=(fitted?'uniform float woodLayer,stoneLayer;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
+     if(editions)s.vertexShader='attribute float editionCell;\n'+s.vertexShader.replace('#include <uv_vertex>',`
+       #include <uv_vertex>
+       vec2 tile=vec2(mod(editionCell,4.),3.-floor(editionCell*.25));
+       vMapUv=(tile+.024+.952*uv)*.25;
+     `)
+     s.fragmentShader=(fitted?'uniform float woodLayer,stoneLayer,woven;\n':'')+fragment+s.fragmentShader.replace('#include <color_fragment>',
        scan?scanShader(scan)+(bistro==='B'?barShade:''):bistro==='L'?
        '#include <color_fragment>\nconst float kind=4.,finishMetal=1.;float finishRough=.115;vec2 slope=vec2(0.);':
        casework?joineryColor:fitted?staticKind===null?roomColor:

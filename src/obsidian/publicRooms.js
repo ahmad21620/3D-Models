@@ -1,3 +1,4 @@
+import {pantry} from './furnishings'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {powder,steel,veneer,linen,concrete} from './finishLibrary'
@@ -257,6 +258,7 @@ export function publicPiece(o,make,dye){
        b('!#ffe3bd',0,y+.392,.123,1.639,.018,.018)
        for(let i=0;i<7;i++){
          const x=(i-3)*.204+(j%2?.014:-.014),h=j%2?.212+(i%3)*.024:.124
+         if(pantry(make,j,i,x,y+.042,floor))continue
          const mug=i%3?cream:malt
          c(mug,x,y+.042+h/2,-.01,.134,h,.134)
          if(!(j%2)){

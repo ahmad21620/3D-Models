@@ -1,3 +1,5 @@
+import {forms} from './furnishings'
+import {printStock} from './editions'
 import {cup} from './cafeDetails'
 import {conferenceShape,isVessel} from './conference'
 import {chairBatch} from './models'
@@ -38,6 +40,7 @@ export function kit(root,walk=false){
    p:primitive('p',()=>new T.ConeGeometry(.5,1,10))
  }
  function put(k,color,x,y,z,w,h,d,a=0,tilt=0,roll=0,tag=null,finishID=color.finishID??0){
+  const plate=color.plate
   color=color.tint??color
   // Use rolled edges on substantial joinery, with square joints retained
   // on walls, boards and tightly abutting architectural parts.
@@ -45,7 +48,7 @@ export function kit(root,walk=false){
   let key=k+(color[0]==='!'?'!':'')
   if(!bins.has(key))bins.set(key,[])
   tmp.position.set(x,y,z);tmp.rotation.set(tilt,a,roll,'YXZ');tmp.scale.set(w,h,d);tmp.updateMatrix()
-  bins.get(key).push([tmp.matrix.clone(),new T.Color(color.replace('!','')),tag,finishID])
+  bins.get(key).push([tmp.matrix.clone(),new T.Color(color.replace('!','')),tag,finishID,plate])
  }
  const box=(...v)=>put('b',...v), ball=(...v)=>put('s',...v)
  // A round column defaults to equal diameters. Vector3.set with an
@@ -61,9 +64,11 @@ export function kit(root,walk=false){
  // Bound projected triangle spans when the eye passes over an edge
  // of a wide floor panel. Keep one continuous set of metric UVs.
  if(kind==='v')geo.v??=primitive(kind,()=>new T.BoxGeometry(1,1,1,4,1,4))
+ if(forms[kind])geo[kind]??=primitive(kind,forms[kind])
  if(kind==='e')geo.e??=primitive(kind,cup)
  if(kind==='j')geo.j??=primitive(kind,splitLeaf)
  if(kind==='l')geo.l??=primitive(kind,leafBlade)
+ if(kind==='a')geo.a=primitive('a',()=>new T.PlaneGeometry())
  if(kind==='m')geo.m??=primitive(kind,()=>new T.PlaneGeometry())
  if(kind==='g')geo.g??=primitive(kind,()=>new T.CylinderGeometry(.5,.46,1,20,1,true))
  if(kind==='t')geo.t??=primitive(kind,()=>new T.TorusGeometry(.44,.06,6,walk?16:24))
@@ -88,12 +93,21 @@ export function kit(root,walk=false){
  const mat=key[0]==='m'?workstationScreen(Number(key[1])):
    key[0]==='g'||isVessel(kind)?glassware():
    glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.74})
+ if(kind==='i'||kind==='o'){
+   mat.vertexColors=true
+   mat.side=T.DoubleSide
+ }
  if(kind==='Y'){Object.assign(mat,{transparent:true,opacity:.32,depthWrite:false});mat.userData.windscreen=true}
  if(key[0]==='h')geo.h=geo[key]
  if(kind==='l'||kind==='j')mat.side=T.DoubleSide
  if(key==='s!')geo.s=primitive('s!',()=>new T.SphereGeometry(.5,walk?28:40,walk?16:22))
  const mesh=new T.InstancedMesh(geo[key[0]],mat,items.length)
  if(kind==='E'||kind==='N')mat.defines={...mat.defines,WRAPPED_SEAT:1}
+ if(kind==='a'){
+   mat.map=printStock()||null
+   mesh.geometry.setAttribute('editionCell',new T.InstancedBufferAttribute(Uint8Array.from(items,x=>x[4]),1))
+ }
+ if(kind==='o')mesh.userData.diffusers=true
  if(kind==='q')mesh.userData.grid=true
  if(kind==='J'||kind==='O'||kind==='L')mesh.userData.bistro=kind
  mesh.userData.ids=items.map(x=>x[2])

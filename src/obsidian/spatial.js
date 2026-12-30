@@ -1,3 +1,4 @@
+import {additions} from './furnishings'
 import {wallFit} from './wallFit'
 import {fittedLayout} from './buildingLight'
 import {asBuilt} from './cafeLighting'
@@ -165,14 +166,14 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  }else roomFloor(k,q,true)
  if(!walk)slab(r,[[-W,rear],[W,rear],[W,D],[-W,D]],-.22,.22,concrete('#bea17f'))
  joinery(k,q,walk,rear,lights)
- if(walk)wallFit(k,r,q,rear)
+ if(walk)wallFit(k,r,q,rear,lights)
  if(!walk&&receptionScreen(q))r.add(receptionGlass(true))
  k.finish()
  if(items){
    // Furniture can be culled independently of the portal, walls and ceiling.
    const first=r.children.length
    const furnishings=kit(r,walk)
-   for(const o of items)object(furnishings,o,0,(o.t==='table'||o.t==='coffee'||o.t==='round')&&lights.some(l=>l.p===5&&l.support===o.id))
+   for(const o of items)object(furnishings,o,0,lights.some(l=>l.p===5&&l.support===o.id))
    furnishings.finish()
    for(let j=first;j<r.children.length;j++)r.children[j].userData.interiorContents=true
  }
@@ -184,6 +185,12 @@ export function sample(q=plans[3][0],items=furnishing(q),walk=false,lights=[]){
  r.userData.fitted=walk&&fittedLayout(q,items,lights)
  if(walk&&q.key!=='1-0')r.userData.finishRoom=q
  texture(r);if(items&&!r.userData.furnished&&!r.userData.fitted)contact(r,q,items,walk,lights)
+ if(items&&r.userData.fitted){
+   // The existing baked floor includes the base layout. Keep it and
+   // composite only the footprints of the new movable furnishings.
+   const extra=items.filter(o=>additions[o.t])
+   if(extra.length)contact(r,q,extra,true,[],true)
+ }
  return r
 }
 

@@ -23,7 +23,10 @@ export async function prepareModels(){
   const fetchAll=async()=>{
     const modules=Promise.all([import('three/examples/jsm/loaders/GLTFLoader.js'),
       import('three/examples/jsm/libs/meshopt_decoder.module.js')])
-    return Promise.all(catalog.map(async([key,slots])=>{
+    // A slow street tree must not discard a chair that has already
+    // decoded. Install each complete model before the common deadline
+    // and keep the built-in version for any missing or invalid one.
+    return Promise.allSettled(catalog.map(async([key,slots])=>{
       const [response,[{GLTFLoader},{MeshoptDecoder}]]=await Promise.all([
         fetch('/models/obsidian/'+key+'.glb',{signal:stop.signal}),modules
       ])
@@ -47,15 +50,11 @@ export async function prepareModels(){
         parts.push({geometry:g,material})
       })
       if(slots.some(s=>!parts.some(m=>m.material.name===s)))throw Error(key+' missing finish')
-      return [key,parts]
+      if(!stop.signal.aborted)assets.set(key,parts)
     }))
   }
   try{
-    const models=await Promise.race([cutoff,fetchAll()])
-    if(models)for(const [id,parts] of models)assets.set(id,parts)
-  }catch{
-    // Use the built-in pair on timeout, offline launch or invalid data.
-    stop.abort()
+    await Promise.race([cutoff,fetchAll()])
   }finally{clearTimeout(timer)}
 }
 

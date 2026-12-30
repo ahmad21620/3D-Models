@@ -341,3 +341,28 @@ node tests/realism-lighting-pair.mjs evidence/valley-day evidence/valley-sunset
 ```
 
 The paired checks compare every RGB channel with and without visibility filtering at the same camera and animation time. They also verify that geometry submissions decrease. Measure presented frames separately on each target adapter using `tests/realism-performance.mjs --integrated` with `VESPER_GPU` set to the adapter name.
+
+## Interior furniture and print collection
+
+The record consoles, pleated lamps, reading cabinets, side tables, ottomans and botanical stands use original geometry in `src/obsidian/furnishings.js`. Dimensions are in metres. The new pieces are selectable and move with their own accessories. A supported task light clears the decorative setting on its host table. The first two illuminated shades per room contribute warm light through the existing indoor shader. This limit keeps the number of shader calculations bounded when placing more lamps in the editor.
+
+`arrangements.js` appends pieces after the established layout so earlier furniture IDs keep their meaning. Saved designs retain their previous item lists. An untouched room in a draft uses the current default. The existing baked floor and reflection maps represent the earlier base layout. Added pieces receive separate contact shadows and participate in the live lighting volume. Reflections remain an approximation. When making a fresh floor bake, exclude the appended pieces with `furnishing(q,false,false)` or remove their separate contact layer to avoid double shading.
+
+The sixteen original images in `public/finishes/editions.webp` share one 2048 × 2048 sRGB atlas. Ink landscapes, botanical prints, abstract studies, plans and sample boards are drawn by the seeded generator below. No artwork or models are downloaded. The generator uses Resvg, Sharp and the local DejaVu Sans font for labels. `src/obsidian/editions.js` sets the hanging sequence and provides the texture to both the room viewer and Walk. Wall arrangements are part of Walk's architectural fit-out. Each frame, book cover and packet carries a plate index. Keep the 12-pixel inset in the shader when replacing the atlas.
+
+From the repository root, regenerate the atlas only when changing the artwork. Then check old room IDs, saved designs, table settings, physical footprints and walking access.
+
+```sh
+node design/obsidian/assets/editions.mjs
+node tests/realism-collections.mjs
+node tests/realism-book.mjs evidence/interior-layout
+```
+
+With a Vite development server running on port 5180, choose a fresh output directory for each capture. The default route visits 26 fixed cameras at 1088 × 612 and 4× MSAA. Six cameras also compare every RGB channel with indoor batch filtering disabled. Optional camera names after the directory select a subset. Use `VESPER_CHROMIUM` for an alternate executable and `VESPER_READY_MS` for a longer startup timeout on software renderers.
+
+```sh
+VESPER_URL=http://127.0.0.1:5180/ node tests/realism-interiors.mjs evidence/interior-day
+VESPER_URL=http://127.0.0.1:5180/ VESPER_TIME=3 WIDTH=1366 HEIGHT=768 node tests/realism-interiors.mjs evidence/interior-night lounge reception gallery
+```
+
+Each JSON file records the camera, light, buffer, adapter and total submitted triangles and draw calls. Compare two matching runs with `.agents/skills/photoreal-browser-world/scripts/compare-views.mjs`. Verify displayed frame rates on physical integrated hardware using `npm run benchmark:walk` with `VESPER_GPU` set to the adapter name.

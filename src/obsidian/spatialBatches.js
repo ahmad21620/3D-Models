@@ -27,6 +27,11 @@ export function spatialBatches(group,site=false,indoor=false){
    if(indoor&&o.count*(o.geometry.index?.count||o.geometry.attributes.position.count)<=9000)return
    const finishes=o.geometry.attributes.finishIndex
    if(finishes&&!indoor&&o.parent.name!=='Roof terrace')return
+   // The wall depth estimate is derived from the same partitions that
+   // support the room's panels. Keep those boxes in the hardware depth
+   // test. At a grazing angle a slat behind a return can still cover
+   // individual MSAA samples. Frustum rejection remains valid.
+   const wallLining=indoor&&o.parent.userData.finishRoom&&!o.userData.interiorContents&&o.geometry.type==='BoxGeometry'
    const matrices=o.instanceMatrix
    // A single-colour batch can keep its original attribute permanently
    // bound. Only differing tints need matching dynamic buffers.
@@ -81,7 +86,7 @@ export function spatialBatches(group,site=false,indoor=false){
      }
      slots.push({matrix,color,finish,mask:site?new Uint8Array(runs.length).fill(1):null,count})
    }
-   batches.push({o,packed,attribute,base:site?0:o.parent.userData.slabBase,runs,slots,lastWrite:0,pose:matrices.array.slice(),tint:colors?.array.slice()})
+   batches.push({o,packed,attribute,wallLining,base:site?0:o.parent.userData.slabBase,runs,slots,lastWrite:0,pose:matrices.array.slice(),tint:colors?.array.slice()})
  })
  const vp=new T.Matrix4(),f=new T.Frustum()
  // At grazing angles a clipped facade can leave partial samples
@@ -135,7 +140,7 @@ export function spatialBatches(group,site=false,indoor=false){
      let dirty=false
      for(const r of runs){
        const visible=all||f.intersectsBox(r.bounds)&&
-         (!slab||!behindSlab(r.floor,batch.base,eye,level)||!site&&crossesSide(r.bounds)||thinCap&&grazingCap(r.floor,eye))&&(!walls||!walls.hides(r.floor))
+         (!slab||!behindSlab(r.floor,batch.base,eye,level)||!site&&crossesSide(r.bounds)||thinCap&&grazingCap(r.floor,eye))&&(!walls||batch.wallLining||!walls.hides(r.floor))
        if(r.active!==visible){r.active=visible;dirty=true}
      }
      if(!dirty)continue

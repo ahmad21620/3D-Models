@@ -1,3 +1,4 @@
+import {pinUp} from './editions'
 import {concrete,linen,pile,powder,steel,veneer} from './finishLibrary'
 
 const trim=steel('#b79973'),edge=powder('#343638'),oak=veneer('#b58a62'),wood=veneer('#744834')
@@ -178,14 +179,8 @@ export function pinboard(k,q,mid,depth){
  const at=-sign*end/2,y=1.712+Math.sin(seed)*.073
  const plan=at-sign*.183
  b('#f0eadc',.042,y,plan,.42,.594,.005)
- for(const s of [-1,1]){
-   b('#656456',.046,y+s*.12,plan,.007,.493,.003)
-   b('#656456',.046,y,plan+s*.244,.24,.007,.003)
-   b(trim,.047,y+.185,plan+s*.252,.018,.018,.008)
- }
- b('#878272',.046,y+.037,plan-sign*.065,.165,.006,.003)
- b('#878272',.046,y+.027,plan-sign*.154,.006,.179,.003)
- b('#968f7c',.046,y-.164,plan+.136,.013,.204,.003)
+ pinUp(k,x,mid,field,end,sign,seed)
+ for(const s of [-1,1])b(trim,.049,y+.185,plan+s*.252,.018,.018,.008)
  for(let i=0;i<3;i++){
    const z=at+sign*(.259+.037*i)
    b([oak,linen(tones[1]),wood][i],.046+i*.007,y+.11-i*.137,z,.187,.178,.009)

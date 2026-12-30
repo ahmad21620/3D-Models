@@ -60,7 +60,8 @@ const vertex=`
 const frag=`
  ${fittedShader}
  uniform sampler2D transferAtlas,lampBounce,desktopShade;
- uniform vec4 pictureRail;
+ uniform vec4 pictureRail,shades[2];
+ uniform float exhibition;
  uniform vec3 localSun,throughGlass,skyRadiance,beamRadiance,roomFill,skyReturn;
  uniform vec2 bay;
  uniform vec4 cut;
@@ -286,6 +287,30 @@ const lighting=`
      irr+=beamRadiance*directWeight;
    }
  }
+ // A broad warm pool above and below each pleated diffuser, with
+ // a softer horizontal lobe transmitted through the linen. Reuse
+ // the contact field and stay within the existing lighting pass.
+ for(int i=0;i<2;i++){
+   vec4 lamp=shades[i];
+   if(lamp.w<=0.)break;
+   vec3 delta=lamp.xyz-localPos;
+   float r2=dot(delta,delta);
+   float inv=inversesqrt(.069+r2);
+   float axial=delta.y*inv;
+   float wrap=.24+.76*max(0.,dot(N,delta)*inv);
+   float power=lamp.w*wrap*(.35+.83*axial*axial);
+   irr+=ao*vec3(1.,.616,.281)*power*(1.-smoothstep(2.56,6.25,r2))/(.115+r2);
+ }
+ // Track lights above gallery easels. Follow the measured 1.8 m
+ // rail spacing and keep the warm cone on the wall behind the work.
+ if(exhibition>.5&&localPos.z<1.6-.5*roomSpan.y){
+   float side=localPos.x+roomSpan.x*.5-1.;
+   float x=side-1.8*floor(side/1.8+.5);
+   float h=localPos.y-1.74;
+   float fall=dot(vec2(x,h),vec2(x,h)*vec2(1.37,.64));
+   float nearBack=1.-smoothstep(.65,1.56,localPos.z+.5*roomSpan.y);
+   irr+=ao*vec3(.87,.72,.56)*nearBack*max(N.z,0.)/(.71+fall);
+ }
  // Indirect light from the actual fixture plan returns to ceilings and
  // wall heads. Each picture light shares its mounting point with wallFit.
  irr+=texture2D(lampBounce,floorUV).rgb*(.48-.32*N.y)*ao;
@@ -510,6 +535,8 @@ export function daylight(root,q,time,walking=false,lights=[],moving=false,weathe
  if(!volume)field.update(root)
  u.solids={value:field.field}
  u.desktopShade={value:field.desktop}
+ u.shades={value:field.shades}
+ u.exhibition={value:q.type==='gallery'&&!q.open?1:0}
  u.fieldOrigin={value:field.origin}
  u.fieldScale={value:field.scale}
  const cafe=q.key==='1-0',furnished=root.userData.furnished

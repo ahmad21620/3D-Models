@@ -92,7 +92,7 @@ export function Room({data,studio,furniture,item,choose,mode,camera,cameraTilt,c
  const covered=scene=>scene?.lights.filter(l=>l.p===5).map(l=>l.support).sort().join('|')
  const clearTop=covered(data),rearrange=current?.items!==data.items||clearTop!==covered(current)
  if(rearrange){
-   contents=arrange(clearTop?data.items.map(o=>(o.t==='table'||o.t==='round')&&data.lights.some(l=>l.p===5&&l.support===o.id)?{...o,clearTop:true}:o):data.items)
+   contents=arrange(clearTop?data.items.map(o=>data.lights.some(l=>l.p===5&&l.support===o.id)?{...o,clearTop:true}:o):data.items)
  }
  if(current?.time!==data.time){
  view?.dispose()

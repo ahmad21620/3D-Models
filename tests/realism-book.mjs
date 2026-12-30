@@ -37,7 +37,7 @@ assert.equal(lib.exports.restoreDesigns(savedV1),savedV1)
 assert.equal(savedV1.draft,sparse)
 for(const q of all){
  const room=savedV1.saved[0].scene.book[q.key]||presets[q.key]
- const original=['3-1','1-13'].includes(q.key)?saved.book[q.key].items:furnishing(q,true)
+ const original=['3-1','1-13'].includes(q.key)?furnishing(q,false,false):furnishing(q,true)
  assert.deepEqual(room.items,original)
 }
 let count=0

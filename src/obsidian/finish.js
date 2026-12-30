@@ -4,7 +4,7 @@ import * as T from 'three'
 import {inventory,finishedY} from './objects'
 
 // A single room-sized contact map keeps furniture grounded even in the night scene.
-export function contact(root,q,items,walk=false,lights=[]){
+export function contact(root,q,items,walk=false,lights=[],extrasOnly=false){
  const back=rearLimit(q),depth=q.d/2-back,mid=(q.d/2+back)/2
  const c=document.createElement('canvas'),s=q.key==='3-1'?152:q.type==='cafe'?104:q.key==='1-13'?88:Math.min(walk?40:118,(walk?512:1536)/Math.max(q.w,q.d))
  c.width=Math.floor(q.w*s);c.height=Math.floor(depth*s)
@@ -26,7 +26,15 @@ export function contact(root,q,items,walk=false,lights=[]){
    light.addColorStop(1,'rgba(29,20,12,0)')
    ctx.fillStyle=light;ctx.fillRect(-1,-1,2,2);ctx.restore()
  }
- if(o.t==='round'&&o.role==='bistro'){
+ if(o.t==='lampstand'||o.t==='arrangement'||o.t==='occasional'){
+   pool(0,0,.42,.42,.63)
+   pool(0,0,.237,.237,.96)
+ }else if(o.t==='folios'||o.t==='phonograph'){
+   for(const side of [-1,1]){
+     pool(w*.221*side,0,w*.45,d*.89,.64)
+     for(const dir of [-1,1])pool(side*.724,dir*.167,.082,.082,.9)
+   }
+ }else if(o.t==='round'&&o.role==='bistro'){
    // Resolve the 492 mm foot and the wider penumbra of the top separately.
    pool(0,0,.61,.61,.37)
    pool(0,0,.315,.315,.82)
@@ -107,7 +115,7 @@ export function contact(root,q,items,walk=false,lights=[]){
   halo.addColorStop(1,'#1d110b00')
   ctx.fillStyle=halo;ctx.fillRect(x-.29,l.z-.29,.58,.58)
  }
- if(!q.open){
+ if(!extrasOnly&&!q.open){
  ctx.fillStyle='rgba(35,21,14,.075)'
  for(let j=0;j<7;j++){
  ctx.fillRect(-q.w/2,back,.045*j,depth)

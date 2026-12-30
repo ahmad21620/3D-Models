@@ -1,3 +1,4 @@
+import {plate,sequence} from './editions'
 import {powder,steel,veneer,linen} from './finishLibrary'
 
 const charcoal=powder('#2d3132'),alloy=steel('#8d8a82'),paper='#ddd6c6'
@@ -88,7 +89,7 @@ export function copier(make){
 
 // Frames hold separate floated prints and a narrow brushed title plaque.
 export function galleryPanel(make,dye,seed){
- const b=make('b'),c=make('c')
+ const b=make('b')
  const rail=veneer('#584132')
  b(charcoal,0,1.12,-.044,1.598,2.24,.1)
  b(linen('#e0d9ca'),0,1.234,.021,1.466,1.822,.032)
@@ -96,11 +97,15 @@ export function galleryPanel(make,dye,seed){
    b(rail,s*.743,1.234,.039,.022,1.868,.069)
    b(rail,0,1.234+s*.922,.039,1.468,.022,.069)
  }
- const side=seed%2?1:-1
- c(powder(dye),-.114*side,1.497,.041,.909,.011,.909,0,Math.PI/2)
- b(powder('#b9714d'),.177*side,.923,.052,.662,.793,.013)
- b(linen('#384943'),-.369*side,1.051,.062,.157,1.164,.011)
- for(let j=0;j<4;j++)b(alloy,.336*side,1.48+j*.068,.022,.45-j*.072,.01,.037)
+ make('a')(plate(sequence[seed%sequence.length]),0,1.26,.039,1.292,1.604,1)
+ for(const s of [-1,1]){
+   b(charcoal,s*.61,.022,.015,.154,.044,.309)
+   b(alloy,s*.61,.134,.015,.032,.215,.026)
+   b(powder(dye),s*.61,.237,.016,.153,.015,.036)
+   b(alloy,s*.249,2.218,.06,.016,.024,.18)
+ }
+ b(rail,0,2.225,.133,.74,.042,.062)
+ b('!#ffebb3',0,2.201,.13,.69,.01,.038)
  b(alloy,0,.204,.014,.407,.088,.018)
  b(charcoal,-.044,.221,.024,.241,.009,.003)
  b(charcoal,-.071,.198,.024,.187,.004,.003)

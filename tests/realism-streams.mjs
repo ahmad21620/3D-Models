@@ -231,3 +231,34 @@ console.log('Shared solid tints and exact finish indices at the 16-bit boundary 
   assert.equal(mesh.count,60)
 }
 console.log('Shallow sight lines from the orchard and return to the kerb passed')
+
+// A narrow strip of the library return was disappearing across the
+// winter garden. Architectural panels still need the depth test, even
+// when the room's movable contents can be rejected behind a solid wall.
+{
+  const room=new T.Group()
+  room.userData.finishRoom={type:'lounge'}
+  room.userData.walls=[[-2,-3,2,-3]]
+  function make(contents){
+    const o=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial(),260)
+    o.userData.interiorContents=contents
+    for(let i=0;i<o.count;i++){
+      o.setMatrixAt(i,new T.Matrix4().makeScale(.02,2.4,.04).setPosition((i-130)*.003,1.6,-7))
+      o.setColorAt(i,new T.Color(1,1,1))
+    }
+    room.add(o)
+    return o
+  }
+  const panels=make(false),items=make(true)
+  const filter=spatialBatches(room,false,true)
+  const eye=new T.Vector3(0,1.62,0)
+  filter(projection.makeOrthographic(-2,2,4,0,.1,10),false,eye)
+  assert.equal(items.count,0)
+  assert.equal(panels.count,260)
+  filter(projection.makeOrthographic(3,5,4,0,.1,10),false,eye)
+  assert.equal(panels.count,0)
+  filter(projection,true,eye)
+  assert.equal(panels.count,260)
+  assert.equal(items.count,260)
+}
+console.log('Room panels retain depth coverage and independent furniture culling')

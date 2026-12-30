@@ -139,17 +139,22 @@ export function restoreLayouts(store){
 // draft receives new defaults only where the user has made no edits.
 export function restoreDesigns(raw){
  const store=restoreLayouts(raw)
- if(store.layoutVersion>=2)return store
- const rooms=all.filter(q=>q.key!=='3-1'&&q.key!=='1-13'&&
-   JSON.stringify(furnishing(q,true))!==JSON.stringify(presets[q.key].items))
- const legacy=Object.fromEntries(rooms.map(q=>[q.key,{...presets[q.key],items:furnishing(q,true)}]))
+ if(store.layoutVersion>=3)return store
+ const legacy={}
+ for(const q of all){
+   // The lift hall and Conference 1 already had their special layouts
+   // before version 2. They must retain those even in a sparse design.
+   const original=store.layoutVersion<2&&q.key!=='3-1'&&q.key!=='1-13'
+   const items=furnishing(q,original,false)
+   if(JSON.stringify(items)!==JSON.stringify(presets[q.key].items))legacy[q.key]={...presets[q.key],items}
+ }
  const saved=(store.saved||[]).map(d=>!d.scene?.book?d:
    {...d,scene:{...d.scene,book:{...legacy,...d.scene.book}}})
- return {...store,layoutVersion:2,saved}
+ return {...store,layoutVersion:3,saved}
 }
 function restore(){
  try{const x=JSON.parse(localStorage.getItem(db));if(x?.draft?.book)return restoreDesigns(x)}catch{}
- return {draft:preset,saved:[],orders:[],layoutVersion:2}
+ return {draft:preset,saved:[],orders:[],layoutVersion:3}
 }
 // A viewing session can change the sun without starting an edit or writing a draft.
 export function useBuildingView(q){

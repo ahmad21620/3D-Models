@@ -1,3 +1,4 @@
+import {prepareEditions,collection} from './editions'
 import {cafeGallery} from './cafeDetails'
 import * as T from 'three'
 import {concrete,linen,powder,steel,veneer} from './finishLibrary'
@@ -48,16 +49,17 @@ function basement(k,q,rear){
 const prints=new Map()
 let prepared
 export function preparePrints(){
- return prepared??=Promise.all(['lake','art','print'].map(async name=>{
+ return prepared??=Promise.all([prepareEditions(),...['lake','art','print'].map(async name=>{
    const img=new Image()
    img.src='/'+name+'.webp'
    try{await img.decode();prints.set(name,img)}catch{ /* Keep the mounting board when offline. */ }
- }))
+ })])
 }
 
 // Frames are fastened to a real backing. The library doubles as the
 // forum's rear wall, so this face lies on its corridor side.
-export function wallFit(k,root,q,rear){
+export function wallFit(k,root,q,rear,lights){
+ collection(k,q,rear,lights)
  if(q.open)return
  if(q.key==='1-0')return cafeGallery(k,root,prints.get('lake'))
  if(!q.i)basement(k,q,rear)

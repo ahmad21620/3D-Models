@@ -1,3 +1,4 @@
+import {arrange} from './arrangements.js'
 import {family} from './families.js'
 const PI=Math.PI
 export const footprint=[ [0,0],[69,0],[69,14.5],[0,47] ]
@@ -64,7 +65,12 @@ export function areas(i){
  return list
 }
 export const plans=levels.map((_,i)=>areas(i))
-export function furnishing(q,original=false){
+export function furnishing(q,original=false,decorate=true){
+ const items=layout(q,original)
+ if(!original&&decorate)arrange(q,items)
+ return items
+}
+function layout(q,original){
  const out=[],w=q.w,d=q.d,W=w/2,D=d/2,t=q.type
  function add(t,x,z,a=0,color=0){out.push({t,x,z,a,color,id:q.key+'f'+out.length})}
  // Fronts face local +Z. Roles travel with the editable item, including undo.

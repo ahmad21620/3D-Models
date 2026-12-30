@@ -1,3 +1,5 @@
+import {additions,designPiece,drape,objectsOnTop,roundSetting} from './furnishings'
+import {numberFor} from './editions'
 import {service} from './cafeDetails'
 import {library,credenza,copier,galleryPanel} from './furnitureDetails'
 import {vehicle} from './vehicle'
@@ -10,7 +12,7 @@ import {addChair} from './models'
 import {PI,kit,V} from './model'
 import * as T from 'three'
 export const inventory={
- desk:['Workstation',1.64,.8,.76],chair:['Task chair',.59,.61],table:['Meeting table',2.8,1.15,.76],round:['Bistro table',1,1,.75],arm:['Lounge chair',.88,.85],sofa:['Sofa',2.15,.88],coffee:['Low table',1.1,.62,.4],palm:['Kentia palm',.62,.62],tree:['Olive tree',.7,.7],shelf:['Bookcase',1.48,.37],display:['Conference screen',1.54,.56],vase:['Sculpture',.44,.44],printer:['Printer station',.7,.68],bar:['Counter',2.2,.72,1.05],bike:['Bicycle',1.7,.56],car:['Electric car',2,4.2],bench:['Bench',1.65,.56],cabinet:['Credenza',1.7,.48,.8],art:['Gallery panel',1.6,.35],coffeeBar:['Espresso bar',1.8,.72],pod:['Phone booth',1.18,1.15]}
+ desk:['Workstation',1.64,.8,.76],chair:['Task chair',.59,.61],table:['Meeting table',2.8,1.15,.76],round:['Bistro table',1,1,.75],arm:['Lounge chair',.88,.85],sofa:['Sofa',2.15,.88],coffee:['Low table',1.1,.62,.4],palm:['Kentia palm',.62,.62],tree:['Olive tree',.7,.7],shelf:['Bookcase',1.48,.37],display:['Conference screen',1.54,.56],vase:['Sculpture',.44,.44],printer:['Printer station',.7,.68],bar:['Counter',2.2,.72,1.05],bike:['Bicycle',1.7,.56],car:['Electric car',2,4.2],bench:['Bench',1.65,.56],cabinet:['Credenza',1.7,.48,.8],art:['Gallery panel',1.6,.35],coffeeBar:['Espresso bar',1.8,.72],pod:['Phone booth',1.18,1.15],...additions}
 const roleNames={cane:'Cane planter',cast:'Cast iron plant',sword:'Snake plant',stage:'Presentation panel',theatre:'Auditorium chair',welcome:'Reception desk',checkin:'Low counter',pantry:'Cupboard',serve:'Serving counter',stores:'Parts bins',lockers:'Lockers'}
 export const itemName=o=>o.role==='bistro'&&o.t==='chair'?'Cafe chair':roleNames[o.role]||inventory[o.t][0]
 export const tones=['#395751','#ae5a39','#bca789','#393639','#7b8862','#6c8191']
@@ -22,18 +24,29 @@ export function object(k,o,lod=0,clearTop=false){
  const wood=o.color===3?veneer('#5c3b28'):oak
  const [name,w,d,h]=inventory[t]
  function make(kind){return (color,X,y,Z,W,H,D,r=0,tilt=0,roll=0)=>k.put(kind,color,x+X*c+Z*s,finishedY+y,z+Z*c-X*s,W,H,D,r+A,tilt,roll,id)}
+ if(additions[t])return designPiece(o,make,lod,dye)
  if(!lod){
+   if(!clearTop&&(t==='cabinet'||t==='desk'))objectsOnTop(o,make)
+   if(t==='sofa'&&o.role==='tailored')drape(make,numberFor(id))
    if(t==='printer')return copier(make)
    if(t==='cabinet'&&!o.role)return credenza(make,wood)
    if(t==='shelf'&&!o.role)return library(make,wood,String(id).charCodeAt(String(id).length-1))
-   if(t==='art')return galleryPanel(make,dye,o.color??0)
+   if(t==='art'){
+     const [floor,index]=String(id).split(/-|f/).map(Number)
+     const serial=Number(String(id).split('f')[1])||0
+     const offset=(floor||0)*3+(index||0)+Math.floor(serial/5)*5
+     return galleryPanel(make,dye,offset+(o.color??0))
+   }
    if(t==='bike'&&!o.role)return fittings(make,{...o,role:'rack'},clearTop)
  }
  if(!lod&&t==='car')return vehicle(make,dye)
  if(!lod&&o.role&&fittings(make,o,clearTop))return
  if(!lod&&o.role==='tailored')return upholstered(make,dye)
  if(!lod&&['cane','cast','sword'].includes(o.role))return conservatory(o,make)
- if(!lod&&!clearTop&&o.role==='bistro'&&t==='round'&&id?.startsWith('1-0f'))service(o,make)
+ if(!lod&&!clearTop&&t==='round'){
+   if(o.role==='bistro'&&id?.startsWith('1-0f'))service(o,make)
+   else roundSetting(o,make)
+ }
  if(!lod&&o.role&&publicPiece(o,make,dye))return
  if(t==='table'&&id==='3-1f0')return meetingTable(make,lod,clearTop)
  if(t==='display'&&id==='3-1f7')return screen(make,lod)
@@ -77,20 +90,7 @@ export function object(k,o,lod=0,clearTop=false){
  b(ink,0,h-.092,0,w-.16,.062,d-.18)
  if(!lod)round(gold,0,h-.061,0,w-.08,.007,d-.075)
  if(t==='coffee'&&!lod&&!clearTop){
-   // Bindings, paper blocks and a turned ceramic bowl. Leave the centre
-   // free and remove the set when a task lamp is mounted here.
-   const angle=String(id).length*.057
-   for(let j=0;j<2;j++){
-     const a=j?angle:-.053,y=h+.018+j*.037
-     const cover=linen(j?'#b29a7d':'#344147')
-     const w=.305-.012*j,d=.234-.026*j
-     b(cover,-.257,y,.018,w,.036,d,a)
-     b('#d5cbb4',-.251,y,.018,w-.005,.028,d-.002,a)
-   }
-   cy(white,.246,h+.008,-.019,.13,.016,.13)
-   flare(powder('#516764'),.246,h+.047,-.019,.219,.069,.219)
-   cy(powder('#334446'),.246,h+.082,-.019,.201,.003,.201)
-   ring(steel('#afa18b'),.246,h+.085,-.019,.224,.224,.051,0,PI/2)
+   objectsOnTop(o,make)
  }
  if(t==='table'||t==='coffee'){
    for(let i of [-1,1]){
@@ -132,12 +132,8 @@ export function object(k,o,lod=0,clearTop=false){
  else monitor()
  b(ink,0,h+.012,.168,.45,.024,.149)
  if(!lod){
- const keys=powder('#555654')
- for(let j=0;j<5;j++)for(let i=0;i<15;i++){
-   if(j===4&&Math.abs(i-7)<3)continue
-   b(i===0&&j===0?powder('#996045'):keys,(i-7)*.028+.003*(j%3),h+.028,.112+j*.026,.024,.009,.021)
- }
- b(keys,0,h+.028,.216,.135,.009,.021)
+ make('k')(powder('#555654'),0,h+.028,.164,1,1,1)
+ b(powder('#996045'),-.196,h+.028,.112,.024,.009,.021)
  b('#493c2d',.347,h+.002,.17,.182,.004,.237)
  bl(ink,.35,h+.024,.16,.075,.04,.12)
  cy(steel('#625f59'),.35,h+.043,.135,.014,.016,.014,0,0,PI/2)
@@ -270,7 +266,7 @@ export function object(k,o,lod=0,clearTop=false){
    for(let j=0;j<14;j++){
      const a=j*2.399,H0=.73+j*.072
      // Fit the layered sprays inside the edit footprint in every rotation.
-       const width=.185+.079*Math.sin(a*.41)**2
+       const width=.155+.067*Math.sin(a*.41)**2
      const height=.39+.175*Math.sin(a)**2
      const u=Math.sin(a),v=Math.cos(a)
      if(lod){
@@ -283,12 +279,12 @@ export function object(k,o,lod=0,clearTop=false){
      cy(bark('#594a33'),u*width*.5,H0+height*.5,v*width*.5,.02,Math.hypot(width,height),.02,a,Math.atan2(width,height))
      for(let i=0;i<12;i++){
        const phase=i*2.4+a,t=.13+.87*i/11
-       const len=.102+.04*Math.cos(i*.47)**2
+       const len=.119+.053*Math.cos(i*.47)**2
        const tilt=.62+.79*t+.44*Math.cos(i)
        const r=len*.5*Math.sin(tilt)
        blade([leaf('#456238'),leaf('#758940'),leaf('#324f32'),leaf('#627947')][(j+i)%4],
          u*width*t+Math.sin(phase)*r,H0+height*t+len*.5*Math.cos(tilt),v*width*t+Math.cos(phase)*r,
-         .042+.028*Math.sin(phase)**2,len,.031,phase,tilt)
+         .076+.047*Math.sin(phase)**2,len,.041,phase,tilt)
      }
    }
  }else{
@@ -311,6 +307,13 @@ export function object(k,o,lod=0,clearTop=false){
  }else if(t==='display'){
  for(let i of [-1,1]){b(ink,i*.46,.68,-.049,.05,1.3,.05);b(ink,i*.46,.055,.083,.074,.11,.304)}
  monitor(0,.71,0,2.18)
+ }else if(t==='vase'&&!lod){
+ cy(ink,0,.043,0,.412,.086,.412)
+ cy(veneer('#835737'),0,.473,0,.341,.78,.341)
+ cy(gold,0,.866,0,.36,.013,.36)
+ cy(ink,0,.891,0,.379,.039,.379)
+ cy(gold,0,.972,0,.025,.132,.025)
+ make('n')(steel('#be8b57'),0,1.306,0,1,1,1,.34)
  }else if(t==='vase'){
  cy('#ccc4af',0,.467,0,.345,.934,.345)
  for(let i=0;i<18;i++)bl(gold,Math.cos(i*.35)*.163,1.19+Math.sin(i*.35)*.25,Math.sin(i*.7)*.06,.106,.157,.099)
